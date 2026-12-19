@@ -1,0 +1,16 @@
+{
+  "_about": "Executive Grell. True form: an orange squid-face.",
+  "extends": "base/exec",
+  "name": "ExecA",
+  "skin": "#f0c7a5",
+  "head": {
+    "mouth": {
+      "smile": 0.6,
+      "w": 4.0
+    },
+    "bags": true
+  },
+  "alien": {
+    "species": "squid"
+  }
+}

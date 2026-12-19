@@ -1,0 +1,63 @@
+{
+  "_about": "Tall executive: long legs and neck, a narrow tall head, a suit. For a skirt suit set outfit.bottoms.type to skirt.",
+  "build": {
+    "leg": 0.5,
+    "spine": 0.7,
+    "neck": 0.72,
+    "arm": 0.63,
+    "hand": 0.88,
+    "hip": 0.85,
+    "shoulder": 0.66,
+    "belly": 0.94,
+    "limb": 0.96,
+    "height_cm": 192,
+    "arm_spread": 2,
+    "leg_spread": 4
+  },
+  "head": {
+    "shape": "egg",
+    "w": 25.5,
+    "h": 43.0,
+    "d": 25.5,
+    "eyes": {
+      "lid": 0.8
+    },
+    "hair": {
+      "style": "slick",
+      "color": "#1e1e24"
+    },
+    "brows": {
+      "color": "#1e1e24",
+      "angle": 12,
+      "thick": 1.2
+    },
+    "nose": {
+      "type": "pointy"
+    },
+    "mouth": {
+      "smile": 0.5,
+      "w": 4.2
+    }
+  },
+  "outfit": {
+    "top": {
+      "type": "jacket",
+      "color": "#5d6170",
+      "sleeves": "long",
+      "shirt": "#f4f1ea",
+      "drop": 4.0
+    },
+    "bottoms": {
+      "type": "pants",
+      "color": "#4c505e"
+    },
+    "shoes": {
+      "type": "shoe",
+      "color": "#1c1c22",
+      "sole": "#2a2a2e"
+    },
+    "extras": {
+      "tie": "#2f8f6b"
+    }
+  }
+}

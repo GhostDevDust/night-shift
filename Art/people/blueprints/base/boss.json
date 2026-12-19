@@ -1,0 +1,63 @@
+{
+  "_about": "Stout middle manager: short legs, a belly, a wide head, a suit and tie under a hard hat.",
+  "build": {
+    "leg": 0.3,
+    "spine": 0.6,
+    "neck": 0.3,
+    "arm": 0.48,
+    "hand": 0.95,
+    "hip": 1.05,
+    "shoulder": 0.76,
+    "belly": 1.42,
+    "hips": 1.15,
+    "limb": 1.15,
+    "height_cm": 158,
+    "arm_spread": 9,
+    "leg_spread": 7
+  },
+  "head": {
+    "shape": "block",
+    "w": 31.0,
+    "h": 36.0,
+    "d": 28.5,
+    "jowls": 1.0,
+    "hair": {
+      "style": "combover"
+    },
+    "hat": {
+      "style": "hardhat",
+      "color": "#f7f7f2"
+    },
+    "brows": {
+      "angle": 9,
+      "thick": 1.5
+    },
+    "nose": {
+      "type": "potato"
+    },
+    "mouth": {
+      "smile": -0.2
+    }
+  },
+  "outfit": {
+    "top": {
+      "type": "jacket",
+      "color": "#2e3a66",
+      "sleeves": "long",
+      "shirt": "#f4f1ea",
+      "drop": 4.0
+    },
+    "bottoms": {
+      "type": "pants",
+      "color": "#26304f"
+    },
+    "shoes": {
+      "type": "shoe",
+      "color": "#1c1c22",
+      "sole": "#2a2a2e"
+    },
+    "extras": {
+      "tie": "#d8323c"
+    }
+  }
+}

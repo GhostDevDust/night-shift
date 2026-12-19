@@ -1,0 +1,38 @@
+{
+  "_about": "Every default. Other blueprints extend this (directly or through another one) and list only what differs. Lengths are cm on the cartoon figure before it is scaled to height_cm. See docs/PEOPLE.md.",
+
+  "build": {
+    "_about": "Proportions (each is a fraction of the realistic mannequin's): leg, spine, neck, arm, hand, hip width, shoulder width, foot. Then body mass: belly, chest, hips, limb thickness. height_cm = how tall they stand in the game (top of the skull). arm_spread / leg_spread = degrees the arms and legs are held out from the body when animated. bind_arm_raise = how far out the arms are modelled (leave it).",
+    "leg": 0.36, "spine": 0.62, "neck": 0.45, "arm": 0.52, "hand": 0.92, "hip": 0.92, "shoulder": 0.70, "foot": 0.72,
+    "belly": 1.06, "chest": 1.0, "hips": 1.0, "limb": 1.08,
+    "height_cm": 168, "arm_spread": 3, "leg_spread": 7, "bind_arm_raise": 24
+  },
+
+  "skin": "#e0a985",
+
+  "head": {
+    "_about": "shape: bean | block | egg | bulb | pear | round. w/h/d = width, height, depth.",
+    "shape": "bean", "w": 29.0, "h": 40.0, "d": 27.0,
+    "blush": 0.28,
+    "eyes": { "z": 0.57, "lid": 0.97, "toe": 3.0 },
+    "brows": { "color": "#3b2618", "angle": 0, "thick": 1.35, "lift": 1.2 },
+    "nose": { "type": "bulb" },
+    "mouth": { "smile": 0.3, "open": 0.0 },
+    "ears": { "out": 1.0 },
+    "hair": { "style": "short", "color": "#3b2618" },
+    "facial": null,
+    "glasses": null,
+    "hat": null
+  },
+
+  "outfit": {
+    "top": { "type": "tee", "color": "#4f6d8f", "sleeves": "short" },
+    "bottoms": { "type": "pants", "color": "#4f5d6a" },
+    "shoes": { "type": "shoe", "color": "#2b2b35", "sole": "#efe6d8" },
+    "gloves": null,
+    "apron": null,
+    "extras": {}
+  },
+
+  "alien": null
+}

@@ -1,0 +1,17 @@
+{
+  "_about": "One great eye, a tall egg of a head, two antennae with glowing tips, an underbite. head.lid 0..1 droops the eyelid.",
+  "species": "cyclops",
+  "skin": "#58c4e0",
+  "belly": "#3a5bd6",
+  "glow": "#ffe14d",
+  "iris": "#f2b632",
+  "mouth": "#2a1040",
+  "head": {
+    "w": 28.0,
+    "h": 41.0,
+    "d": 27.0,
+    "lid": 0.14,
+    "teeth": "under",
+    "smile": 0.5
+  }
+}

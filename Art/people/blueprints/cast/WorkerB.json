@@ -1,0 +1,61 @@
+{
+  "_about": "Line worker. True form: a pink stalk-eyed grinner.",
+  "extends": "base/worker",
+  "name": "WorkerB",
+  "skin": "#c68b5e",
+  "build": {
+    "leg": 0.34,
+    "spine": 0.6,
+    "shoulder": 0.66,
+    "belly": 1.12,
+    "hips": 1.1,
+    "height_cm": 162
+  },
+  "head": {
+    "shape": "round",
+    "w": 30.0,
+    "h": 37.0,
+    "d": 27.5,
+    "hair": {
+      "style": "bun",
+      "color": "#2b1d16"
+    },
+    "brows": {
+      "color": "#2b1d16",
+      "angle": -6,
+      "thick": 1.1
+    },
+    "hat": {
+      "style": "hairnet",
+      "color": "#ffd1dc"
+    },
+    "mouth": {
+      "smile": 0.7,
+      "lips": "#9a4f4a",
+      "w": 5.0
+    },
+    "nose": {
+      "type": "snub",
+      "size": 4.2
+    },
+    "blush": 0.45,
+    "eyes": {
+      "lid": 1.0
+    }
+  },
+  "outfit": {
+    "top": {
+      "color": "#e8925a"
+    },
+    "bottoms": {
+      "color": "#3d4752"
+    },
+    "shoes": {
+      "color": "#2b2b35"
+    },
+    "gloves": "#e8e8e8"
+  },
+  "alien": {
+    "species": "stalker"
+  }
+}

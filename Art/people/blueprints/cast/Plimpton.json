@@ -1,0 +1,35 @@
+{
+  "_about": "Mr. Plimpton, floor supervisor. Under the suit: a three-eyed green thing with a lure.",
+  "extends": "base/boss",
+  "name": "Plimpton",
+  "skin": "#f0bfa0",
+  "head": {
+    "hair": {
+      "style": "balding",
+      "color": "#5a3a28"
+    },
+    "brows": {
+      "color": "#5a3a28",
+      "angle": 10
+    },
+    "glasses": {
+      "style": "round",
+      "color": "#2a2a30"
+    },
+    "mouth": {
+      "smile": -0.15,
+      "w": 5.0
+    },
+    "nose": {
+      "type": "potato",
+      "size": 5.2
+    },
+    "blush": 0.4,
+    "eyes": {
+      "lid": 0.9
+    }
+  },
+  "alien": {
+    "species": "tri"
+  }
+}

@@ -1,0 +1,19 @@
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.VC.db
+__pycache__/
+*.pyc
+*.bak
+
+# reference shots of other games (not ours to publish)
+Art/ref/
+
+# scratch renders and superseded previews (rebuild with Tools/people/make.py)
+Art/people/work/
+Art/rig/_old/
+Promo/people/

@@ -1,0 +1,75 @@
+# Night Shift (working title)
+
+Aliens have "peacefully" taken over. They run the media, stage the news, and own the Happy Acres meat plant.
+You're the night janitor. Nobody looks at the janitor, so you see everything.
+
+This is the first demo level: the plant floor at 3 AM.
+
+## Play
+Double-click `Play.cmd` (runs the level in a window from the editor build; Unreal 5.8 must be installed).
+
+| Key | Does |
+|---|---|
+| WASD / mouse | walk / look (Shift sprints, Space jumps) |
+| E | interact (laptop, pick things up) |
+| Left mouse | hold to mop a mess · snap a photo with the Polaroid |
+| 1 / 2 / 3 / 4 | mop (or Mop-Driver) / Polaroid / Tape Light / empty hands |
+| Esc, Tab or E | close the laptop |
+
+## The demo, beat by beat
+1. You start in your broom closet (your base) with Gus, the other janitor. Check the laptop: Mr. Plimpton wants
+   one of you to clean the mess by the grinder and the other to walk the loose cow back to its pen.
+2. Rock, paper, scissors with Gus (E on Gus). You always lose. Gus heads off to lead the cow back to an empty
+   stall... and the claw takes Gus instead of a cow. The executives touring the floor stop, watch the grinder,
+   and carry on. Plimpton: "Custodian! Back to work." (`NSScene` directs this; `ns.Scene` skips to it.)
+3. Grab the mop by the door and walk the plant floor: rows of cows, the claw picking them up and dropping them
+   in the grinder, the vats tipping chemicals into the mixer, cans rolling down the line.
+4. The loose cow made three messes. Mop them up. Something was in the last one: a busted Polaroid.
+5. Back at the closet there's an anonymous email. Craft the Polaroid (Busted Polaroid + Duct Tape) and equip it.
+6. Photograph Mr. Plimpton. The lens shows what he really is.
+7. Post the photo to The Underground. End of night one.
+
+## Crafting: tools that combine
+Recipes use up items and can need a tool you already own (laptop: Craft). Crafted combos become new tools:
+- **Mop-Driver** = Mop + Screwdriver + Duct Tape. Still mops, and reaches screws way up high: hold LMB on the vent
+  high on the plant wall by the closet. The cover drops and a flashlight and a memo tumble out.
+- **Tape Light** = Flashlight + Duct Tape. Lights your way in hand; LMB sticks it to any wall or floor (E peels it
+  back off). Anyone who can see it walks over to look ("Who left a light on?") - a distraction for later stealth.
+- **Polaroid** = Busted Polaroid + Duct Tape (story). **Tinfoil Hat** = Tinfoil + Duct Tape (for fun).
+The duct tape roll in the closet has 3 uses. Recipes live in `UNSStory::OnWorldBeginPlay`.
+
+## How it's built
+- **Engine:** Unreal 5.8, C++ gameplay (`Source/NightShift`), tuned for a GTX 970 (no Lumen/Nanite/VSM).
+- **Models** are made in code: `Tools/sdf.py` + `Tools/gen_meshes.py` model soft, toy-like shapes with signed
+  distance fields, bake ambient occlusion into vertex colours, and write `.glb` files (`Art/meshes`).
+  `Tools/assets.ps1` imports them (and the materials, textures and outline).
+- **Posters and signs** are drawn by `Tools/make_posters.py` (`Art/textures`).
+- **The level** is built by `Tools/plant.ps1` (`Tools/build_plant.py`); rebuild it after changing the layout.
+- **People** are *blueprints*: a small JSON file per character in `Art/people/blueprints/` that extends a body type
+  (`base/worker`, `base/boss`, `base/exec`, `base/janitor`) and, for the ones who are not what they seem, names an
+  alien species for the true form (`cyclops`, `stalker`, `tri`, `squid`). `python Tools/people/make.py [Name]`
+  builds them into `Art/rig/<Name>.nsm` (+ `<Name>_Alien.nsm`) and renders a model sheet with the walk cycle to
+  `Art/people/sheets/`. Each body is ONE continuous clay figure with its clothes grown over it, weighted to the
+  skeleton through its inside, so arms, sleeves and shoulders cannot come apart. In game a hidden mannequin plays the
+  real idle/walk/jog clips with that body's bone lengths (`UNSLocoAnim`) and the mesh is skinned to it (`UNSSkin`);
+  googly eyes look at you, eyelids blink. **`docs/PEOPLE.md` has the whole recipe: how to make a new character,
+  every blueprint setting, and the studio commands for looking at them.**
+- **The photo trick:** Mr. Plimpton is two meshes. The disguise is hidden from scene captures; the true form is
+  visible *only* in scene captures. The Polaroid is a scene capture.
+
+| File | What |
+|---|---|
+| `NSCharacter` | the janitor: first person, mop/Polaroid view models, interaction, photos |
+| `NSPlant` | cows, pens, the claw, grinder, mixer, vats, can line, the messes, Mr. Plimpton |
+| `NSStory` | objectives, inventory, crafting, mail, photos, The Underground feed |
+| `NSUI` | the HUD and the JunkBook laptop (Slate) |
+| `NSInteract` | pickups, the laptop, the closet door |
+| `NSPlayerController` | opens/closes the laptop; `ns.*` test commands |
+
+## Test commands (console or `-ExecCmds`)
+`ns.Stage n`, `ns.Give Item`, `ns.Equip 0|1|2`, `ns.Laptop 0-3|close`, `ns.Photo`, `ns.Post`, `ns.Boss [dist]`,
+`ns.Tp x y z`, `ns.Look x y z`, `ns.Use 1|0`, `ns.CleanAll`, `ns.Shot name` (screenshot with UI),
+`ns.After secs command`. `Tools/shot.ps1 -Cmds "..."` runs the game and takes scripted screenshots.
+For looking at characters (`Lvl_Studio` is an empty photo studio): `ns.Studio`, `ns.Treadmill`, `ns.Face`,
+`ns.Freeze`, `ns.Reveal`, `ns.Cam`, `ns.CamOn`, `ns.CamFace`, `ns.Hud` (see `docs/PEOPLE.md`).
+`Tools/build.ps1` compiles the game code.

@@ -1,0 +1,17 @@
+{
+  "_about": "A low wide head with the eyes up on stalks and a broad grin full of peg teeth.",
+  "species": "stalker",
+  "skin": "#ff8ad8",
+  "belly": "#b03a8a",
+  "glow": "#7cff6b",
+  "iris": "#7fd957",
+  "mouth": "#3b1030",
+  "head": {
+    "w": 31.0,
+    "h": 38.0,
+    "d": 28.0,
+    "stalk": 10.5,
+    "teeth": "pegs",
+    "smile": 0.9
+  }
+}

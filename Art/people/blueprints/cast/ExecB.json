@@ -1,0 +1,66 @@
+{
+  "_about": "Executive Vonn. True form: a violet cyclops, still wearing the pearls.",
+  "extends": "base/exec",
+  "name": "ExecB",
+  "skin": "#d9a07a",
+  "build": {
+    "leg": 0.44,
+    "spine": 0.66,
+    "neck": 0.6,
+    "height_cm": 178,
+    "hips": 1.08
+  },
+  "head": {
+    "shape": "egg",
+    "w": 27.0,
+    "h": 40.0,
+    "d": 26.0,
+    "hair": {
+      "style": "bob",
+      "color": "#4a2c20"
+    },
+    "brows": {
+      "color": "#4a2c20",
+      "angle": 6,
+      "thick": 1.0
+    },
+    "nose": {
+      "type": "snub",
+      "size": 3.8
+    },
+    "mouth": {
+      "smile": 0.8,
+      "lips": "#b0304a",
+      "w": 4.6
+    },
+    "eyes": {
+      "lid": 0.86
+    },
+    "blush": 0.4
+  },
+  "outfit": {
+    "top": {
+      "type": "jacket",
+      "color": "#8e2b4a",
+      "shirt": "#f7e6ea"
+    },
+    "bottoms": {
+      "type": "skirt",
+      "color": "#8e2b4a"
+    },
+    "extras": {
+      "tie": null,
+      "pearls": "#fbf6ec"
+    }
+  },
+  "alien": {
+    "species": "cyclops",
+    "skin": "#b58cff",
+    "belly": "#5b3ab0",
+    "glow": "#ffe14d",
+    "iris": "#ff9de1",
+    "head": {
+      "lid": 0.28
+    }
+  }
+}

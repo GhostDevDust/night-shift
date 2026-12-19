@@ -1,0 +1,31 @@
+{
+  "_about": "Gus, the other janitor. Human all the way through.",
+  "extends": "base/janitor",
+  "name": "Gus",
+  "skin": "#d9a27c",
+  "head": {
+    "hair": {
+      "style": "balding",
+      "color": "#3b2618"
+    },
+    "facial": {
+      "style": "walrus",
+      "color": "#3a2416"
+    },
+    "brows": {
+      "color": "#3b2618",
+      "angle": -8,
+      "thick": 1.6,
+      "droop": 0.6
+    },
+    "bags": true,
+    "stubble": 0.35,
+    "mouth": {
+      "smile": 0.2
+    },
+    "eyes": {
+      "lid": 0.82
+    }
+  },
+  "alien": null
+}

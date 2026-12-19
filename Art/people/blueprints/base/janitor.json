@@ -1,0 +1,51 @@
+{
+  "_about": "Custodian: a solid build in coveralls with a cap and rubber gloves.",
+  "build": {
+    "leg": 0.33,
+    "spine": 0.62,
+    "neck": 0.34,
+    "arm": 0.5,
+    "hand": 0.98,
+    "hip": 1.0,
+    "shoulder": 0.76,
+    "belly": 1.28,
+    "hips": 1.08,
+    "limb": 1.14,
+    "height_cm": 164,
+    "arm_spread": 7,
+    "leg_spread": 6
+  },
+  "head": {
+    "shape": "bean",
+    "w": 29.5,
+    "h": 38.0,
+    "d": 27.5,
+    "hat": {
+      "style": "cap",
+      "color": "#d64545"
+    },
+    "nose": {
+      "type": "potato"
+    },
+    "eyes": {
+      "lid": 0.84
+    }
+  },
+  "outfit": {
+    "top": {
+      "type": "coveralls",
+      "color": "#4f6d8f",
+      "sleeves": "long"
+    },
+    "bottoms": null,
+    "shoes": {
+      "type": "shoe",
+      "color": "#3a2a20",
+      "sole": "#2a2420"
+    },
+    "gloves": "#f2c94c",
+    "extras": {
+      "patch": "#f4f1ea"
+    }
+  }
+}

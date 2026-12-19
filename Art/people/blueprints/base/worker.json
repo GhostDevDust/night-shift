@@ -1,0 +1,30 @@
+{
+  "_about": "Line worker: the standard build in a tee, apron, hairnet, gloves and cargo trousers. Extend it and change the colours, the face and the hair.",
+  "head": {
+    "hat": {
+      "style": "hairnet",
+      "color": "#cfe3ff"
+    },
+    "hair": {
+      "style": "short"
+    }
+  },
+  "outfit": {
+    "top": {
+      "type": "tee",
+      "color": "#6fc7b0",
+      "sleeves": "short"
+    },
+    "bottoms": {
+      "type": "pants",
+      "color": "#5b6b7a",
+      "pockets": true
+    },
+    "shoes": {
+      "type": "sneaker",
+      "color": "#f2c94c"
+    },
+    "gloves": "#4a90d9",
+    "apron": "#f4f1ea"
+  }
+}

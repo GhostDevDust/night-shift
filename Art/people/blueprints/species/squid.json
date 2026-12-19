@@ -1,0 +1,16 @@
+{
+  "_about": "A tall mantle of a head, wide-set slit eyes, and feelers hanging over the mouth.",
+  "species": "squid",
+  "skin": "#ff9a3d",
+  "belly": "#c2452b",
+  "glow": "#5fd3ff",
+  "iris": "#ffd23f",
+  "mouth": "#3a1020",
+  "head": {
+    "w": 27.0,
+    "h": 40.0,
+    "d": 27.0,
+    "lid": 0.12,
+    "feelers": 4
+  }
+}

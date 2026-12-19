@@ -1,0 +1,16 @@
+{
+  "_about": "A big-brained bulb with three eyes, a small sour mouth and an angler's lure.",
+  "species": "tri",
+  "skin": "#7bd66f",
+  "belly": "#8a5bd6",
+  "glow": "#ff5fd2",
+  "iris": "#ff7ab8",
+  "mouth": "#24103a",
+  "head": {
+    "w": 30.0,
+    "h": 42.0,
+    "d": 28.0,
+    "lid": 0.1,
+    "smile": -0.25
+  }
+}

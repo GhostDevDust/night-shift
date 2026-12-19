@@ -1,0 +1,15 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "Night Shift (working title): janitor in an alien-run meat plant.",
+	"Modules": [
+		{ "Name": "NightShift", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": ["Engine", "UMG"] }
+	],
+	"Plugins": [
+		{ "Name": "PythonScriptPlugin", "Enabled": true },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true },
+		{ "Name": "Interchange", "Enabled": true },
+		{ "Name": "ProceduralMeshComponent", "Enabled": true }
+	]
+}
