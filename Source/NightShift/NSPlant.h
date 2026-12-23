@@ -34,8 +34,16 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> LegFR;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> LegBL;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> LegBR;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> EarTag;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> TagText;
 
 	UPROPERTY(EditAnywhere) bool bLoose = false;
+	/** The number on her ear tag (0: pick one). She's also tagged "cow:<n>" so quests can ask for her photo. */
+	UPROPERTY(EditAnywhere) int32 Tag = 0;
+	/** Wears a transmitter only the Polaroid can see. */
+	UPROPERTY(EditAnywhere) bool bWired = false;
+	/** Never goes on the line (the claw skips her). */
+	bool bKeep = false;
 	UPROPERTY(EditAnywhere) float WanderRadius = 350.f;
 	UPROPERTY(EditAnywhere) bool bPopIn = false;
 
@@ -72,6 +80,11 @@ public:
 	UPROPERTY(EditAnywhere) float StallWidth = 150.f;     // along X
 	UPROPERTY(EditAnywhere) float RowPitch = 420.f;       // along -Y (rows go away from the aisle)
 	UPROPERTY(EditAnywhere) float Refill = 7.f;
+	/** The one head office wants kept off the line (Data/quests/cow221.json): her ear tag and stall. */
+	UPROPERTY(EditAnywhere) int32 KeepTag = 221;
+	UPROPERTY(EditAnywhere) int32 KeepRow = 2;
+	UPROPERTY(EditAnywhere) int32 KeepCol = 10;
+	UPROPERTY(EditAnywhere) bool bKeepWired = true;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Rails;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Troughs;
@@ -84,8 +97,11 @@ public:
 private:
 	struct FStall { FVector Loc; TWeakObjectPtr<ANSCow> Cow; float Empty = 0.f; bool bReserved = false; };
 	TArray<FStall> Stalls;
+	TSet<int32> UsedTags;
+	FRandomStream TagRng = FRandomStream(2210);
 	FVector StallLoc(int32 R, int32 C) const;
-	ANSCow* SpawnCow(const FVector& Loc, bool bPop);
+	ANSCow* SpawnCow(const FVector& Loc, bool bPop, int32 Tag = 0, bool bKeep = false);
+	int32 NextTag();
 };
 
 // ============================================================================================ claw
@@ -294,6 +310,20 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UNSSkin> Disguise;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UNSSkin> TrueForm;    // only the Polaroid sees it
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UTextRenderComponent> Bark;
+
+	// --- guarding (stealth jobs: ANSMission). Only cares about you inside a restricted zone.
+	UPROPERTY(EditAnywhere) bool bGuard = false;
+	UPROPERTY(EditAnywhere) float SightRange = 1300.f;
+	UPROPERTY(EditAnywhere) float SightAngle = 48.f;      // half the width of their view, degrees
+	UPROPERTY(EditAnywhere) bool bTorch = false;          // carries a flashlight (shows where they're looking)
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class USpotLightComponent> TorchBeam;
+	/** 0 calm .. 1 caught you. */
+	float Suspicion = 0.f;
+	/** Something caught their eye at At (a camera flash): this much more suspicious, looking there. */
+	void Notice(const FVector& At, float Amount);
+	/** Forget all about it (after they've walked you out). */
+	void CalmDown();
+
 	void OnPhotographed(AActor* By);
 	/** The true form only renders into the Polaroid: skin it right before a photo. */
 	void PrepareForPhoto();
@@ -349,6 +379,12 @@ private:
 	int32 Next = 0;
 	float T = 0.f, Pause = 0.f, Alert = 0.f, BarkT = 0.f, Speed = 0.f, Look = 0.f, LookP = 0.f, LookAround = 0.f, LookAroundT = 0.f;
 	TWeakObjectPtr<AActor> Watch;
+	FVector LastSeen = FVector::ZeroVector;
+	float SinceSeen = 99.f, PathT = 0.f;
+	int32 Wary = 0;                                       // 0 calm, 1 looking, 2 coming to look
+	void TickGuard(float Dt);
+	FVector EyePoint() const;
+	FVector GazeDir() const;
 };
 
 // ============================================================================================ the opening scene

@@ -177,10 +177,52 @@ def footstep():
         save("S_Step%d" % k, x, 0.5)
 
 
+def scribble():
+    """Pencil on paper: quick scratchy strokes (bandpassed noise in a jittery rhythm), 1.2 s."""
+    t = t_(1.2)
+    n = rng.normal(0, 1, len(t))
+    x = bp(n, 3300, 1.4) * 0.7 + bp(n, 6000, 2.0) * 0.35 + hp(n, 7000) * 0.1
+    strokes = np.zeros(len(t))
+    pos = 0
+    while pos < len(t):
+        L = int(rng.uniform(0.05, 0.13) * SR)
+        seg = min(L, len(t) - pos)
+        strokes[pos:pos + seg] = np.sin(np.linspace(0, np.pi, seg)) ** 0.7 * rng.uniform(0.45, 1.0)
+        pos += L + int(rng.uniform(0.01, 0.05) * SR)
+    save("S_Scribble", x * strokes * env(len(t), 0.01, 0.06), 0.42)
+
+
+def pin():
+    """A push pin into cork: a little click and a soft thock."""
+    t = t_(0.2)
+    n = rng.normal(0, 1, len(t))
+    x = np.sin(2 * np.pi * 210 * t) * np.exp(-t * 42) + bp(n, 2600, 4) * np.exp(-t * 130) * 0.9
+    save("S_Pin", x, 0.6)
+
+
+def flip():
+    """The painting revolving on its pivot: a wooden whoosh with a creak in it."""
+    t = t_(0.85)
+    n = rng.normal(0, 1, len(t))
+    w = sum(bp(n, f, 1.1) * np.exp(-((t - c) / 0.16) ** 2) for f, c in ((450, 0.14), (800, 0.28), (1200, 0.4), (800, 0.54), (450, 0.68)))
+    creak = signal.sawtooth(2 * np.pi * np.cumsum(85 + 25 * np.sin(2 * np.pi * 3 * t)) / SR) * np.exp(-((t - 0.32) / 0.18) ** 2) * 0.18
+    save("S_Flip", lp(w, 3000) + lp(creak, 1100), 0.5)
+
+
+def psst():
+    """A whisper up through a drain: a soft t, a hiss, a little s on the end."""
+    t = t_(0.55)
+    n = rng.normal(0, 1, len(t))
+    hiss = hp(bp(n, 5200, 1.2), 2500) * np.exp(-((t - 0.2) / 0.12) ** 2)
+    tick = bp(n, 3000, 3) * np.exp(-((t - 0.04) / 0.012) ** 2) * 0.6
+    tail = bp(n, 6500, 1.5) * np.exp(-((t - 0.42) / 0.035) ** 2) * 0.5
+    save("S_Psst", lp(hiss + tick + tail, 9000), 0.4)
+
+
 moo("S_Moo0", 118)
 moo("S_Moo1", 96, 1.5)
 moo("S_Moo2", 140, 1.1)
 moo("S_MooPanic", 150, 1.0, panic=True)
-for fn in (shutter, scrub, sparkle, pickup, boop, grind, clank, whir, bubble, glug, hum, footstep):
+for fn in (shutter, scrub, sparkle, pickup, boop, grind, clank, whir, bubble, glug, hum, footstep, scribble, pin, flip, psst):
     fn()
 print("sounds:", sorted(os.listdir(OUT)))

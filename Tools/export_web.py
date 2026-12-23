@@ -1,0 +1,385 @@
+"""Exports the plant level and the assets the web playtest build needs into web/ (no Unreal required).
+
+  python Tools/export_web.py
+
+The level is NOT read from the .umap: build_plant.py and dress_plant.py (the scripts that build it inside Unreal)
+are run here against a small stand-in for the `unreal` module that records every actor they place. The result is
+web/level.json (same numbers as the real level: Unreal cm, Z up, yaw in degrees). Assets are copied to web/assets.
+"""
+import json
+import math
+import os
+import shutil
+import sys
+import types
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.join(ROOT, "Tools")
+WEB = os.path.join(ROOT, "web")
+
+ACTORS = []
+
+
+# ------------------------------------------------------------------------------------------ a stand-in `unreal`
+class Vector:
+    def __init__(self, x=0.0, y=0.0, z=0.0):
+        self.x, self.y, self.z = float(x), float(y), float(z)
+
+    def __mul__(self, k):
+        return Vector(self.x * k, self.y * k, self.z * k)
+
+    def cross(self, o):
+        return Vector(self.y * o.z - self.z * o.y, self.z * o.x - self.x * o.z, self.x * o.y - self.y * o.x)
+
+    def j(self):
+        return [round(self.x, 4), round(self.y, 4), round(self.z, 4)]
+
+
+class Rotator:
+    def __init__(self, roll=0.0, pitch=0.0, yaw=0.0):
+        self.roll, self.pitch, self.yaw = float(roll), float(pitch), float(yaw)
+        self.axes = None
+
+    def j(self):
+        return [round(self.pitch, 4), round(self.yaw, 4), round(self.roll, 4)]
+
+
+class LinearColor:
+    def __init__(self, r=0, g=0, b=0, a=1):
+        self.r, self.g, self.b, self.a = r, g, b, a
+
+    def j(self):
+        return [round(self.r, 5), round(self.g, 5), round(self.b, 5)]
+
+
+class Color:
+    def __init__(self, r=0, g=0, b=0, a=255):
+        self.r, self.g, self.b, self.a = r, g, b, a
+
+    def j(self):
+        return [self.r / 255.0, self.g / 255.0, self.b / 255.0]
+
+
+def jval(v):
+    if hasattr(v, "j"):
+        return v.j()
+    if isinstance(v, Thing):
+        return v.label or v.name
+    if isinstance(v, (list, tuple)):
+        return [jval(x) for x in v]
+    if isinstance(v, (int, float, str, bool)) or v is None:
+        return v
+    return str(v)
+
+
+class Thing:
+    """Any asset, component or actor: remembers what is set on it."""
+
+    def __init__(self, kind, name=""):
+        self.kind, self.name, self.label = kind, name, ""
+        self.props = {}
+        self.params = {}
+        self.parent = None
+
+    def set_editor_property(self, k, v):
+        self.props[k] = v
+
+    def get_editor_property(self, k):
+        if k == "static_materials":
+            return [None]
+        return self.props.get(k)
+
+    def __getattr__(self, k):
+        if k.startswith("__"):
+            raise AttributeError(k)
+        if k.startswith("set_"):
+            return lambda *a, **kw: self.props.__setitem__(k[4:], a[0] if len(a) == 1 else a)
+        if k in ("static_mesh_component", "light_component", "component", "decal", "settings"):
+            c = Thing("component")
+            self.__dict__[k] = c
+            return c
+        return lambda *a, **kw: None
+
+
+class Actor(Thing):
+    def __init__(self, cls, loc, rot):
+        Thing.__init__(self, "actor", cls)
+        self.loc, self.rot = loc, rot or Rotator()
+        self.scale = Vector(1, 1, 1)
+        self.folder = ""
+        ACTORS.append(self)
+
+    def set_actor_scale3d(self, v):
+        self.scale = v
+
+    def set_actor_label(self, s):
+        self.label = s
+
+    def set_folder_path(self, s):
+        self.folder = s
+
+    def set_actor_rotation(self, r, _tp=False):
+        self.rot = r
+
+
+class _Named:
+    def __init__(self, n):
+        self.n = n
+
+    def __getattr__(self, k):
+        if k.startswith("__"):
+            raise AttributeError(k)
+        return self.n + "." + k
+
+    def __call__(self, *a, **kw):
+        return Thing(self.n)
+
+
+def make_unreal():
+    u = types.ModuleType("unreal")
+    u.Vector, u.Rotator, u.LinearColor, u.Color = Vector, Rotator, LinearColor, Color
+    u.Vector4 = lambda *a: list(a)
+
+    class EAL:
+        @staticmethod
+        def load_asset(path):
+            return Thing("asset", path.split("/")[-1].split(".")[-1])
+
+        @staticmethod
+        def does_asset_exist(path):
+            n = path.split("/")[-1]
+            if n.startswith("SM_"):
+                return os.path.exists(os.path.join(ROOT, "Art", "meshes", n + ".glb"))
+            if n.startswith("MI_Decal_"):
+                return os.path.exists(os.path.join(ROOT, "Art", "textures", "T_Decal" + n[9:] + ".png"))
+            if n.startswith("MI_Flat_") or n.endswith("_Glow"):
+                return False
+            return True
+
+        delete_asset = staticmethod(lambda p: None)
+        save_loaded_asset = staticmethod(lambda a: None)
+
+    class MEL:
+        @staticmethod
+        def set_material_instance_parent(mi, parent):
+            mi.parent = parent
+
+        @staticmethod
+        def set_material_instance_vector_parameter_value(mi, k, v):
+            mi.params[k] = v
+
+        @staticmethod
+        def set_material_instance_scalar_parameter_value(mi, k, v):
+            mi.params[k] = v
+
+    class ActorSub:
+        @staticmethod
+        def spawn_actor_from_class(cls, loc=None, rot=None):
+            return Actor(cls if isinstance(cls, str) else getattr(cls, "name", str(cls)), loc or Vector(), rot)
+
+        get_all_level_actors = staticmethod(lambda: ACTORS)
+
+    class LevelSub:
+        new_level = staticmethod(lambda m: True)
+        save_current_level = staticmethod(lambda: True)
+
+    class Tools:
+        @staticmethod
+        def create_asset(name, folder, cls, factory):
+            return Thing("asset", name)
+
+    class MathLibrary:
+        @staticmethod
+        def make_rot_from_zx(z, x):
+            r = Rotator()
+            r.axes = {"z": z.j(), "x": x.j()}
+            return r
+
+    class World(Thing):
+        def get_world_settings(self):
+            return Thing("ws")
+
+    class EdSub:
+        get_editor_world = staticmethod(lambda: World("world"))
+
+    subs = {"EditorActorSubsystem": ActorSub, "LevelEditorSubsystem": LevelSub, "UnrealEditorSubsystem": EdSub}
+    u.EditorAssetLibrary = EAL
+    u.MaterialEditingLibrary = MEL
+    u.MathLibrary = MathLibrary
+    u.AssetToolsHelpers = types.SimpleNamespace(get_asset_tools=lambda: Tools)
+    u.get_editor_subsystem = lambda c: subs[c]
+    for n in subs:
+        setattr(u, n, n)
+    for n in ("StaticMeshActor", "PointLight", "SpotLight", "DirectionalLight", "SkyLight", "ExponentialHeightFog",
+              "PostProcessVolume", "PlayerStart", "DecalActor"):
+        setattr(u, n, n)
+    for n in ("MaterialInstanceConstant", "MaterialInstanceConstantFactoryNew", "WeightedBlendables", "WeightedBlendable"):
+        setattr(u, n, _Named(n))
+    for n in ("CollisionEnabled", "LightUnits", "SkyLightSourceType", "AutoExposureMethod"):
+        setattr(u, n, _Named(n))
+    u.load_class = lambda outer, path: path.split(".")[-1]
+    u.load_object = lambda outer, path: Thing("asset", path)
+    u.log_warning = lambda s: print("  [plant]", s)
+    u.log_error = u.log_warning
+    return u
+
+
+# ------------------------------------------------------------------------------------------ the level
+def srgb_hex_from_key(name):
+    return "#" + name.split("_")[2]
+
+
+def export_level():
+    sys.modules["unreal"] = make_unreal()
+    sys.path.insert(0, TOOLS)
+    os.environ["NS_OUTLINE"] = "0"
+    src = open(os.path.join(TOOLS, "build_plant.py"), encoding="utf-8").read()
+    g = {"__name__": "build_plant", "__file__": os.path.join(TOOLS, "build_plant.py")}
+    exec(compile(src, "build_plant.py", "exec"), g)
+
+    out = {"units": "Unreal cm, Z up, left-handed; rot = [pitch, yaw, roll] degrees",
+           "boxes": [], "meshes": [], "images": [], "decals": [], "lights": [], "actors": [], "start": None}
+    for a in ACTORS:
+        c = a.name
+        base = {"label": a.label, "folder": a.folder, "loc": a.loc.j(), "rot": a.rot.j()}
+        if c == "StaticMeshActor":
+            comp = a.static_mesh_component
+            mesh = comp.props.get("static_mesh")
+            mat = comp.props.get("material")
+            mat = mat[1] if isinstance(mat, tuple) else mat
+            shadow = bool(comp.props.get("cast_shadow", True))
+            collide = "collision_enabled" not in comp.props
+            base["scale"] = a.scale.j()
+            if mesh.name in ("Cube", "Cylinder", "Sphere"):
+                p = mat.params
+                base.update(shape=mesh.name, color=srgb_hex_from_key(mat.name), rough=p.get("Roughness", 0.75),
+                            glow=p.get("Glow", 0.0), shadow=shadow, collide=collide)
+                if p.get("GridCm"):
+                    col = p["Grout"]
+                    base.update(grid=p["GridCm"], line=p.get("LineCm", 1.2), grout=col.j())
+                if p.get("Grime"):
+                    base["grime"] = p["Grime"]
+                out["boxes"].append(base)
+            elif mesh.name == "Plane":
+                tex = mat.parent.name if mat.parent is not None else mat.name
+                base.update(tex="T_" + tex[3:], glow=mat.params.get("Glow", 0.0), axes=a.rot.axes)
+                out["images"].append(base)
+            else:
+                base.update(mesh=mesh.name, shadow=shadow, collide=collide)
+                out["meshes"].append(base)
+        elif c == "DecalActor":
+            d = a.decal
+            base.update(tex="T_Decal" + d.props["decal_material"].name[9:], size=d.props["decal_size"].j())
+            out["decals"].append(base)
+        elif c in ("PointLight", "SpotLight", "DirectionalLight", "SkyLight"):
+            lc = a.light_component
+            base.update(type=c, **{k: jval(v) for k, v in lc.props.items() if k in (
+                "intensity", "light_color", "attenuation_radius", "cast_shadows", "outer_cone_angle", "inner_cone_angle")})
+            out["lights"].append(base)
+        elif c == "PlayerStart":
+            out["start"] = base
+        elif c.startswith("NS"):
+            base.update(cls=c, props={k: jval(v) for k, v in a.props.items()})
+            out["actors"].append(base)
+    os.makedirs(WEB, exist_ok=True)
+    with open(os.path.join(WEB, "level.json"), "w") as fh:
+        json.dump(out, fh, separators=(",", ":"))
+    print("level.json: %d boxes, %d meshes, %d images, %d decals, %d lights, %d gameplay actors" % (
+        len(out["boxes"]), len(out["meshes"]), len(out["images"]), len(out["decals"]), len(out["lights"]), len(out["actors"])))
+    return out
+
+
+# ------------------------------------------------------------------------------------------ the assets
+RUNTIME_MESHES = ["SM_CowBody", "SM_CowHead", "SM_CowLeg", "SM_CowTail", "SM_PenRail", "SM_Trough", "SM_ClawTrolley",
+                  "SM_ClawHub", "SM_ClawProng", "SM_GrinderBody", "SM_GrinderRoller", "SM_MeatBlob", "SM_MixerTank",
+                  "SM_MixerPaddle", "SM_GooSurface", "SM_VatStand", "SM_Vat", "SM_GooStream", "SM_ConveyorSeg", "SM_Can",
+                  "SM_Poop", "SM_PoopSplat", "SM_Laptop", "SM_Mop", "SM_Glove", "SM_DuctTape", "SM_Screwdriver",
+                  "SM_PolaroidBusted", "SM_Vent", "SM_VentCover", "SM_Flashlight", "SM_Memo", "SM_TapeLight"]
+PEOPLE = ["Plimpton", "Plimpton_Alien", "Gus", "WorkerA", "WorkerA_Alien", "WorkerB", "WorkerB_Alien",
+          "ExecA", "ExecA_Alien", "ExecB", "ExecB_Alien"]
+
+
+def pack_person(src, dst):
+    """Art/rig/<Name>.nsm (the game's format, see Tools/people/nsm.py) -> a half-size .nsw for the web: a JSON header
+    (bones, sections, the EXT2 block) then per section float32 positions, int8 normals, the colour bytes, uint8 bone
+    indices, uint8 weights and uint16/32 indices."""
+    import struct
+    import numpy as np
+    b = open(src, "rb").read()
+    assert b[:4] == b"NSM1"
+    off = [4]
+
+    def i32():
+        v = struct.unpack_from("<i", b, off[0])[0]; off[0] += 4; return v
+
+    def f32(n=1):
+        v = struct.unpack_from("<%df" % n, b, off[0]); off[0] += 4 * n; return [float(x) for x in v]
+
+    def text():
+        n = i32(); v = b[off[0]:off[0] + n].decode(); off[0] += n; return v
+
+    def arr(dtype, n):
+        a = np.frombuffer(b, dtype, n, off[0]); off[0] += a.nbytes; return a
+
+    bones = [text() for _ in range(i32())]
+    head = {"bones": bones, "sections": []}
+    blobs = []
+    for _ in range(i32()):
+        mat, nv, ni = i32(), i32(), i32()
+        pos = arr("<f4", nv * 3)
+        nrm = arr("<f4", nv * 3).reshape(-1, 3)
+        col = arr("u1", nv * 4)
+        arr("<f4", nv * 2)
+        bi = arr("u1", nv * 4)
+        w = arr("<f4", nv * 4).reshape(-1, 4)
+        idx = arr("<u4", ni)
+        n8 = np.zeros((nv, 4), np.int8)
+        n8[:, :3] = np.clip(np.round(nrm * 127), -127, 127)
+        w = w / np.maximum(w.sum(1, keepdims=True), 1e-9)
+        w8 = np.round(w * 255).astype(np.int32)
+        w8[:, 0] += 255 - w8.sum(1)                       # the four weights add up to exactly 255
+        small = nv < 65536
+        ib = idx.astype("<u2" if small else "<u4").tobytes()
+        ib += bytes((-len(ib)) % 4)
+        head["sections"].append({"mat": mat & 0xFF, "rigid": bool(mat & 0x100), "nv": nv, "ni": ni, "idx16": small})
+        blobs += [pos.tobytes(), n8.tobytes(), col.tobytes(), bi.tobytes(), w8.astype(np.uint8).tobytes(), ib]
+    if b[off[0]:off[0] + 4] == b"EXT2":
+        off[0] += 4
+        ext = {"profile": text()}
+        ext["shape"] = dict(zip(("leg", "spine", "neck", "arm", "hand", "hip", "shoulder", "foot"), f32(8)))
+        ext["scale"], ext["armSpread"], ext["height"], ext["bindArmRaise"], ext["legSpread"] = f32(5)
+        ext["eyes"] = []
+        for _ in range(i32()):
+            v = f32(12)
+            ext["eyes"].append({"pos": v[0:3], "r": v[3], "pupil": v[4], "dir": v[5:8], "lid": v[8], "lidCol": v[9:12]})
+        head["ext"] = ext
+    js = json.dumps(head, separators=(",", ":")).encode()
+    js += b" " * ((-len(js)) % 4)
+    with open(dst, "wb") as fh:
+        fh.write(b"NSW1" + struct.pack("<I", len(js)) + js + b"".join(blobs))
+
+
+def copy_assets(level):
+    A = os.path.join(WEB, "assets")
+    for sub in ("meshes", "rig", "sounds", "textures"):
+        os.makedirs(os.path.join(A, sub), exist_ok=True)
+    meshes = sorted(set(RUNTIME_MESHES) | set(m["mesh"] for m in level["meshes"]))
+    for n in meshes:
+        shutil.copyfile(os.path.join(ROOT, "Art", "meshes", n + ".glb"), os.path.join(A, "meshes", n + ".glb"))
+    for n in PEOPLE:
+        pack_person(os.path.join(ROOT, "Art", "rig", n + ".nsm"), os.path.join(A, "rig", n + ".nsw"))
+    for n in ("manny_skeleton", "anim_idle", "anim_walk", "anim_jog"):
+        shutil.copyfile(os.path.join(ROOT, "Art", "rig", n + ".json"), os.path.join(A, "rig", n + ".json"))
+    for sub in ("sounds", "textures"):
+        src = os.path.join(ROOT, "Art", sub)
+        for f in os.listdir(src):
+            if f.endswith((".wav", ".png")):
+                shutil.copyfile(os.path.join(src, f), os.path.join(A, sub, f))
+    with open(os.path.join(A, "manifest.json"), "w") as fh:
+        json.dump({"meshes": meshes, "people": PEOPLE}, fh)
+    print("assets: %d meshes, %d people" % (len(meshes), len(PEOPLE)))
+
+
+if __name__ == "__main__":
+    lvl = export_level()
+    copy_assets(lvl)

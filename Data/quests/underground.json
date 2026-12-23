@@ -1,0 +1,100 @@
+{
+  "id": "underground",
+  "title": "Eyes in the Grate",
+  "solved": "The Underground has cow 221's photo. She's not listening. She's broadcasting.",
+  "objectives": [
+    { "until": "underground", "text": "Go back to a sewer grate and talk to whoever's down there (E)" },
+    { "until": "broadcast221", "text": "Pass the Underground proof they can use (pin it on your board, then take it to a grate)" }
+  ],
+  "contacts": [
+    {
+      "id": "underground",
+      "names": ["Mole", "Pip"],
+      "requires": ["opening"],
+      "spotted": [
+        { "who": 1, "say": "...he's LOOKING at us." },
+        { "who": 0, "say": "Down, Pip. Down!" }
+      ],
+      "intro": [
+        { "who": 0, "say": "Don't look at us. Look at the floor. Keep that mop moving." },
+        { "who": 1, "say": "It's him! The one with the camera that SEES them!" },
+        { "who": 0, "say": "We saw what they did to your friend. We see everything from down here." },
+        { "who": 0, "say": "The broadcast never took us. It can't reach this far down." },
+        { "who": 1, "say": "Up there they call us the Underground. Better than 'the sewer people'." },
+        { "who": 0, "say": "Find things out. Write them on that board of yours. Then pass them down to us." },
+        { "who": 0, "say": "We get the word out. You keep mopping. Nobody looks at the custodian." }
+      ],
+      "psst": ["Psst. Custodian.", "Psst. Down here.", "Got something for us?", "Keep mopping. We're listening."],
+      "hello": ["Quick. What've you got?", "Keep your voice down. What've you got for us?", "They change shifts soon. Make it quick."],
+      "empty": ["Nothing written down? Pin it on that board of yours first. Then bring it here."],
+      "shrug": ["Hm. We knew that one already.", "Not much use to us. Keep it.", "...that's it? Bring us something real."],
+      "company": [
+        { "who": 1, "say": "Someone's coming!" },
+        { "who": 0, "say": "Act natural. MOP." }
+      ],
+      "takes": [
+        {
+          "card": "photo221",
+          "lines": [
+            { "who": 1, "say": "That's HER! 221! We've been looking for her for months!" },
+            { "who": 0, "say": "Look at that rig on her head. That's not for listening, custodian." },
+            { "who": 0, "say": "That's a transmitter. She's the one broadcasting." },
+            { "who": 1, "say": "...broadcasting to the cows? Or to US?" },
+            { "who": 0, "say": "Leave it with us. We'll find out where it goes." }
+          ]
+        },
+        {
+          "card": "heard221",
+          "lines": [
+            { "who": 0, "say": "221. We've heard that number down here before." },
+            { "who": 0, "say": "Get us a picture of her. A real one. Through that camera." }
+          ]
+        },
+        {
+          "card": "wired",
+          "lines": [
+            { "who": 1, "say": "WIRED? Who wired her?" },
+            { "who": 0, "say": "Words are cheap, custodian. Bring us the picture." }
+          ]
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "eyes",
+      "kind": "note",
+      "paper": "blue",
+      "text": "EYES in the drain??",
+      "found": "...somebody's DOWN there.",
+      "detail": "A pair of eyes behind a sewer grate in the plant floor, watching me mop. Then a second, smaller pair. They ducked the moment I looked. Nobody else seems to know they're there.",
+      "learn": { "seen": "underground" },
+      "at": [-44, -22],
+      "tilt": 4
+    },
+    {
+      "id": "underground",
+      "kind": "note",
+      "paper": "white",
+      "text": "the UNDERGROUND - pass it down the drains",
+      "detail": "Mole and Pip (and who knows how many more) live under the plant. The broadcast doesn't work on them. Whatever I find out, I write it down here and pass it down a grate. They get the word out.",
+      "learn": { "talked": "underground" },
+      "links": ["eyes"],
+      "at": [-14, -33],
+      "tilt": -3
+    },
+    {
+      "id": "broadcast221",
+      "kind": "note",
+      "paper": "pink",
+      "ink": "red",
+      "text": "221 isn't listening - she's BROADCASTING",
+      "found": "...broadcasting what? To who?",
+      "detail": "Passed the photo of cow 221 down the grate. Mole says that rig isn't a bug, it's a transmitter: she's the one broadcasting. To the herd? To all of us? (To be continued.)",
+      "learn": { "passed": "photo221" },
+      "links": ["photo221", "underground"],
+      "at": [40, 22],
+      "tilt": -6
+    }
+  ]
+}

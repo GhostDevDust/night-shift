@@ -4,6 +4,8 @@
 #include "NSInteract.h"
 #include "NSPlant.h"
 #include "NSPlayerController.h"
+#include "NSQuests.h"
+#include "NSStealth.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -73,6 +75,10 @@ ANSCharacter::ANSCharacter()
 	M->AirControl = 0.4f;
 	M->BrakingDecelerationWalking = 1800.f;
 	M->GroundFriction = 9.f;
+	// crouch low enough to crawl through an 80 cm duct
+	M->GetNavAgentPropertiesRef().bCanCrouch = true;
+	M->SetCrouchedHalfHeight(34.f);
+	M->MaxWalkSpeedCrouched = 170.f;
 	bUseControllerRotationYaw = true;
 }
 
@@ -113,6 +119,7 @@ void ANSCharacter::BuildInput()
 	IA_Tool2 = MakeAction(this, TEXT("IA_Tool2"), EInputActionValueType::Boolean);
 	IA_Holster = MakeAction(this, TEXT("IA_Holster"), EInputActionValueType::Boolean);
 	IA_Tool3 = MakeAction(this, TEXT("IA_Tool3"), EInputActionValueType::Boolean);
+	IA_Crouch = MakeAction(this, TEXT("IA_Crouch"), EInputActionValueType::Boolean);
 
 	auto Swz = [this](FEnhancedActionKeyMapping& M) {
 		UInputModifierSwizzleAxis* S = NewObject<UInputModifierSwizzleAxis>(IMC);
@@ -141,6 +148,9 @@ void ANSCharacter::BuildInput()
 	IMC->MapKey(IA_Tool2, EKeys::Two);
 	IMC->MapKey(IA_Tool3, EKeys::Three);
 	IMC->MapKey(IA_Holster, EKeys::Four);
+	IMC->MapKey(IA_Crouch, EKeys::C);
+	IMC->MapKey(IA_Crouch, EKeys::LeftControl);
+	IMC->MapKey(IA_Crouch, EKeys::Gamepad_RightThumbstick);
 }
 
 void ANSCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
@@ -162,11 +172,12 @@ void ANSCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
 	EIC->BindAction(IA_Tool2, ETriggerEvent::Started, this, &ANSCharacter::Tool2);
 	EIC->BindAction(IA_Holster, ETriggerEvent::Started, this, &ANSCharacter::Holster);
 	EIC->BindAction(IA_Tool3, ETriggerEvent::Started, this, &ANSCharacter::Tool3);
+	EIC->BindAction(IA_Crouch, ETriggerEvent::Started, this, &ANSCharacter::ToggleCrouch);
 }
 
 void ANSCharacter::Move(const FInputActionValue& V)
 {
-	if (bInputLocked || CineT > 0.f || !Controller) return;
+	if (bInputLocked || CineT > 0.f || !Controller || HideSpot.IsValid()) return;
 	const FVector2D In = V.Get<FVector2D>();
 	const FRotator Yaw(0, Controller->GetControlRotation().Yaw, 0);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.Y);
@@ -185,6 +196,8 @@ void ANSCharacter::Look(const FInputActionValue& V)
 void ANSCharacter::InteractPressed()
 {
 	if (bInputLocked) return;
+	// in a locker, E always means "step out", whatever you're looking at
+	if (ANSHideCloset* Spot = HideSpot.Get()) { Spot->Leave(this); return; }
 	if (Focus)
 	{
 		if (INSInteractable* I = Cast<INSInteractable>(Focus))
@@ -232,6 +245,44 @@ void ANSCharacter::Tool1() { if (UNSStory* S = UNSStory::Get(this)) S->Equip(S->
 void ANSCharacter::Tool3() { if (UNSStory* S = UNSStory::Get(this)) S->Equip(ENSTool::TapeLight); }
 void ANSCharacter::Tool2() { if (UNSStory* S = UNSStory::Get(this)) S->Equip(ENSTool::Polaroid); }
 void ANSCharacter::Holster() { if (UNSStory* S = UNSStory::Get(this)) S->Equip(ENSTool::None); }
+
+// --------------------------------------------------------------------------------------------- sneaking
+bool ANSCharacter::IsHiddenFromGuards() const
+{
+	if (HideSpot.IsValid()) return true;
+	const ANSMission* M = ANSMission::Get(this);
+	return M && M->IsInDuct(GetActorLocation());
+}
+
+void ANSCharacter::HideIn(ANSHideCloset* Spot)
+{
+	HideSpot = Spot;
+	if (UNSStory* S = UNSStory::Get(this)) S->Toast(TEXT("Hidden. E to step out."), FLinearColor(.6f, 1.f, .8f), 2.5f);
+}
+
+void ANSCharacter::LeaveHide()
+{
+	HideSpot.Reset();
+}
+
+void ANSCharacter::ToggleCrouch()
+{
+	if (bInputLocked || HideSpot.IsValid()) return;
+	if (bIsCrouched || GetCharacterMovement()->bWantsToCrouch) UnCrouch();     // stands once there's headroom
+	else Crouch();
+}
+
+void ANSCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CamZ += HalfHeightAdjust;           // the capsule dropped; keep the eye where it was and ease it down
+}
+
+void ANSCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CamZ -= HalfHeightAdjust;
+}
 
 void ANSCharacter::OpenLaptop()
 {
@@ -325,7 +376,7 @@ void ANSCharacter::UpdateViewModel(float Dt)
 	}
 	else SwapDown = FMath::FInterpTo(SwapDown, 0.f, Dt, 10.f);
 	const bool bMopShown = ShownTool == ENSTool::Mop || ShownTool == ENSTool::MopDriver;
-	LowerAmt = FMath::FInterpTo(LowerAmt, ShownTool == ENSTool::None ? 1.f : 0.f, Dt, 9.f);
+	LowerAmt = FMath::FInterpTo(LowerAmt, ShownTool == ENSTool::None || KneelAmt > 0.1f ? 1.f : 0.f, Dt, 9.f);
 	const bool bUp = LowerAmt < 0.95f;
 	MopRoot->SetVisibility(bMopShown && bUp, true);
 	if (DriverPart) DriverPart->SetVisibility(ShownTool == ENSTool::MopDriver && bUp, true);
@@ -427,6 +478,25 @@ void ANSCharacter::Tick(float Dt)
 			Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), Want, Dt, 3.5f));
 		}
 	}
+	if (WalkT > 0.f && Controller && !HideSpot.IsValid())
+	{
+		WalkT -= Dt;
+		const FRotator Yaw(0, Controller->GetControlRotation().Yaw, 0);
+		AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), WalkIn.Y);
+		AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), WalkIn.X);
+	}
+	// crouched at a grate: the view drops toward the floor and holds on the eyes
+	KneelAmt = FMath::FInterpTo(KneelAmt, bKneel ? 1.f : 0.f, Dt, bKneel ? 4.f : 6.f);
+	// ...and leans in until the grate is about a metre off
+	const float Lean = bKneel ? FMath::Clamp(FVector::Dist2D(GetActorLocation(), KneelLook) - 105.f, 0.f, 95.f) : KneelLean;
+	KneelLean = Lean;
+	CamZ = FMath::FInterpTo(CamZ, bIsCrouched ? 20.f : 66.f, Dt, 9.f);
+	Camera->SetRelativeLocation(FVector(Lean * NS::Smooth(KneelAmt), 0, CamZ - (bIsCrouched ? 20.f : 74.f) * NS::Smooth(KneelAmt)));
+	if (bKneel && Controller)
+	{
+		const FRotator Want = (KneelLook - Camera->GetComponentLocation()).Rotation();
+		Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), Want, Dt, 5.f));
+	}
 	bScrubbing = bUseHeld && ScrubTarget && !bInputLocked;
 	if (bScrubbing) ScrubTarget->Scrub(Dt);
 	bUnscrewing = bUseHeld && ReachVent && !bInputLocked && !bScrubbing;
@@ -452,8 +522,11 @@ void ANSCharacter::TakePhoto()
 	UTextureRenderTarget2D* RT = UKismetRenderingLibrary::CreateRenderTarget2D(this, 512, 512, RTF_RGBA8);
 	PhotoCapture->TextureTarget = RT;
 	PhotoCapture->SetWorldLocationAndRotation(Camera->GetComponentLocation(), Camera->GetComponentRotation());
-	// the flash: light the scene for the capture
-	FlashLight->SetIntensity(22000.f);
+	// the flash: light the scene for the capture. From cover (a duct, a locker) nobody sees it, and it's a soft fill
+	// that starts past the bars in front of you, so the grille doesn't flare white and whoever's beyond it is lit
+	const bool bFromCover = IsHiddenFromGuards();
+	FlashLight->SetRelativeLocation(FVector(bFromCover ? 130.f : 30.f, 0, 0));
+	FlashLight->SetIntensity(bFromCover ? 9000.f : 22000.f);
 	for (TActorIterator<ANSSupervisor> It(GetWorld()); It; ++It) It->PrepareForPhoto();
 	PhotoCapture->CaptureScene();
 
@@ -476,10 +549,20 @@ void ANSCharacter::TakePhoto()
 	}
 	FNSPhoto P; P.Image = RT; P.bAlien = bAlien;
 	S->Photos.Add(P);
-	S->FlashT = 1.f;
+	S->FlashT = bFromCover ? 0.2f : 1.f;
 	S->ShowPhoto = S->Photos.Num() - 1;
 	S->ShowPhotoT = bAlien ? 4.5f : 2.5f;
+	// anything a quest is after in this one? (it goes on the quest board)
+	UNSQuests* Q = UNSQuests::Get(this);
+	const int32 Before = Q ? Q->NumPending() : 0;
+	if (Q) Q->OnPhoto(S->ShowPhoto, Eye, Fwd);
+	const bool bEvidence = Q && Q->NumPending() > Before;
+	if (ANSMission* M = ANSMission::Get(this))
+	{
+		if (bBoss) M->OnBossPhoto();
+		if (!bFromCover) M->OnFlash(Eye, this);
+	}
 	if (bBoss && S->Stage == ENSStage::PhotoBoss) S->SetStage(ENSStage::PostIt);
 	else if (bAlien && !bBoss) S->Toast(TEXT("...them TOO?!"), FLinearColor(.7f, 1.f, .6f), 3.f);
-	else if (!bAlien) S->Toast(TEXT("*click*"), FLinearColor(1, 1, 1), 1.5f);
+	else if (!bAlien && !bEvidence) S->Toast(TEXT("*click*"), FLinearColor(1, 1, 1), 1.5f);
 }

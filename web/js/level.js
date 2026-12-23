@@ -1,0 +1,202 @@
+// The static plant: shell, props, signs, decals and lights from level.json (exported by Tools/export_web.py).
+import { THREE, CM, v3, ueMat, setUE, flatMat, SHAPES, instanced, texture, hexLin, D2R } from './core.js';
+
+const _m = new THREE.Matrix4();
+
+function mergeGeoms(list) {
+  let nv = 0, ni = 0;
+  for (const g of list) { nv += g.attributes.position.count; ni += g.index.count; }
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3);
+  const idx = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni);
+  let vo = 0, io = 0;
+  for (const g of list) {
+    pos.set(g.attributes.position.array, vo * 3);
+    nrm.set(g.attributes.normal.array, vo * 3);
+    const a = g.index.array;
+    for (let i = 0; i < a.length; i++) idx[io + i] = a[i] + vo;
+    vo += g.attributes.position.count; io += a.length;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
+
+// footprints of solid props, in their own frame: [half x, half y] boxes or a radius
+const PROP_SOLID = {
+  SM_Barrel: 32, SM_Crate: 34, SM_TrashBin: 24, SM_WetFloorSign: 16, SM_Bucket: 26, SM_Chair: 24,
+  SM_Desk: [33, 65], SM_Shelf: [23, 61],
+};
+
+export function buildLevel(G, L) {
+  const scene = G.scene;
+  const col = G.colliders;      // { boxes: [{x0,x1,y0,y1}], circles: [{x,y,r}] }
+
+  // ---------------------------------------------------------------- shell boxes, merged per material
+  const groups = new Map();
+  for (const b of L.boxes) {
+    const isShell = b.label === 'Ceiling' || b.label === 'Floor' || b.label === 'ClosetFloor';
+    const cast = b.shadow && !isShell && b.label !== 'Beam' && b.label !== 'Seam' && b.label !== 'Line' && b.label !== 'Hazard';
+    const key = [b.color, b.grid || 0, b.line || 0, b.grout ? b.grout.join(',') : '', b.glow, b.grime || 0, cast ? 1 : 0, b.shape === 'Sphere' ? 's' : ''].join('|');
+    if (!groups.has(key)) groups.set(key, { b, cast, list: [] });
+    const g = SHAPES[b.shape].clone();
+    ueMat(_m, b.loc[0], b.loc[1], b.loc[2], b.rot[0], b.rot[1], b.rot[2], b.scale[0], b.scale[1], b.scale[2]);
+    g.applyMatrix4(_m);
+    groups.get(key).list.push(g);
+    // collision: upright boxes that stand in the way of a walking person
+    if (b.collide && !isShell && b.rot[0] === 0 && b.rot[2] === 0 && b.rot[1] === 0) {
+      const hx = b.scale[0] * 50, hy = b.scale[1] * 50, hz = b.scale[2] * 50;
+      const z0 = b.loc[2] - hz, z1 = b.loc[2] + hz;
+      if (z0 < 150 && z1 > 25 && (z1 - z0) > 20) col.boxes.push({ x0: b.loc[0] - hx, x1: b.loc[0] + hx, y0: b.loc[1] - hy, y1: b.loc[1] + hy });
+    }
+  }
+  for (const { b, cast, list } of groups.values()) {
+    const mesh = new THREE.Mesh(mergeGeoms(list), flatMat({ color: b.color, grid: b.grid, line: b.line, grout: b.grout, glow: b.glow, grime: b.grime }));
+    mesh.castShadow = cast; mesh.receiveShadow = true;
+    mesh.name = 'shell_' + b.label;
+    scene.add(mesh);
+    for (const g of list) g.dispose();
+  }
+
+  // ---------------------------------------------------------------- props (instanced per model)
+  const byMesh = new Map();
+  for (const m of L.meshes) { if (!byMesh.has(m.mesh)) byMesh.set(m.mesh, []); byMesh.get(m.mesh).push(m); }
+  for (const [name, list] of byMesh) {
+    const small = /Conduit|Baseboard|Bracket|Outlet|Switch|Junction|Drain|Clamp/.test(name);
+    const im = instanced(name, list.length, !small);
+    im.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    list.forEach((m, i) => {
+      const s = m.scale || [1, 1, 1];
+      im.setMatrixAt(i, ueMat(_m, m.loc[0], m.loc[1], m.loc[2], m.rot[0], m.rot[1], m.rot[2], s[0], s[1], s[2]));
+      const solid = PROP_SOLID[name];
+      if (m.collide && solid && m.loc[2] < 100) {
+        if (Array.isArray(solid)) {
+          const q = Math.round(m.rot[1] / 90) % 2 !== 0;
+          const hx = q ? solid[1] : solid[0], hy = q ? solid[0] : solid[1];
+          col.boxes.push({ x0: m.loc[0] - hx, x1: m.loc[0] + hx, y0: m.loc[1] - hy, y1: m.loc[1] + hy });
+        } else col.circles.push({ x: m.loc[0], y: m.loc[1], r: solid });
+      }
+    });
+    im.name = name;
+    scene.add(im);
+  }
+
+  // ---------------------------------------------------------------- pictures: posters, signs, the big screen, the sky
+  const quad = (c, ax, ay, hw, hh) => {
+    // c centre, ax = right, ay = down (UE vectors); returns positions (three) for a 2-triangle quad + uvs
+    const P = [];
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      P.push((c[0] + ax[0] * a * hw + ay[0] * b * hh) * CM, (c[2] + ax[2] * a * hw + ay[2] * b * hh) * CM, (c[1] + ax[1] * a * hw + ay[1] * b * hh) * CM);
+    }
+    return P;
+  };
+  const QUAD_UV = [0, 1, 1, 1, 1, 0, 0, 0], QUAD_IDX = [0, 1, 2, 0, 2, 3];
+  for (const im of L.images) {
+    const z = im.axes.z, x = im.axes.x;
+    const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(quad(im.loc, x, y, im.scale[0] * 50, im.scale[1] * 50), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(QUAD_UV, 2));
+    g.setIndex(QUAD_IDX);
+    const bright = im.glow >= 1 ? 1.25 : 0.55 + im.glow * 1.5;
+    const mat = new THREE.MeshBasicMaterial({ map: texture(im.tex), side: THREE.DoubleSide, color: new THREE.Color(bright, bright, bright) });
+    if (im.tex === 'T_NightSky') mat.fog = false;
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.name = im.tex;
+    scene.add(mesh);
+  }
+
+  // ---------------------------------------------------------------- decals: flat cards just off the surface
+  const dec = new Map();
+  const ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), q = new THREE.Quaternion();
+  for (const d of L.decals) {
+    if (!dec.has(d.tex)) dec.set(d.tex, { pos: [], uv: [], idx: [] });
+    const D = dec.get(d.tex);
+    // the decal projects along its local X; its card spans local Y (half = size[1]) and local Z (half = size[2])
+    _m.identity();
+    ueMat(_m, 0, 0, 0, d.rot[0], d.rot[1], d.rot[2]);
+    ax.set(1, 0, 0).applyMatrix4(_m); ay.set(0, 0, 1).applyMatrix4(_m); az.set(0, 1, 0).applyMatrix4(_m);
+    const c = v3(d.loc[0], d.loc[1], d.loc[2]).addScaledVector(ax, -(0.4 + (D.pos.length / 12 % 5) * 0.08) * CM);
+    const base = D.pos.length / 3;
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      D.pos.push(c.x + ay.x * a * d.size[1] * CM + az.x * b * d.size[2] * CM, c.y + ay.y * a * d.size[1] * CM + az.y * b * d.size[2] * CM, c.z + ay.z * a * d.size[1] * CM + az.z * b * d.size[2] * CM);
+    }
+    D.uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    D.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  for (const [tex, D] of dec) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(D.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(D.uv, 2));
+    g.setIndex(D.idx);
+    const mat = new THREE.MeshBasicMaterial({ map: texture(tex), transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: 0xb8b4ac, opacity: 0.85 });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.renderOrder = 2;
+    mesh.name = 'decal_' + tex;
+    scene.add(mesh);
+  }
+
+  // ---------------------------------------------------------------- lights
+  // Unreal: candela point lights under manual exposure. Here the same lamps with the same colours; one soft
+  // overhead light stands in for the lamps' shadows (a shadow map per lamp is too much for a laptop).
+  const K = 1.0;
+  G.lights = { lamps: [] };
+  for (const l of L.lights) {
+    const c = l.light_color ? new THREE.Color().setRGB(l.light_color[0], l.light_color[1], l.light_color[2], THREE.SRGBColorSpace) : new THREE.Color(1, 1, 1);
+    if (l.type === 'PointLight') {
+      const pl = new THREE.PointLight(c, l.intensity * K * (l.label === 'LampLight' ? 0.55 : 1), l.attenuation_radius * CM, 2);
+      v3(l.loc[0], l.loc[1], l.loc[2], pl.position);
+      pl.name = l.label;
+      scene.add(pl);
+      if (l.label === 'LampLight') G.lights.lamps.push(pl);
+      G.lights[l.label] = pl;
+    } else if (l.type === 'SpotLight') {
+      const sl = new THREE.SpotLight(c, l.intensity * K * 0.6, l.attenuation_radius * CM, l.outer_cone_angle * D2R, 0.5, 2);
+      v3(l.loc[0], l.loc[1], l.loc[2], sl.position);
+      v3(l.loc[0], l.loc[1], 0, sl.target.position);
+      scene.add(sl, sl.target);
+      G.lights[l.label] = sl;
+    }
+  }
+  // the moonlit night outside + bounce: a cool sky / warm floor ambient
+  const hemi = new THREE.HemisphereLight(new THREE.Color(0.62, 0.60, 0.80), new THREE.Color(0.55, 0.47, 0.38), 0.75);
+  scene.add(hemi);
+  G.lights.hemi = hemi;
+  const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.86, 0.68), 1.35);
+  sun.position.set(22 + 3, 30, -2 - 4);
+  sun.target.position.set(22, 0, -2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera;
+  sc.left = -24; sc.right = 24; sc.top = 19; sc.bottom = -19; sc.near = 5; sc.far = 40;
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 5;
+  scene.add(sun, sun.target);
+  G.lights.sun = sun;
+
+  // haze
+  scene.fog = new THREE.FogExp2(new THREE.Color(0.10, 0.10, 0.17), 0.009);
+  scene.background = new THREE.Color(0.01, 0.012, 0.03);
+}
+
+/** A flat text card (door sign, speech). Returns {mesh, set(text)}. */
+export function textCard(text, opts = {}) {
+  const cv = document.createElement('canvas');
+  cv.width = opts.w || 512; cv.height = opts.h || 128;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = (t) => {
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.font = `bold ${opts.px || 84}px "Trebuchet MS", "Segoe UI", sans-serif`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    if (opts.stroke) { c.lineWidth = opts.px ? opts.px / 6 : 12; c.strokeStyle = opts.stroke; c.lineJoin = 'round'; c.strokeText(t, cv.width / 2, cv.height / 2, cv.width - 20); }
+    c.fillStyle = opts.color || '#fffaeb';
+    c.fillText(t, cv.width / 2, cv.height / 2, cv.width - 20);
+    tex.needsUpdate = true;
+  };
+  draw(text);
+  return { tex, draw, aspect: cv.width / cv.height };
+}
+export { setUE, hexLin };

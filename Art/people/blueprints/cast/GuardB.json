@@ -1,0 +1,29 @@
+{
+  "_about": "Bank night guard Pruitt: tall and narrow, big moustache, same navy uniform. True form: a pink stalker with eyes on stalks.",
+  "extends": "base/worker",
+  "name": "GuardB",
+  "skin": "#c98e6a",
+  "build": { "leg": 0.46, "spine": 0.68, "belly": 1.05, "shoulder": 0.72, "height_cm": 188 },
+  "head": {
+    "shape": "egg",
+    "w": 26.0,
+    "h": 40.0,
+    "d": 26.0,
+    "hair": { "style": "short", "color": "#22201e" },
+    "hat": { "style": "cap", "color": "#1f2a4d" },
+    "brows": { "color": "#22201e", "angle": 10, "thick": 1.3 },
+    "nose": { "type": "hook", "size": 4.4 },
+    "facial": { "style": "walrus", "color": "#22201e", "size": 1.1 },
+    "mouth": { "smile": -0.2 },
+    "eyes": { "lid": 0.82 }
+  },
+  "outfit": {
+    "top": { "type": "polo", "color": "#2f3f6e", "sleeves": "short" },
+    "bottoms": { "type": "pants", "color": "#1d2440", "pockets": true },
+    "shoes": { "type": "shoe", "color": "#16161c", "sole": "#2a2a2e" },
+    "gloves": null,
+    "apron": null,
+    "extras": { "badge": "#f2c94c", "patch": "#d8323c" }
+  },
+  "alien": { "species": "stalker" }
+}

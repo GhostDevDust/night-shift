@@ -8,6 +8,7 @@
 #include "Components/SpotLightComponent.h"
 #include "NSPlant.h"
 #include "EngineUtils.h"
+#include "NSCarry.h"
 
 // ------------------------------------------------------------------ pickup
 ANSPickup::ANSPickup()
@@ -89,6 +90,7 @@ void ANSPickup::Interact(ANSCharacter* By)
 {
 	if (UNSStory* S = UNSStory::Get(this)) S->AddItem(Item, Count);
 	if (By) By->PlayPickup();
+	if (UNSCarry* C = UNSCarry::Get(this)) C->MarkGone(this);
 	Destroy();
 }
 
@@ -160,7 +162,12 @@ void ANSDoor::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
-	const bool bNear = P && FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) < 260.f;
+	bool bNear = P && FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) < 260.f;
+	// people open doors too (otherwise they'd walk through them)
+	for (TActorIterator<ANSSupervisor> It(GetWorld()); It && !bNear; ++It)
+	{
+		bNear = !It->IsGrabbed() && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < 190.f;
+	}
 	Open = FMath::FInterpTo(Open, bNear ? 1.f : 0.f, Dt, 6.f);
 	Hinge->SetRelativeRotation(FRotator(0, -100.f * NS::Smooth(Open), 0));
 }
@@ -203,8 +210,18 @@ void ANSVent::Unscrew(float Dt)
 	if (Progress >= 1.f) Open();
 }
 
+void ANSVent::OpenQuietly()
+{
+	// opened on an earlier visit: no cover, nothing left inside
+	Progress = 1.f;
+	FallT = 100.f;
+	Cover->SetVisibility(false);
+	Cover->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
 void ANSVent::Open()
 {
+	if (UNSCarry* C = UNSCarry::Get(this)) C->MarkGone(this);
 	FallT = 0.f;
 	CoverVel = GetActorForwardVector() * 120.f + FVector(0, 0, 60.f);
 	Cover->SetCollisionEnabled(ECollisionEnabled::NoCollision);

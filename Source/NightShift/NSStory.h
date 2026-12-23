@@ -38,6 +38,7 @@ struct FNSPhoto
 	UPROPERTY() TObjectPtr<UTextureRenderTarget2D> Image;
 	bool bAlien = false;      // the boss is in it (and the lens shows what he really is)
 	bool bPosted = false;
+	FString Caption;          // set when it's evidence for the quest board
 };
 
 USTRUCT()
@@ -73,6 +74,7 @@ public:
 	// --- toasts (short lines at the bottom of the screen)
 	struct FToast { FString Text; float Time; FLinearColor Color; };
 	TArray<FToast> Toasts;
+	bool bPauseToasts = false;      // the HUD's hidden (talking at a grate): toasts wait
 	void Toast(const FString& Text, FLinearColor Color = FLinearColor::White, float Seconds = 4.f);
 
 	// --- inventory and gear
@@ -113,4 +115,17 @@ public:
 
 	// --- end card
 	float DoneT = 0.f;
+	bool bTravelled = false;
+	bool bEndSeen = false;            // back after night one: its end card is done with
+
+	// --- stealth jobs (ANSMission writes these every frame for the HUD)
+	FString MissionObjective;         // replaces the objective card's text when set
+	float Detect = 0.f;               // the most suspicious guard, 0..1
+	bool bTrespass = false;           // in a restricted area where they can see you
+	bool bHiddenNow = false;          // in a locker or a duct
+	bool bCaughtNow = false;
+	float Blackout = 0.f;             // caught: the screen fades out and back in
+	float TravelBlack = 0.f;          // going through the tunnels: the same, with words
+	FString EndTitle, EndLine;        // a job's end card
+	float EndT = -1.f;
 };

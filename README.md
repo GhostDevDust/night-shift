@@ -11,10 +11,12 @@ Double-click `Play.cmd` (runs the level in a window from the editor build; Unrea
 | Key | Does |
 |---|---|
 | WASD / mouse | walk / look (Shift sprints, Space jumps) |
-| E | interact (laptop, pick things up) |
+| E | interact (laptop, pick things up, the painting = quest board) |
 | Left mouse | hold to mop a mess · snap a photo with the Polaroid |
 | 1 / 2 / 3 / 4 | mop (or Mop-Driver) / Polaroid / Tape Light / empty hands |
-| Esc, Tab or E | close the laptop |
+| Esc, Tab or E | close the laptop / hang the painting back |
+| Click, A / D, Space | on the quest board: look closer at a card, hurry the writing along |
+| C or Ctrl | crouch (night two: quieter, harder to see, fits through vents) |
 
 ## The demo, beat by beat
 1. You start in your broom closet (your base) with Gus, the other janitor. Check the laptop: Mr. Plimpton wants
@@ -28,6 +30,28 @@ Double-click `Play.cmd` (runs the level in a window from the editor build; Unrea
 5. Back at the closet there's an anonymous email. Craft the Polaroid (Busted Polaroid + Duct Tape) and equip it.
 6. Photograph Mr. Plimpton. The lens shows what he really is.
 7. Post the photo to The Underground. End of night one.
+
+## The quest board
+The painting over your desk (a heroic janitor: CLEANLINESS IS GODLINESS) revolves into a cork board when you press E.
+It starts blank. Overhear something or photograph a lead out in the plant and it's a mental note; back at the board
+your janitor scribbles it on notepad paper and pins it up, photos too, with red string between what connects.
+The demo questline: after Gus, Plimpton and the execs talk about **cow 221** on their tour. Pin it, find her ear tag
+in the pens, photograph her (the lens shows she's wired), pin that. **`docs/QUESTS.md`** has how it works and how to
+write a new questline (`Data/quests/*.json`, no code).
+
+**The Underground** watch from the sewer grates in the floor: eyes come up behind the bars when you're near and no
+alien is, and duck when one walks by. Crouch at a grate (E) to meet Mole and Pip and pass down what's pinned on your
+board; the second questline (*Eyes in the Grate*) ends when you hand them cow 221's photo.
+
+## Night two: the bank
+`Play-Bank.cmd` (or finish night one). Unity Savings & Loan after hours: get past the guards' flashlights into the
+STAFF ONLY wing, photograph the Chairman, get back to the janitor's closet with the picture. Hide in the janitor's
+lockers, crawl the air ducts (one has grilles that look into his office), crouch to stay low. **`docs/BANK.md`**
+has the layout, the rules of being seen, and the building blocks for the next mission.
+
+## The tunnels
+Every sewer grate is a stop on the Underground's tunnels: crouch at one, **Take the tunnels... [T]**, and come up at
+any grate you've been to, in the plant or the bank. Everything you've got comes with you (`docs/QUESTS.md`).
 
 ## Crafting: tools that combine
 Recipes use up items and can need a tool you already own (laptop: Craft). Crafted combos become new tools:
@@ -64,12 +88,16 @@ The duct tape roll in the closet has 3 uses. Recipes live in `UNSStory::OnWorldB
 | `NSStory` | objectives, inventory, crafting, mail, photos, The Underground feed |
 | `NSUI` | the HUD and the JunkBook laptop (Slate) |
 | `NSInteract` | pickups, the laptop, the closet door |
-| `NSPlayerController` | opens/closes the laptop; `ns.*` test commands |
+| `NSPlayerController` | opens/closes the laptop and the quest board; `ns.*` test commands |
+| `NSQuests`, `NSQuestBoard` | questlines, overheard conversations, photo leads; the painting that turns into the board |
+| `NSGrate` | sewer grates and the Underground's eyes; crouch and pass things down |
+| `NSStealth` | stealth jobs: restricted/duct zones, hiding lockers, vents, the mission (caught, objectives, end card) |
 
 ## Test commands (console or `-ExecCmds`)
 `ns.Stage n`, `ns.Give Item`, `ns.Equip 0|1|2`, `ns.Laptop 0-3|close`, `ns.Photo`, `ns.Post`, `ns.Boss [dist]`,
 `ns.Tp x y z`, `ns.Look x y z`, `ns.Use 1|0`, `ns.CleanAll`, `ns.Shot name` (screenshot with UI),
-`ns.After secs command`. `Tools/shot.ps1 -Cmds "..."` runs the game and takes scripted screenshots.
+`ns.After secs command`, quest board: `ns.Board [close]`, `ns.BoardSkip`, `ns.Card n`, `ns.Hear id`, `ns.Talk id`,
+`ns.Learn card`, `ns.Cow tag [dist]`, Underground: `ns.SkipOpening`, `ns.Grate n`, `ns.Sewer open|next|pass card|close`. `Tools/shot.ps1 -Cmds "..."` runs the game and takes scripted screenshots.
 For looking at characters (`Lvl_Studio` is an empty photo studio): `ns.Studio`, `ns.Treadmill`, `ns.Face`,
 `ns.Freeze`, `ns.Reveal`, `ns.Cam`, `ns.CamOn`, `ns.CamFace`, `ns.Hud` (see `docs/PEOPLE.md`).
 `Tools/build.ps1` compiles the game code.

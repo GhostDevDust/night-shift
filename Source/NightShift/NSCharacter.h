@@ -56,6 +56,22 @@ public:
 	/** Take the camera for a moment and turn it toward something happening. */
 	void Cinematic(AActor* Target, float Secs) { CineTarget = Target; CineT = Secs; }
 	bool InCinematic() const { return CineT > 0.f; }
+	/** Crouch down and keep looking at a point (talking at a sewer grate); StandUp to get back up. */
+	void Kneel(const FVector& LookAt) { bKneel = true; KneelLook = LookAt; }
+	void StandUp() { bKneel = false; }
+
+	// --- sneaking (stealth jobs)
+	/** In a locker, a duct or anywhere guards can't see into. */
+	bool IsHiddenFromGuards() const;
+	/** Inside a locker (ANSHideCloset): you can look, not walk; E steps out. */
+	void HideIn(class ANSHideCloset* Spot);
+	void LeaveHide();
+	bool IsInLocker() const { return HideSpot.IsValid(); }
+	void ToggleCrouch();
+	/** Testing: hold a walk direction (forward, right) for this long. */
+	void ScriptWalk(float Secs, float Fwd, float Right) { WalkT = Secs; WalkIn = FVector2D(Right, Fwd); }
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
 private:
 	UPROPERTY() TObjectPtr<UInputMappingContext> IMC;
@@ -69,6 +85,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> IA_Tool2;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Holster;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Tool3;
+	UPROPERTY() TObjectPtr<UInputAction> IA_Crouch;
 	void BuildInput();
 
 	void Move(const FInputActionValue& V);
@@ -90,6 +107,13 @@ private:
 
 	bool bUseHeld = false;
 	TWeakObjectPtr<AActor> CineTarget;
+	bool bKneel = false;
+	FVector KneelLook = FVector::ZeroVector;
+	float KneelAmt = 0.f, KneelLean = 0.f;
+	float CamZ = 66.f;
+	float WalkT = 0.f;
+	FVector2D WalkIn = FVector2D::ZeroVector;                       // eye height above the capsule's middle (crouching drops it)
+	TWeakObjectPtr<class ANSHideCloset> HideSpot;
 	float CineT = 0.f;
 	bool bSprint = false;
 	float BobT = 0.f, BobAmt = 0.f, ScrubT = 0.f, ScrubAmt = 0.f, PickupDip = 0.f, Snap = 0.f, PhotoCooldown = 0.f;

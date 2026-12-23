@@ -3,6 +3,13 @@
 #include "NSStory.h"
 #include "NSCharacter.h"
 #include "NSPlant.h"
+#include "NSQuests.h"
+#include "NSQuestBoard.h"
+#include "NSGrate.h"
+#include "NSStealth.h"
+#include "NSCarry.h"
+#include "Containers/Ticker.h"
+#include "Kismet/GameplayStatics.h"
 #include "NSRig.h"
 #include "NightShift.h"
 #include "NSAssets.h"
@@ -27,6 +34,92 @@ void ANSPlayerController::BeginPlay()
 	GEngine->GameViewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 10);
 	SetInputMode(FInputModeGameOnly());
 	bShowMouseCursor = false;
+	// came up out of the tunnels: start black, find the grate, fade in
+	if (UNSCarry* C = UNSCarry::Get(this); C && C->bArriving)
+	{
+		C->bArriving = false;
+		TravelStop = C->ArriveAt;
+		C->ArriveAt.Reset();
+		bPlaceOnArrival = true;
+		TravelPhase = 2;
+		TravelT = 0.f;
+		if (UNSStory* S = UNSStory::Get(this)) { S->TravelBlack = 1.f; S->bPauseToasts = true; }
+	}
+}
+
+// ============================================================================================ the tunnels
+bool ANSPlayerController::PlaceAtGrate(const FString& StopId)
+{
+	APawn* P = GetPawn();
+	if (!P) return false;
+	for (TActorIterator<ANSGrate> It(GetWorld()); It; ++It)
+	{
+		if (It->StopId != StopId) continue;
+		P->SetActorLocation(It->ArrivalPoint(), false, nullptr, ETeleportType::TeleportPhysics);
+		SetControlRotation(It->ArrivalFacing());
+		It->Duck(0.f);
+		return true;
+	}
+	return true;      // no such grate here: stay at the start
+}
+
+void ANSPlayerController::TravelTo(const FString& StopId)
+{
+	UNSCarry* C = UNSCarry::Get(this);
+	if (!C || TravelPhase != 0 || !C->FindStop(StopId)) return;
+	CloseGrate();
+	TravelStop = StopId;
+	TravelPhase = 1;
+	TravelT = 0.f;
+	if (ANSCharacter* J = Cast<ANSCharacter>(GetPawn())) J->bInputLocked = true;
+	NS::Play2D(this, TEXT("S_Bubble"), 0.6f, 0.55f);
+}
+
+void ANSPlayerController::PlayerTick(float Dt)
+{
+	Super::PlayerTick(Dt);
+	if (TravelPhase == 0) return;
+	UNSStory* S = UNSStory::Get(this);
+	UNSCarry* C = UNSCarry::Get(this);
+	TravelT += Dt;
+	if (TravelPhase == 1)
+	{
+		// down through the grate: fade out, a squelch or two in the dark
+		if (S) S->TravelBlack = FMath::Clamp(TravelT / 0.7f, 0.f, 1.f);
+		if (TravelT > 0.45f && TravelT - Dt <= 0.45f) NS::Play2D(this, TEXT("S_Step1"), 0.5f, 0.6f);
+		if (TravelT >= 1.4f)
+		{
+			const FNSStop* Stop = C ? C->FindStop(TravelStop) : nullptr;
+			if (Stop && C && Stop->Map != UNSCarry::MapOf(GetWorld()))
+			{
+				C->Go(GetWorld(), Stop->Map, TravelStop);       // the other building (this controller goes with the level)
+				TravelPhase = 0;
+				return;
+			}
+			bPlaceOnArrival = true;
+			TravelPhase = 2;
+			TravelT = 0.f;
+		}
+	}
+	if (TravelPhase == 2)
+	{
+		if (bPlaceOnArrival && GetPawn())
+		{
+			bPlaceOnArrival = !PlaceAtGrate(TravelStop);
+			NS::Play2D(this, TEXT("S_Clank"), 0.35f, 1.4f);
+		}
+		if (S) S->TravelBlack = FMath::Clamp(1.f - (TravelT - 0.5f) / 0.8f, 0.f, 1.f);
+		if (TravelT >= 1.3f && !bPlaceOnArrival)
+		{
+			TravelPhase = 0;
+			if (S) { S->TravelBlack = 0.f; S->bPauseToasts = false; }
+			if (ANSCharacter* J = Cast<ANSCharacter>(GetPawn())) J->bInputLocked = false;
+			if (UNSCarry* Cr = UNSCarry::Get(this))
+			{
+				if (const FNSStop* Stop = Cr->FindStop(TravelStop); Stop && S) S->Toast(FString::Printf(TEXT("Up through the grate: %s"), *Stop->Name), FLinearColor(.6f, 1.f, .7f), 4.f);
+			}
+		}
+	}
 }
 
 void ANSPlayerController::EndPlay(const EEndPlayReason::Type Why)
@@ -35,15 +128,19 @@ void ANSPlayerController::EndPlay(const EEndPlayReason::Type Why)
 	{
 		if (HudWidget.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
 		if (LaptopWidget.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(LaptopWidget.ToSharedRef());
+		if (BoardWidget.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(BoardWidget.ToSharedRef());
+		if (GrateWidget.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(GrateWidget.ToSharedRef());
 	}
+	GrateWidget.Reset();
 	HudWidget.Reset();
 	LaptopWidget.Reset();
+	BoardWidget.Reset();
 	Super::EndPlay(Why);
 }
 
 void ANSPlayerController::OpenLaptop(int32 Tab)
 {
-	if (LaptopWidget.IsValid() || !GEngine || !GEngine->GameViewport) return;
+	if (LaptopWidget.IsValid() || BoardWidget.IsValid() || GrateWidget.IsValid() || !GEngine || !GEngine->GameViewport) return;
 	SAssignNew(LaptopWidget, SNSLaptop).PC(this).Tab(Tab)
 		.OnClose(SNSLaptop::FOnClose::CreateUObject(this, &ANSPlayerController::CloseLaptop));
 	GEngine->GameViewport->AddViewportWidgetContent(LaptopWidget.ToSharedRef(), 20);
@@ -72,7 +169,7 @@ void ANSPlayerController::CloseLaptop()
 
 void ANSPlayerController::OpenRps()
 {
-	if (RpsWidget.IsValid() || LaptopWidget.IsValid() || !GEngine || !GEngine->GameViewport) return;
+	if (RpsWidget.IsValid() || LaptopWidget.IsValid() || BoardWidget.IsValid() || GrateWidget.IsValid() || !GEngine || !GEngine->GameViewport) return;
 	SAssignNew(RpsWidget, SNSRps).OnDone(SNSRps::FOnDone::CreateUObject(this, &ANSPlayerController::RpsDone));
 	GEngine->GameViewport->AddViewportWidgetContent(RpsWidget.ToSharedRef(), 20);
 	FInputModeUIOnly Mode;
@@ -102,6 +199,92 @@ void ANSPlayerController::RpsDone()
 	for (TActorIterator<ANSScene> It(GetWorld()); It; ++It) It->Start();
 }
 
+// ============================================================================================ quest board
+void ANSPlayerController::OpenBoard(ANSQuestBoard* Board)
+{
+	if (!Board || BoardWidget.IsValid() || LaptopWidget.IsValid() || RpsWidget.IsValid() || GrateWidget.IsValid() || !GEngine || !GEngine->GameViewport) return;
+	OpenedBoard = Board;
+	SAssignNew(BoardWidget, SNSBoard).PC(this).Board(Board)
+		.OnClose(SNSBoard::FOnClose::CreateUObject(this, &ANSPlayerController::CloseBoard));
+	GEngine->GameViewport->AddViewportWidgetContent(BoardWidget.ToSharedRef(), 20);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(BoardWidget);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+	SetInputMode(Mode);
+	bShowMouseCursor = true;
+	SetHudVisible(false);
+	if (ANSCharacter* J = Cast<ANSCharacter>(GetPawn())) J->bInputLocked = true;
+	Board->Open(this);
+}
+
+void ANSPlayerController::CloseBoard()
+{
+	if (!BoardWidget.IsValid()) return;
+	TSharedPtr<SNSBoard> W = BoardWidget;
+	BoardWidget.Reset();
+	GetWorldTimerManager().SetTimerForNextTick([W]() {
+		if (GEngine && GEngine->GameViewport && W.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(W.ToSharedRef());
+	});
+	if (ANSQuestBoard* B = OpenedBoard.Get()) B->Close();
+	OpenedBoard.Reset();
+	SetInputMode(FInputModeGameOnly());
+	bShowMouseCursor = false;
+	SetHudVisible(true);
+	// hands back once the camera's home
+	TWeakObjectPtr<ANSPlayerController> Self = this;
+	FTimerHandle H;
+	GetWorldTimerManager().SetTimer(H, [Self]() {
+		if (!Self.IsValid() || Self->BoardWidget.IsValid() || Self->IsLaptopOpen()) return;
+		if (ANSCharacter* J = Cast<ANSCharacter>(Self->GetPawn())) J->bInputLocked = false;
+	}, 0.55f, false);
+}
+
+// ============================================================================================ the Underground
+void ANSPlayerController::OpenGrate(ANSGrate* Grate)
+{
+	if (!Grate || GrateWidget.IsValid() || BoardWidget.IsValid() || LaptopWidget.IsValid() || RpsWidget.IsValid() || !GEngine || !GEngine->GameViewport) return;
+	OpenedGrate = Grate;
+	Grate->BeginTalk(this);
+	if (ANSCharacter* J = Cast<ANSCharacter>(GetPawn()))
+	{
+		J->bInputLocked = true;
+		J->Kneel(Grate->EyesAt() + FVector(0, 0, 10.f));
+	}
+	if (UNSStory* S = UNSStory::Get(this)) S->bPauseToasts = true;
+	SAssignNew(GrateWidget, SNSGrate).PC(this).Grate(Grate)
+		.OnClose(SNSGrate::FOnClose::CreateUObject(this, &ANSPlayerController::CloseGrate));
+	GEngine->GameViewport->AddViewportWidgetContent(GrateWidget.ToSharedRef(), 20);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(GrateWidget);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+	SetInputMode(Mode);
+	bShowMouseCursor = true;
+	SetHudVisible(false);
+}
+
+void ANSPlayerController::CloseGrate()
+{
+	if (!GrateWidget.IsValid()) return;
+	TSharedPtr<SNSGrate> W = GrateWidget;
+	GrateWidget.Reset();
+	GetWorldTimerManager().SetTimerForNextTick([W]() {
+		if (GEngine && GEngine->GameViewport && W.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(W.ToSharedRef());
+	});
+	if (ANSGrate* G = OpenedGrate.Get()) G->EndTalk();
+	OpenedGrate.Reset();
+	if (UNSStory* S = UNSStory::Get(this)) S->bPauseToasts = false;
+	if (ANSCharacter* J = Cast<ANSCharacter>(GetPawn())) J->StandUp();
+	SetInputMode(FInputModeGameOnly());
+	bShowMouseCursor = false;
+	SetHudVisible(true);
+	TWeakObjectPtr<ANSPlayerController> Self = this;
+	FTimerHandle H;
+	GetWorldTimerManager().SetTimer(H, [Self]() {
+		if (!Self.IsValid() || Self->GrateWidget.IsValid() || Self->BoardWidget.IsValid() || Self->IsLaptopOpen()) return;
+		if (ANSCharacter* J = Cast<ANSCharacter>(Self->GetPawn())) J->bInputLocked = false;
+	}, 0.45f, false);
+}
+
 // ============================================================================================ dev / test commands
 // Used by Tools/shot.ps1 for scripted screenshots: -ExecCmds="ns.After 6 ns.Shot plant,ns.After 9 quit"
 // (no commas inside a command; -ExecCmds splits on them).
@@ -115,13 +298,14 @@ static FAutoConsoleCommandWithWorldAndArgs GNsAfter(TEXT("ns.After"), TEXT("ns.A
 		if (!W || Args.Num() < 2) return;
 		const float Secs = FCString::Atof(*Args[0]);
 		const FString Cmd = FString::Join(TArrayView<const FString>(Args).Slice(1, Args.Num() - 1), TEXT(" "));
-		FTimerHandle H;
-		TWeakObjectPtr<UWorld> WW = W;
-		W->GetTimerManager().SetTimer(H, [WW, Cmd]() {
-			if (!WW.IsValid()) return;
-			if (APlayerController* PC = WW->GetFirstPlayerController()) PC->ConsoleCommand(Cmd, true);
-			else GEngine->Exec(WW.Get(), *Cmd);
-		}, FMath::Max(0.01f, Secs), false);
+		// on the engine's clock, not the level's: a scripted test keeps going after the tunnels load another level
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Cmd](float) {
+			UWorld* Now = GEngine && GEngine->GameViewport ? GEngine->GameViewport->GetWorld() : nullptr;
+			if (!Now) return false;
+			if (APlayerController* PC = Now->GetFirstPlayerController()) PC->ConsoleCommand(Cmd, true);
+			else GEngine->Exec(Now, *Cmd);
+			return false;
+		}), FMath::Max(0.01f, Secs));
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GNsShot(TEXT("ns.Shot"), TEXT("ns.Shot <name>: screenshot with the UI to Saved/Screenshots"),
@@ -287,6 +471,233 @@ static FAutoConsoleCommandWithWorldAndArgs GNsLineup(TEXT("ns.Lineup"), TEXT("ns
 			P.Z = 0.f;
 			All[i]->StandAt(P, Eye + FVector(0, 0, 60.f));
 		}
+	}));
+
+static ANSQuestBoard* FirstBoard(UWorld* W)
+{
+	for (TActorIterator<ANSQuestBoard> It(W); It; ++It) return *It;
+	return nullptr;
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GNsBoard(TEXT("ns.Board"), TEXT("ns.Board [close]: turn the painting around (quest mode), or back"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		if (!PC) return;
+		if (Args.Num() > 0 && Args[0] == TEXT("close")) PC->CloseBoard();
+		else PC->OpenBoard(FirstBoard(W));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsBoardSkip(TEXT("ns.BoardSkip"), TEXT("ns.BoardSkip: finish writing and pinning now"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (ANSQuestBoard* B = FirstBoard(W)) B->SkipAhead();
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsCard(TEXT("ns.Card"), TEXT("ns.Card <n|id|none>: on the open board, look closer at a card (n = order it went up)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSQuestBoard* B = FirstBoard(W);
+		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
+		if (!B || !Q || Args.Num() < 1) return;
+		if (Args[0] == TEXT("none")) { B->Select(INDEX_NONE); return; }
+		const TArray<int32> P = B->PinnedCards();
+		const int32 N = Args[0].IsNumeric() ? FCString::Atoi(*Args[0]) : INDEX_NONE;
+		B->Select(P.IsValidIndex(N) ? P[N] : Q->FindCard(Args[0]));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsHear(TEXT("ns.Hear"), TEXT("ns.Hear <conversation id>: as if you overheard all of it (mental note)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
+		if (Q && Args.Num() > 0) Q->FinishConvo(Q->FindConvo(Args[0]));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsTalk(TEXT("ns.Talk"), TEXT("ns.Talk <conversation id>: start it now, wherever they are"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
+		if (Q && Args.Num() > 0) Q->StartConvo(Q->FindConvo(Args[0]));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsLearn(TEXT("ns.Learn"), TEXT("ns.Learn <card id>: know it now (a photo card gets your newest photo)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
+		UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
+		if (!Q || Args.Num() < 1) return;
+		const int32 I = Q->FindCard(Args[0]);
+		Q->Learn(I, Q->Cards.IsValidIndex(I) && Q->Cards[I].bPhoto && S ? S->Photos.Num() - 1 : -1);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsCow(TEXT("ns.Cow"), TEXT("ns.Cow <ear tag> [dist]: stand in front of that cow, looking at her"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		if (!PC || !PC->GetPawn() || Args.Num() < 1) return;
+		const int32 Tag = FCString::Atoi(*Args[0]);
+		const float D = Args.Num() > 1 ? FCString::Atof(*Args[1]) : 260.f;
+		for (TActorIterator<ANSCow> It(W); It; ++It)
+		{
+			if (It->Tag != Tag) continue;
+			const FVector Head = It->Head ? It->Head->GetComponentLocation() : It->GetActorLocation() + FVector(0, 0, 120.f);
+			FVector P = It->GetActorLocation() + It->GetActorForwardVector() * D;
+			P.Z = 92.f;
+			PC->GetPawn()->TeleportTo(P, FRotator::ZeroRotator);
+			PC->SetControlRotation((Head - (P + FVector(0, 0, 66.f))).Rotation());
+			break;
+		}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsSkipOpening(TEXT("ns.SkipOpening"), TEXT("ns.SkipOpening: count the opening (Gus) as done, for what waits on it (testing)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr) S->bGusGone = true;
+	}));
+
+// --- the bank (stealth job)
+static FAutoConsoleCommandWithWorldAndArgs GNsBank(TEXT("ns.Bank"), TEXT("ns.Bank: go to night two, the bank"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (UNSCarry* C = UNSCarry::Get(W ? W->GetFirstPlayerController() : nullptr)) C->Go(W, TEXT("/Game/NightShift/Maps/Lvl_Bank"));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsPlant(TEXT("ns.Plant"), TEXT("ns.Plant: back to the meat plant"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (UNSCarry* C = UNSCarry::Get(W ? W->GetFirstPlayerController() : nullptr)) C->Go(W, TEXT("/Game/NightShift/Maps/Lvl_Plant"));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsTunnel(TEXT("ns.Tunnel"), TEXT("ns.Tunnel <stop id>|list|all: travel through the sewers (all = know every grate in this level)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		UNSCarry* C = UNSCarry::Get(PC);
+		if (!PC || !C || Args.Num() < 1) return;
+		if (Args[0] == TEXT("all"))
+		{
+			for (TActorIterator<ANSGrate> It(W); It; ++It) C->Visit(It->StopId, It->StopName, UNSCarry::MapOf(W));
+		}
+		else if (Args[0] == TEXT("list"))
+		{
+			for (const FNSStop& S : C->Stops) UE_LOG(LogNightShift, Display, TEXT("stop %s  %s  (%s)"), *S.Id, *S.Name, *S.Map);
+		}
+		else PC->TravelTo(Args[0]);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsBlind(TEXT("ns.Blind"), TEXT("ns.Blind 1|0: guards see nothing (testing)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (ANSMission* M = ANSMission::Get(W ? W->GetFirstPlayerController() : nullptr)) M->bGuardsBlind = Args.Num() == 0 || Args[0] != TEXT("0");
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsJob(TEXT("ns.Job"), TEXT("ns.Job brief|photo|done: skip the bank job ahead (testing)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSMission* M = ANSMission::Get(W ? W->GetFirstPlayerController() : nullptr);
+		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
+		if (!M || Args.Num() < 1) return;
+		if (Args[0] == TEXT("brief") && Q) Q->OnTalked(Q->FindContact(M->Contact));
+		else if (Args[0] == TEXT("photo")) M->OnBossPhoto();
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsCrouch(TEXT("ns.Crouch"), TEXT("ns.Crouch: crouch / stand"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		if (ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr) J->ToggleCrouch();
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsHide(TEXT("ns.Hide"), TEXT("ns.Hide: step into the nearest locker (or out of it)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr;
+		if (!J) return;
+		ANSHideCloset* Best = nullptr;
+		for (TActorIterator<ANSHideCloset> It(W); It; ++It)
+		{
+			if (!Best || FVector::Dist(It->GetActorLocation(), J->GetActorLocation()) < FVector::Dist(Best->GetActorLocation(), J->GetActorLocation())) Best = *It;
+		}
+		if (Best) Best->Interact(J);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsVent(TEXT("ns.Vent"), TEXT("ns.Vent: open/close the nearest vent"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr;
+		if (!J) return;
+		ANSDuctVent* Best = nullptr;
+		for (TActorIterator<ANSDuctVent> It(W); It; ++It)
+		{
+			if (It->bWindow) continue;
+			if (!Best || FVector::Dist(It->GetActorLocation(), J->GetActorLocation()) < FVector::Dist(Best->GetActorLocation(), J->GetActorLocation())) Best = *It;
+		}
+		if (Best) Best->Interact(J);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsWho(TEXT("ns.Who"), TEXT("ns.Who <name> [dist] [height]: stand in front of a person (by blueprint or display name), looking at them"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		if (!PC || !PC->GetPawn() || Args.Num() < 1) return;
+		const float D = Args.Num() > 1 ? FCString::Atof(*Args[1]) : 400.f;
+		for (TActorIterator<ANSSupervisor> It(W); It; ++It)
+		{
+			if (!It->Body.Equals(Args[0], ESearchCase::IgnoreCase) && !It->DisplayName.Equals(Args[0], ESearchCase::IgnoreCase)) continue;
+			const FVector B = It->GetActorLocation();
+			const FVector P = B + It->GetActorForwardVector() * D + FVector(0, 0, 92.f);
+			PC->GetPawn()->TeleportTo(P, FRotator::ZeroRotator);
+			PC->SetControlRotation((B + FVector(0, 0, It->HeadTop() * 0.6f) - (P + FVector(0, 0, 66.f))).Rotation());
+			break;
+		}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsPut(TEXT("ns.Put"), TEXT("ns.Put <name> x y: make a person stand there (facing you) until further notice"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		if (!PC || !PC->GetPawn() || Args.Num() < 3) return;
+		for (TActorIterator<ANSSupervisor> It(W); It; ++It)
+		{
+			if (!It->Body.Equals(Args[0], ESearchCase::IgnoreCase) && !It->DisplayName.Equals(Args[0], ESearchCase::IgnoreCase)) continue;
+			It->StandAt(FVector(FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), 0.f), PC->GetPawn()->GetActorLocation());
+			break;
+		}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsWalk(TEXT("ns.Walk"), TEXT("ns.Walk <secs> [forward] [right]: walk along the view for a while (testing)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr;
+		if (!J || Args.Num() < 1) return;
+		J->ScriptWalk(FCString::Atof(*Args[0]), Args.Num() > 1 ? FCString::Atof(*Args[1]) : 1.f, Args.Num() > 2 ? FCString::Atof(*Args[2]) : 0.f);
+	}));
+
+static TArray<ANSGrate*> Grates(UWorld* W)
+{
+	TArray<ANSGrate*> Out;
+	for (TActorIterator<ANSGrate> It(W); It; ++It) Out.Add(*It);
+	Out.Sort([](const ANSGrate& A, const ANSGrate& B) { return A.GetActorLocation().X < B.GetActorLocation().X; });
+	return Out;
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GNsGrate(TEXT("ns.Grate"), TEXT("ns.Grate <n> [dist] [yaw]: stand near sewer grate n (0 = westmost) looking down at it"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		const TArray<ANSGrate*> G = Grates(W);
+		const int32 N = Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 0;
+		if (!PC || !PC->GetPawn() || !G.IsValidIndex(N)) return;
+		const float D = Args.Num() > 1 ? FCString::Atof(*Args[1]) : 170.f;
+		const float Yaw = Args.Num() > 2 ? FCString::Atof(*Args[2]) : 0.f;
+		const FVector At = G[N]->GetActorLocation();
+		const FVector P = At + FRotator(0, Yaw, 0).Vector() * D + FVector(0, 0, 92.f);
+		PC->GetPawn()->TeleportTo(P, FRotator::ZeroRotator);
+		PC->SetControlRotation((At - (P + FVector(0, 0, 66.f))).Rotation());
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsSewer(TEXT("ns.Sewer"), TEXT("ns.Sewer open|next|pass <card id>|close|spot: talk to the Underground at the nearest grate (testing)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
+		if (!PC || !Q || Args.Num() < 1) return;
+		if (Args[0] == TEXT("open"))
+		{
+			ANSGrate* Best = nullptr;
+			for (ANSGrate* G : Grates(W))
+			{
+				if (!Best || (PC->GetPawn() && FVector::Dist(G->GetActorLocation(), PC->GetPawn()->GetActorLocation()) < FVector::Dist(Best->GetActorLocation(), PC->GetPawn()->GetActorLocation()))) Best = G;
+			}
+			PC->OpenGrate(Best);
+		}
+		else if (Args[0] == TEXT("next")) { if (PC->GetGrateWidget().IsValid()) PC->GetGrateWidget()->Next(); }
+		else if (Args[0] == TEXT("pass") && Args.Num() > 1) { if (PC->GetGrateWidget().IsValid()) PC->GetGrateWidget()->PassCard(Q->FindCard(Args[1])); }
+		else if (Args[0] == TEXT("close")) PC->CloseGrate();
+		else if (Args[0] == TEXT("tunnels")) { if (PC->GetGrateWidget().IsValid()) PC->GetGrateWidget()->OpenTunnels(); }
+		else if (Args[0] == TEXT("spot")) Q->OnSeen(Q->Contacts.Num() > 0 ? 0 : INDEX_NONE);
 	}));
 
 // ============================================================================================ model studio

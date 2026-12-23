@@ -15,6 +15,9 @@
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimSequence.h"
 #include "ProceduralMeshComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "NSStealth.h"
+#include "NSCarry.h"
 
 static UStaticMeshComponent* MakePart(AActor* A, USceneComponent* Parent, const TCHAR* Name)
 {
@@ -49,7 +52,10 @@ ANSCow::ANSCow()
 	LegFR = MakePart(this, RootComponent, TEXT("LegFR"));
 	LegBL = MakePart(this, RootComponent, TEXT("LegBL"));
 	LegBR = MakePart(this, RootComponent, TEXT("LegBR"));
-	for (UStaticMeshComponent* C : { Head.Get(), Tail.Get(), LegFL.Get(), LegFR.Get(), LegBL.Get(), LegBR.Get() }) NoCollide(C);
+	EarTag = MakePart(this, Head, TEXT("EarTag"));
+	TagText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("TagText"));
+	TagText->SetupAttachment(Head);
+	for (UStaticMeshComponent* C : { Head.Get(), Tail.Get(), LegFL.Get(), LegFR.Get(), LegBL.Get(), LegBR.Get(), EarTag.Get() }) NoCollide(C);
 	Body->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 }
 
@@ -67,6 +73,17 @@ void ANSCow::OnConstruction(const FTransform& Tr)
 		Legs[i]->SetStaticMesh(NS::Mesh(TEXT("SM_CowLeg")));
 		Legs[i]->SetRelativeLocation(LegSock[i]);
 	}
+	// a yellow ear tag hanging off her right ear, the number facing forward
+	EarTag->SetStaticMesh(NS::Shape(TEXT("Cube")));
+	EarTag->SetRelativeLocationAndRotation(FVector(38.f, 40.f, 9.f), FRotator(0, 0, -10.f));
+	EarTag->SetRelativeScale3D(FVector(0.012f, 0.1f, 0.08f));
+	EarTag->SetCastShadow(false);
+	TagText->SetRelativeLocationAndRotation(FVector(38.9f, 40.f, 9.f), FRotator(0, 0, -10.f));
+	TagText->SetHorizontalAlignment(EHTA_Center);
+	TagText->SetVerticalAlignment(EVRTA_TextCenter);
+	TagText->SetWorldSize(5.2f);
+	TagText->SetTextRenderColor(FColor(40, 34, 30));
+	TagText->SetCastShadow(false);
 }
 
 void ANSCow::BeginPlay()
@@ -81,6 +98,28 @@ void ANSCow::BeginPlay()
 	if (bLoose) State = ENSCowState::Loose;
 	NextLook = T + FMath::FRandRange(1.f, 4.f);
 	MooT = FMath::FRandRange(4.f, 60.f);
+	OnConstruction(GetActorTransform());
+	if (Tag <= 0) Tag = FMath::RandRange(100, 399);
+	TagText->SetText(FText::AsNumber(Tag, &FNumberFormattingOptions::DefaultNoGrouping()));
+	EarTag->SetMaterial(0, NS::Flat(this, NS::Hex(TEXT("FFD23F")), 0.55f));
+	Tags.AddUnique(FName(*FString::Printf(TEXT("cow:%d"), Tag)));
+	if (bWired)
+	{
+		// a transmitter strapped behind her horns: the lens sees it, nobody else does
+		auto Lens = [this](const TCHAR* N, const TCHAR* Shape, FVector At, FVector Scale, FLinearColor Col, float Glow) {
+			UStaticMeshComponent* C = NS::Part(this, Head, N, NS::Shape(Shape), At, FRotator::ZeroRotator, Scale);
+			C->SetMaterial(0, NS::Flat(this, Col, 0.35f, Glow));
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			C->bVisibleInSceneCaptureOnly = true;
+		};
+		Lens(TEXT("WireBox"), TEXT("Cube"), FVector(24.f, 0, 45.f), FVector(0.22f, 0.18f, 0.11f), NS::Hex(TEXT("3A3A48")), 0.f);
+		Lens(TEXT("WireLed"), TEXT("Sphere"), FVector(35.5f, -4.f, 46.f), FVector(0.035f), FLinearColor(0.1f, 1.f, 0.3f), 4.f);
+		Lens(TEXT("WireLed2"), TEXT("Sphere"), FVector(35.5f, 4.f, 46.f), FVector(0.035f), FLinearColor(1.f, 0.7f, 0.1f), 4.f);
+		Lens(TEXT("WireRod"), TEXT("Cylinder"), FVector(20.f, -5.f, 78.f), FVector(0.035f, 0.035f, 0.58f), NS::Hex(TEXT("2B2B35")), 0.f);
+		Lens(TEXT("WireTip"), TEXT("Sphere"), FVector(20.f, -5.f, 109.f), FVector(0.12f), FLinearColor(1.f, 0.05f, 0.05f), 0.9f);
+		Lens(TEXT("WireDish"), TEXT("Cylinder"), FVector(22.f, 8.f, 58.f), FVector(0.16f, 0.16f, 0.025f), NS::Hex(TEXT("C8CCD4")), 0.f);
+	}
 }
 
 void ANSCow::PoseLegs(float Swing, float Flail)
@@ -268,13 +307,27 @@ void ANSCowPens::BeginPlay()
 		{
 			FStall S;
 			S.Loc = GetActorTransform().TransformPosition(StallLoc(R, C));
-			S.Cow = SpawnCow(S.Loc, false);
+			const bool bKeep = KeepTag > 0 && R == FMath::Clamp(KeepRow, 0, Rows - 1) && C == FMath::Clamp(KeepCol, 0, Cols - 1);
+			S.Cow = SpawnCow(S.Loc, false, bKeep ? KeepTag : 0, bKeep);
 			Stalls.Add(S);
 		}
 	}
 }
 
-ANSCow* ANSCowPens::SpawnCow(const FVector& Loc, bool bPop)
+int32 ANSCowPens::NextTag()
+{
+	// three digits, never the kept cow's, no repeats while there are numbers left
+	for (int32 Try = 0; Try < 500; ++Try)
+	{
+		const int32 N = TagRng.RandRange(100, 399);
+		if (N == KeepTag || UsedTags.Contains(N)) continue;
+		UsedTags.Add(N);
+		return N;
+	}
+	return TagRng.RandRange(400, 999);
+}
+
+ANSCow* ANSCowPens::SpawnCow(const FVector& Loc, bool bPop, int32 Tag, bool bKeep)
 {
 	FActorSpawnParameters P;
 	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -284,6 +337,9 @@ ANSCow* ANSCowPens::SpawnCow(const FVector& Loc, bool bPop)
 	if (Cow)
 	{
 		Cow->bPopIn = bPop;
+		Cow->Tag = Tag > 0 ? Tag : NextTag();
+		Cow->bKeep = bKeep;
+		Cow->bWired = bKeep && bKeepWired;
 		UGameplayStatics::FinishSpawningActor(Cow, FTransform(Face, Loc));
 	}
 	return Cow;
@@ -310,6 +366,7 @@ FVector ANSCowPens::ReserveStall(int32 Row, int32 Col)
 	const int32 I = FMath::Clamp(Row, 0, Rows - 1) * Cols + FMath::Clamp(Col, 0, Cols - 1);
 	if (!Stalls.IsValidIndex(I)) return GetActorLocation();
 	FStall& S = Stalls[I];
+	if (S.Cow.IsValid() && S.Cow->bKeep) return S.Loc;
 	if (S.Cow.IsValid() && S.Cow->State == ENSCowState::Penned) S.Cow->Destroy();
 	S.bReserved = true;
 	return S.Loc;
@@ -320,7 +377,7 @@ ANSCow* ANSCowPens::PickCow()
 	TArray<int32> Ok;
 	for (int32 i = 0; i < Stalls.Num(); ++i)
 	{
-		if (Stalls[i].Cow.IsValid() && Stalls[i].Cow->State == ENSCowState::Penned && Stalls[i].Cow->GetActorScale3D().X > 0.99f) Ok.Add(i);
+		if (Stalls[i].Cow.IsValid() && !Stalls[i].Cow->bKeep && Stalls[i].Cow->State == ENSCowState::Penned && Stalls[i].Cow->GetActorScale3D().X > 0.99f) Ok.Add(i);
 	}
 	if (Ok.Num() == 0) return nullptr;
 	return Stalls[Ok[FMath::RandRange(0, Ok.Num() - 1)]].Cow.Get();
@@ -782,6 +839,7 @@ void ANSPoop::Scrub(float Dt)
 	{
 		Sparkle = 0.f;
 		NS::Play2D(this, TEXT("S_Sparkle"), 0.8f);
+		if (UNSCarry* C = UNSCarry::Get(this)) C->MarkGone(this);
 		if (UNSStory* S = UNSStory::Get(this))
 		{
 			S->OnMessCleaned();
@@ -871,6 +929,17 @@ ANSSupervisor::ANSSupervisor()
 	TrueForm->SetupAttachment(Driver);
 	Bark = CreateDefaultSubobject<UTextRenderComponent>(TEXT("Bark"));
 	Bark->SetupAttachment(RootComponent);
+	TorchBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("TorchBeam"));
+	TorchBeam->SetupAttachment(RootComponent);
+	TorchBeam->SetIntensityUnits(ELightUnits::Candelas);
+	TorchBeam->SetIntensity(110.f);
+	TorchBeam->SetAttenuationRadius(1500.f);
+	TorchBeam->SetOuterConeAngle(24.f);
+	TorchBeam->SetInnerConeAngle(13.f);
+	TorchBeam->SetLightColor(FLinearColor(1.f, .93f, .78f));
+	TorchBeam->SetCastShadows(true);
+	TorchBeam->SetVolumetricScatteringIntensity(1.5f);
+	TorchBeam->SetVisibility(false);
 }
 
 void ANSSupervisor::BeginPlay()
@@ -922,6 +991,12 @@ void ANSSupervisor::BeginPlay()
 	Bark->SetTextRenderColor(FColor(255, 255, 255));
 	Bark->SetText(FText::GetEmpty());
 	if (Waypoints.Num() == 0) Waypoints.Add(GetActorLocation());
+	if (bGuard && bTorch)
+	{
+		// held at the hip, pointing where they look
+		TorchBeam->SetRelativeLocation(FVector(22.f, 18.f, HeadTop() * 0.58f));
+		TorchBeam->SetVisibility(true);
+	}
 	T = FMath::FRand() * 10.f;
 	Pause = FMath::FRandRange(0.5f, 2.f);
 }
@@ -1122,6 +1197,12 @@ void ANSSupervisor::Say(const FString& Line, float Secs)
 void ANSSupervisor::OnPhotographed(AActor* By)
 {
 	if (bGrabbed || bFalling) return;
+	// snapped from somewhere they can't see (a vent, a locker): they only see the flash
+	if (const ANSCharacter* J = Cast<ANSCharacter>(By); J && J->IsHiddenFromGuards())
+	{
+		Say(TEXT("...hm? Lightning?"), 2.5f);
+		return;
+	}
 	Watch = By;
 	Alert = 3.5f;
 	static const TCHAR* Boss[] = { TEXT("No photos on the floor, custodian!"), TEXT("Hm? Is that a camera?"), TEXT("Delete that. Now.") };
@@ -1332,6 +1413,7 @@ void ANSSupervisor::Tick(float Dt)
 		}
 	}
 
+	TickGuard(Dt);
 	UpdateEyes(Dt);
 	BarkT -= Dt;
 	if (BarkT <= 0.f) Bark->SetText(FText::GetEmpty());
@@ -1341,6 +1423,129 @@ void ANSSupervisor::Tick(float Dt)
 		Bark->SetWorldRotation(FRotator(0, To.Rotation().Yaw, 0));
 		// keep it readable from across the floor
 		Bark->SetWorldSize(FMath::Clamp(To.Size() / 70.f, 9.f, 40.f));
+	}
+}
+
+// ============================================================================================ guarding
+FVector ANSSupervisor::EyePoint() const
+{
+	return GetActorLocation() + FVector(0, 0, HeadTop() * 0.85f);
+}
+
+FVector ANSSupervisor::GazeDir() const
+{
+	// the body's facing turned by where the head is looking (+Look = their left)
+	return FRotator(0, GetActorRotation().Yaw - Look, 0).Vector();
+}
+
+void ANSSupervisor::Notice(const FVector& At, float Amount)
+{
+	if (!bGuard) return;
+	Suspicion = FMath::Clamp(Suspicion + Amount, 0.f, 1.f);
+	LastSeen = At;
+	SinceSeen = 0.f;
+}
+
+void ANSSupervisor::CalmDown()
+{
+	Suspicion = 0.f;
+	Wary = 0;
+	SinceSeen = 99.f;
+	ScriptStop();
+	HoldT = 0.f;
+}
+
+void ANSSupervisor::TickGuard(float Dt)
+{
+	if (!bGuard || IsGrabbed()) return;
+	if (bTorch && TorchBeam) TorchBeam->SetWorldRotation(FRotator(-13.f, GetActorRotation().Yaw - Look * 0.8f, 0));
+	ANSMission* M = ANSMission::Get(this);
+	if (!M) return;
+	ANSCharacter* J = Cast<ANSCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+
+	// can they see you? A cone in front of their face, clear line of sight, closer and more central = faster;
+	// crouching halves it; right behind them they hear you anyway
+	float Vis = 0.f;
+	if (J && M->CanBeSeen(J))
+	{
+		const FVector Eye = EyePoint();
+		const FVector Tgt = J->GetActorLocation() + FVector(0, 0, J->bIsCrouched ? 10.f : 45.f);
+		const FVector To = Tgt - Eye;
+		const float D = To.Size();
+		if (D < SightRange)
+		{
+			const float Cos = FVector::DotProduct(GazeDir(), To.GetSafeNormal2D());
+			const float Edge = FMath::Cos(FMath::DegreesToRadians(SightAngle));
+			const bool bClose = FVector::Dist2D(Tgt, Eye) < 160.f;
+			if (Cos > Edge || bClose)
+			{
+				FHitResult H;
+				FCollisionQueryParams QP(TEXT("NSGuardLOS"), false, this);
+				QP.AddIgnoredActor(J);
+				if (!GetWorld()->LineTraceSingleByChannel(H, Eye, Tgt, ECC_Visibility, QP))
+				{
+					const float Centre = Cos > Edge ? FMath::Clamp((Cos - Edge) / (1.f - Edge) * 1.6f, 0.35f, 1.f) : 0.f;
+					Vis = FMath::Pow(1.f - D / SightRange, 0.6f) * Centre * (J->bIsCrouched ? 0.5f : 1.f);
+					if (bClose) Vis = FMath::Max(Vis, J->bIsCrouched ? 0.25f : 0.6f);
+				}
+			}
+		}
+	}
+	if (Vis > 0.f)
+	{
+		Suspicion += Dt * (0.12f + 0.75f * Vis);      // ~1.5 s to catch you head-on at 5 m, ~2.3 s at 10 m
+		LastSeen = J->GetActorLocation();
+		SinceSeen = 0.f;
+	}
+	else
+	{
+		SinceSeen += Dt;
+		if (SinceSeen > 2.f) Suspicion -= Dt * 0.16f;
+	}
+	Suspicion = FMath::Clamp(Suspicion, 0.f, 1.f);
+
+	if (Suspicion >= 1.f) { M->Caught(this); return; }
+	PathT -= Dt;
+	if (Suspicion > 0.6f && Wary < 2)
+	{
+		Wary = 2;
+		static const TCHAR* Lines[] = { TEXT("Who's there?!"), TEXT("Hey! Somebody back there?"), TEXT("I see you...") };
+		Say(Lines[FMath::RandRange(0, 2)], 2.5f);
+		NS::Play(this, TEXT("S_Boop"), EyePoint(), 0.5f, 1.4f, 2000.f);
+		PathT = 0.f;
+	}
+	else if (Suspicion > 0.22f && Wary < 1)
+	{
+		Wary = 1;
+		static const TCHAR* Lines[] = { TEXT("Hm?"), TEXT("...?"), TEXT("Huh?") };
+		Say(Lines[FMath::RandRange(0, 2)], 2.f);
+		Hold(2.2f, LastSeen);
+	}
+	if (Wary == 2)
+	{
+		// come and look: walk to where they last saw you (stopping short), then stand and stare a while
+		if (PathT <= 0.f && SinceSeen < 0.5f)
+		{
+			PathT = 0.6f;
+			FVector Stand = LastSeen + (GetActorLocation() - LastSeen).GetSafeNormal2D() * 90.f;
+			Stand.Z = GetActorLocation().Z;
+			HoldT = 0.f;
+			ScriptGo({ Stand }, WalkSpeed * 1.45f);
+		}
+		else if (ScriptDone() && HoldT <= 0.f && SinceSeen > 0.5f)
+		{
+			Hold(3.f, LastSeen + FVector(FMath::FRandRange(-150.f, 150.f), FMath::FRandRange(-150.f, 150.f), 0));
+		}
+	}
+	if (Suspicion < 0.08f && Wary > 0)
+	{
+		if (Wary == 2)
+		{
+			static const TCHAR* Lines[] = { TEXT("...must've been the pipes."), TEXT("Hm. Rats, probably."), TEXT("Nobody. Back to it.") };
+			Say(Lines[FMath::RandRange(0, 2)], 2.5f);
+		}
+		Wary = 0;
+		ScriptStop();
 	}
 }
 

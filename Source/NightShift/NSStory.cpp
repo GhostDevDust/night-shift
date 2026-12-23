@@ -2,6 +2,9 @@
 #include "Engine/World.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "NSAssets.h"
+#include "NSCarry.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 
 UNSStory* UNSStory::Get(const UObject* WorldContext)
 {
@@ -21,6 +24,13 @@ void UNSStory::OnWorldBeginPlay(UWorld& World)
 	Recipes.Add({ TEXT("TinfoilHat"), ENSTool::None, { TEXT("Foil"), TEXT("DuctTape") },
 		TEXT("Blocks the broadcast. Probably. Looks great either way.") });
 
+	// back from another building: pick up where you left off
+	if (const UNSCarry* C = UNSCarry::Get(this); C && C->HasSave())
+	{
+		C->RestoreStory(this);
+		C->RestoreWorld(&World);
+		return;
+	}
 	Mail(TEXT("Mr. Plimpton (Floor Supervisor)"), TEXT("URGENT: mess on Line 3"),
 		TEXT("Custodians,\n\nOne of the product got loose on the kill floor and made a mess by the Grinder. "
 			 "One of you clean it up. The other, walk the product back to its pen. "
@@ -30,7 +40,7 @@ void UNSStory::OnWorldBeginPlay(UWorld& World)
 
 void UNSStory::Tick(float Dt)
 {
-	for (int32 i = Toasts.Num() - 1; i >= 0; --i)
+	for (int32 i = bPauseToasts ? -1 : Toasts.Num() - 1; i >= 0; --i)
 	{
 		Toasts[i].Time -= Dt;
 		if (Toasts[i].Time <= 0.f) Toasts.RemoveAt(i);
@@ -47,7 +57,18 @@ void UNSStory::Tick(float Dt)
 		FollowerAccum += Rate * Dt * FMath::Max(0.2f, 1.5f - P.Age / 60.f);
 	}
 	while (FollowerAccum >= 1.f) { FollowerAccum -= 1.f; Followers++; }
-	if (Stage == ENSStage::Done) DoneT += Dt;
+	if (Stage == ENSStage::Done && !bEndSeen)
+	{
+		DoneT += Dt;
+		// night one's over: on to night two, the bank (if it's been built)
+		if (DoneT > 13.f && !bTravelled && FPackageName::DoesPackageExist(TEXT("/Game/NightShift/Maps/Lvl_Bank")))
+		{
+			bTravelled = true;
+			if (UNSCarry* C = UNSCarry::Get(this)) C->Go(GetWorld(), TEXT("/Game/NightShift/Maps/Lvl_Bank"));
+			else UGameplayStatics::OpenLevel(this, TEXT("/Game/NightShift/Maps/Lvl_Bank"));
+		}
+	}
+	if (EndT >= 0.f) EndT += Dt;
 }
 
 void UNSStory::SetStage(ENSStage S)
@@ -77,6 +98,7 @@ void UNSStory::SetStage(ENSStage S)
 
 FText UNSStory::ObjectiveText() const
 {
+	if (!MissionObjective.IsEmpty()) return FText::FromString(MissionObjective);
 	switch (Stage)
 	{
 	case ENSStage::CheckLaptop: return FText::FromString(TEXT("Check your laptop"));

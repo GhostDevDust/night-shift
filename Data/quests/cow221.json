@@ -1,0 +1,62 @@
+{
+  "id": "cow221",
+  "title": "Cow 221",
+  "solved": "She's wired. Who's on the other end?",
+  "objectives": [
+    { "until": "photo221", "text": "Find cow 221 in the pens (check the ear tags) and get her on film" }
+  ],
+  "conversations": [
+    {
+      "id": "plimpton221",
+      "speakers": ["Plimpton", "ExecA", "ExecB"],
+      "names": ["Mr. Plimpton", "Exec Grell", "Exec Vonn"],
+      "requires": ["opening"],
+      "hear": 650,
+      "too_close": "Do you MIND, custodian? Mop somewhere else.",
+      "lines": [
+        { "who": 1, "say": "Line three is ahead of quota, Plimpton. Head office is pleased." },
+        { "who": 0, "say": "The product is very happy here, sir. We are all very happy." },
+        { "who": 2, "say": "And cow 221?" },
+        { "who": 0, "say": "Cow 221 stays OFF the line. Back row. Nobody touches her." },
+        { "who": 1, "say": "Good. Head office wants that one... intact." },
+        { "who": 2, "say": "And if the custodian asks?" },
+        { "who": 0, "say": "The custodian mops. Nobody ever looks at the custodian." }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "heard221",
+      "kind": "note",
+      "text": "COW 221 ??",
+      "found": "...why would head office care about ONE cow?",
+      "detail": "Overheard Plimpton and the execs on the floor: cow 221 stays OFF the line. Back row, nobody touches her. Head office wants that one \"intact\". Why would head office care about one cow?",
+      "learn": { "heard": "plimpton221" },
+      "at": [-34, 16],
+      "tilt": -4
+    },
+    {
+      "id": "photo221",
+      "kind": "photo",
+      "text": "221 - back row",
+      "found": "Cow 221... is that an ANTENNA on her head?!",
+      "detail": "Found her in the pens, ear tag 221. Through the Polaroid she's wearing a transmitter: a box with a blinking light and an antenna, strapped behind her horns. Nobody else can see it.",
+      "learn": { "photo": "cow:221", "range": 900 },
+      "links": ["heard221"],
+      "at": [10, 8],
+      "tilt": 5
+    },
+    {
+      "id": "wired",
+      "kind": "note",
+      "paper": "white",
+      "ink": "red",
+      "text": "she's WIRED. who's listening??",
+      "detail": "A cow with a transmitter only the lens can see. Somebody is listening through cow 221... or talking to her. (To be continued.)",
+      "learn": { "after": "photo221" },
+      "links": ["photo221"],
+      "at": [38, -24],
+      "tilt": 7
+    }
+  ]
+}

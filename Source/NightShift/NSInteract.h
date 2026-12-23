@@ -102,6 +102,7 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Cover;
 	void Unscrew(float Dt);
 	bool IsOpen() const { return Progress >= 1.f; }
+	void OpenQuietly();
 	float Progress = 0.f;
 private:
 	float SfxT = 0.f, FallT = -1.f;

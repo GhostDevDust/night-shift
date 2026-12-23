@@ -1,0 +1,26 @@
+{
+  "id": "bankjob",
+  "title": "The Bank Job",
+  "contacts": [
+    {
+      "id": "bankjob",
+      "names": ["Mole", "Pip"],
+      "requires": [],
+      "intro": [
+        { "who": 0, "say": "Psst. Down here. Same drains, different building." },
+        { "who": 1, "say": "Welcome to Unity Savings & Loan! Their money, our sewers." },
+        { "who": 0, "say": "The Chairman runs this place. Nobody's ever seen him up close. We want his picture. Through YOUR camera." },
+        { "who": 0, "say": "His office is in the back, past the STAFF ONLY door. Guards with flashlights. They see you back there, you're done." },
+        { "who": 1, "say": "Stay out of their lights! Crouch (C) to keep low. Hide in the janitor lockers." },
+        { "who": 1, "say": "And the VENTS. There's one right here behind you. They go everywhere." },
+        { "who": 0, "say": "Get the picture and bring it back here. If they catch you with it, they'll take it." }
+      ],
+      "psst": ["Psst. The Chairman, custodian.", "The vents. Use the vents.", "Keep low back there."],
+      "hello": ["Still here? The Chairman, custodian.", "Got him yet?", "Through the vent behind you. Go."],
+      "empty": ["Don't come back without his picture."],
+      "shrug": ["Not now. The Chairman."],
+      "company": [{ "who": 1, "say": "Someone's coming!" }]
+    }
+  ],
+  "cards": []
+}

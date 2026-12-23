@@ -224,12 +224,65 @@ def _wall(axis, at, a0, a1, gaps, face, label):
                 span(pa, pb, at - face * 18 - 3, at - face * 18 + 3, 232, 248, TRIM, "Shell", "Trim", rough=0.4)
 
 
+# sewer grates (NSGrate) set into the plant floor, each in the middle of a 1 m floor tile with an 80 x 80 hole cut
+# under it; the Underground's eyes watch from the pits. By the closet door, by the mess near the grinder, past the
+# canning line.
+GRATES = [(650, 1150), (2450, -150), (3850, 1050)]
+# ...and as stops on the Underground's tunnels (fast travel): id, the name on the list, which way you come up
+GRATE_STOPS = [("plant_closet", "Happy Acres: outside your closet", 0.0),
+               ("plant_grinder", "Happy Acres: by the grinder", 90.0),
+               ("plant_cans", "Happy Acres: past the canning line", 180.0)]
+HOLE = 40
+TILE = 50
+
+
+def floor_with_holes(x0, x1, y0, y1, z0, z1, col, holes, half, **kw):
+    """The floor slab as rectangles around the grates' tiles, each tile as four strips round its hole. Long seams run
+    only along tile edges, where the grout line hides them (the grid is world-space, so nothing else shows)."""
+    rects = [(x0, x1, y0, y1)]
+    for (hx, hy) in holes:
+        a0, a1, b0, b1 = hx - TILE, hx + TILE, hy - TILE, hy + TILE
+        out = []
+        for (rx0, rx1, ry0, ry1) in rects:
+            if a1 <= rx0 or a0 >= rx1 or b1 <= ry0 or b0 >= ry1:
+                out.append((rx0, rx1, ry0, ry1))
+                continue
+            if rx0 < a0:
+                out.append((rx0, a0, ry0, ry1))
+            if a1 < rx1:
+                out.append((a1, rx1, ry0, ry1))
+            cx0, cx1 = max(rx0, a0), min(rx1, a1)
+            if ry0 < b0:
+                out.append((cx0, cx1, ry0, b0))
+            if b1 < ry1:
+                out.append((cx0, cx1, b1, ry1))
+        rects = out
+        # the tile itself, round the hole
+        rects += [(hx - TILE, hx - half, hy - TILE, hy + TILE), (hx + half, hx + TILE, hy - TILE, hy + TILE),
+                  (hx - half, hx + half, hy - TILE, hy - half), (hx - half, hx + half, hy + half, hy + TILE)]
+    # Separate boxes never meet exactly: the renderer leaves hairline cracks along the seams, and where boxes overlap
+    # instead, their side faces' top edges flicker through the surface; the ink outline turns either into a dotted
+    # line. So the boxes (the slab and its collision) stop half a centimetre short of the top, and the walkable
+    # surface is a skin of flat planes (no side faces) that overlap each other by a centimetre. The material is
+    # world-space, so the overlaps can't be seen.
+    pad = 1.0
+    mi = flat(col, **kw)
+    for (a, b, c, d) in rects:
+        span(a, b, c, d, z0, z1 - 0.5, col, "Shell", "Floor", **kw)
+        ax, bx, cy, dy = max(x0, a - pad), min(x1, b + pad), max(y0, c - pad), min(y1, d + pad)
+        _sma(SHAPE["Plane"], ((ax + bx) / 2, (cy + dy) / 2, z1), (0, 0, 0), ((bx - ax) / 100, (dy - cy) / 100, 1),
+             "FloorTop", "Shell", mi, False, False)
+
+
 def build():
     if not levels.new_level(MAP):
         raise RuntimeError("could not create " + MAP)
 
     # ------------------------------------------------------------------------------------------- shell
-    span(HX0 - 40, HX1 + 40, HY0 - 40, HY1 + 40, -20, 0, FLOOR, "Shell", "Floor", grid=100, grout=GROUT, rough=0.55, line=1.5, grime=0.8)
+    floor_with_holes(HX0 - 40, HX1 + 40, HY0 - 40, HY1 + 40, -20, 0, FLOOR, GRATES, HOLE, grid=100, grout=GROUT, rough=0.55, line=1.5, grime=0.8)
+    for i, ((x, y), (sid, sname, ayaw)) in enumerate(zip(GRATES, GRATE_STOPS)):
+        spawn("NSGrate", (x, y, 0), 0, "SewerGrate%d" % i, "Underground",
+              {"size": 100.0, "stop_id": sid, "stop_name": sname, "arrive_yaw": ayaw})
     span(HX0 - 40, HX1 + 40, HY0 - 40, HY1 + 40, HZ, HZ + 30, CEIL, "Shell", "Ceiling", rough=0.9)
     # ceiling beams
     for x in range(400, HX1, 800):
@@ -362,7 +415,8 @@ def build():
     mesh("SM_Radio", (972, 1520, 101), (0, 200, 0), folder="Closet", collide=False)
     mesh("SM_Bucket", (680, 1510, 0), (0, 30, 0), folder="Closet")
     mesh("SM_Crate", (650, 1720, 0), (0, 10, 0), folder="Closet")
-    mesh("SM_Corkboard", (800, CY1 - 4, 170), (0, -90, 0), folder="Closet", collide=False)
+    # the quest board: a painting over the desk that revolves into a cork board (NSQuestBoard)
+    spawn("NSQuestBoard", (800, CY1, 176), -90, "QuestBoard", "Closet", {"width": 128.0, "height": 96.0})
     image("T_PosterEmployee", (CX0 + 4, 1610, 165), 0, 72, 97, glow=0.05, folder="Closet")
     spawn("NSPickup", (640, 1450, 57), 15, "Mop", "Closet", {"item": "Mop", "mesh_name": "SM_Mop"}).set_actor_rotation(unreal.Rotator(roll=10, pitch=0, yaw=15), False)
     def has_mesh(n):
@@ -465,4 +519,6 @@ def build():
     unreal.log_warning("plant built: %d actors, missing meshes: %s" % (len(actors.get_all_level_actors()), sorted(set(MISSING))))
 
 
-build()
+# build_bank.py imports this file for its helpers (NS_BUILD=bank); run on its own it builds the plant
+if os.environ.get("NS_BUILD", "plant") == "plant":
+    build()

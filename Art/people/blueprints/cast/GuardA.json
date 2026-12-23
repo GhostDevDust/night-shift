@@ -1,0 +1,29 @@
+{
+  "_about": "Bank night guard Dobbs: thick-necked, buzz cut, navy uniform and cap, a flashlight he points at everything. True form: a green cyclops.",
+  "extends": "base/worker",
+  "name": "GuardA",
+  "skin": "#e8b48f",
+  "build": { "belly": 1.25, "shoulder": 0.8, "limb": 1.1, "height_cm": 180, "arm_spread": 6 },
+  "head": {
+    "shape": "block",
+    "w": 29.0,
+    "h": 37.0,
+    "d": 28.0,
+    "hair": { "style": "buzz", "color": "#3a2a20" },
+    "hat": { "style": "cap", "color": "#1f2a4d" },
+    "brows": { "color": "#3a2a20", "angle": 14, "thick": 1.6 },
+    "nose": { "type": "potato", "size": 4.6 },
+    "mouth": { "smile": -0.35, "w": 4.4 },
+    "eyes": { "lid": 0.78 },
+    "stubble": true
+  },
+  "outfit": {
+    "top": { "type": "polo", "color": "#2f3f6e", "sleeves": "short" },
+    "bottoms": { "type": "pants", "color": "#1d2440", "pockets": true },
+    "shoes": { "type": "shoe", "color": "#16161c", "sole": "#2a2a2e" },
+    "gloves": null,
+    "apron": null,
+    "extras": { "badge": "#f2c94c", "patch": "#d8323c" }
+  },
+  "alien": { "species": "cyclops", "skin": "#7ee08a", "belly": "#2f7a4a", "glow": "#ffe14d", "iris": "#ff6b6b" }
+}
