@@ -169,7 +169,6 @@ public:
 	virtual void BeginPlay() override { Super::BeginPlay(); OnConstruction(GetActorTransform()); }
 	virtual void Tick(float Dt) override;
 
-	UPROPERTY(EditAnywhere) TObjectPtr<ANSMixer> Mixer;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> ShakeRoot;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RollerA;
@@ -186,13 +185,15 @@ public:
 
 private:
 	float T = 0.f, Grind = 0.f, SpinA = 0.f, EmitAcc = 0.f;
-	struct FBlob { FVector P, V; float Life; float S; };
+	/** A blob of meat in flight; gone once it falls back below KillZ (into the hopper, into the pump's funnel). */
+	struct FBlob { FVector P, V; float Life; float S; float KillZ; };
 	TArray<FBlob> Live;
-	void Emit(const FVector& P, const FVector& V, float Size);
+	void Emit(const FVector& P, const FVector& V, float Size, float KillZ);
 };
 
 // ============================================================================================ chemicals
-/** The mixing tank: spinning paddle, a bobbing goo surface with bubbles. Catches meat and chemicals. */
+/** The mixing tank: spinning paddle, a bobbing goo surface with bubbles. Catches the vats' chemicals; a pump on its
+ *  motor (a level prop) sends the mix to the filling line's chemical filler. */
 UCLASS()
 class NIGHTSHIFT_API ANSMixer : public AActor
 {
@@ -237,7 +238,12 @@ private:
 	float T = 0.f;
 };
 
-/** Canning line: conveyor segments along +X with cans riding them. */
+/** The filling line. The belt indexes one can (Pitch) at a time and stops; at every stop the stations dose the can
+ *  under them: the chemical (piped from the mixer), flavour powder, a dab of meat (piped from the grinder), the lid.
+ *  Empty cans slide out of the hopper (SM_CanHopper) down its chute onto the belt's first edge; full ones go out
+ *  through the strip curtain in the wall at ExitX. Actor-local cm along +X, belt top at z 90; the station positions
+ *  snap to the stops (70 apart counting from ChemX). The machines themselves are level props (build_plant.py
+ *  filling_line); heights here match their meshes (gen_meshes.py). Ported in web/js/plant.js CanLine. */
 UCLASS()
 class NIGHTSHIFT_API ANSCanLine : public AActor
 {
@@ -247,13 +253,35 @@ public:
 	virtual void OnConstruction(const FTransform& T) override;
 	virtual void BeginPlay() override { Super::BeginPlay(); OnConstruction(GetActorTransform()); }
 	virtual void Tick(float Dt) override;
-	UPROPERTY(EditAnywhere) int32 Segments = 12;
-	UPROPERTY(EditAnywhere) float Speed = 90.f;
-	UPROPERTY(EditAnywhere) float Spacing = 70.f;
+	UPROPERTY(EditAnywhere) int32 Segments = 14;
+	UPROPERTY(EditAnywhere) float Pitch = 70.f;
+	UPROPERTY(EditAnywhere) float MoveTime = 0.5f;
+	UPROPERTY(EditAnywhere) float DwellTime = 0.6f;
+	UPROPERTY(EditAnywhere) float ChemX = 1600.f;
+	UPROPERTY(EditAnywhere) float PowderX = 1950.f;
+	UPROPERTY(EditAnywhere) float MeatX = 2230.f;
+	UPROPERTY(EditAnywhere) float LidX = 2510.f;
+	/** The wall's inner face: the strip curtain hangs just inside it, cans go on into the dark and are gone. */
+	UPROPERTY(EditAnywhere) float ExitX = 2685.f;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Belt;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Cans;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Liquid;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Powder;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Meat;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Lids;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Grains;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Strips;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Stream;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Dust;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Head;
 private:
-	float Offset = 0.f;
+	float T = 0.f, GrainAcc = 0.f;
+	int32 LastSquirt = -1, LastPress = -1;
+	struct FGrain { FVector P; float Vz, S; };
+	TArray<FGrain> GrainList;
+	/** Where a can S cm along its path is: up the hopper's chute for S < 0, on the belt after (eased over the lip).
+	 *  Returns the location; Pitch out. */
+	FVector Pose(float S, float& OutPitch) const;
 };
 
 // ============================================================================================ the mess

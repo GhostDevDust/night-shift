@@ -30,9 +30,9 @@ It starts blank. Things go up on it as you find them out:
 
 ## The Underground: eyes in the sewer grates
 
-The people the broadcast never took live under the plant. There are three sewer grates set into the floor (by the
-closet door, by the mess near the grinder, past the end of the canning line): real 80 cm holes with a black pit and
-still water under the bars.
+The people the broadcast never took live under the plant. Their sewer grate is set into the floor of your broom closet,
+just inside the door (`CLOSET_GRATE` in `Tools/build_plant.py`): a real 80 cm hole with a black pit and still water
+under the bars. (The bank has one in its janitor's closet too.)
 
 - **They watch you.** Once Gus is gone, whenever you're within ~8 m of a grate (the nearest one) and none of *them*
   is within ~4 m of it, a pair of eyes comes up to just under the bars, follows you and blinks. A second, smaller
@@ -58,12 +58,10 @@ in the same building straight away, or in the other one after it loads.
 
 | Stop | Where |
 |---|---|
-| `plant_closet` | Happy Acres: outside your closet |
-| `plant_grinder` | Happy Acres: by the grinder |
-| `plant_cans` | Happy Acres: past the canning line |
+| `plant_closet` | Happy Acres: your broom closet |
 | `bank_closet` | Unity Savings & Loan: the janitor's closet |
 
-So, plant to bank: walk up to the bank's grate once (night two starts right next to it), and from then on any
+So, plant to bank: walk up to the bank's grate once (night two starts right next to it), and from then on the
 plant grate takes you there and the bank's grate takes you back.
 
 **What comes with you** (`NSCarry`, on the GameInstance; nothing is saved to disk, so quitting still starts over):

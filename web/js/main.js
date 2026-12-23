@@ -27,7 +27,7 @@ ACTORS.NSGrinder = (G, d) => (G.grinder = new Grinder(G, d));
 ACTORS.NSMixer = (G, d) => (G.mixer = new Mixer(G, d));
 ACTORS.NSClaw = (G, d) => (G.claw = new Claw(G, d));
 ACTORS.NSVat = (G, d) => new Vat(G, d);
-ACTORS.NSCanLine = (G, d) => new CanLine(G, d);
+ACTORS.NSCanLine = (G, d) => (G.canLine = new CanLine(G, d));
 ACTORS.NSPoop = (G, d) => { const p = new Poop(G, d); p.label = d.label; G.poops.push(p); return p; };
 ACTORS.NSCow = (G, d) => {
   const c = G.herd.spawn(d.loc, d.rot[1], { loose: !!d.props.loose, wanderRadius: d.props.wander_radius });

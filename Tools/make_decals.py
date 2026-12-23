@@ -233,6 +233,15 @@ def signs():
                                                         ("see Line 3", 30, (90, 90, 90), False), ("", 20, INK, False),
                                                         ("- B. Plimpton", 26, (120, 120, 120), False)], border=(150, 150, 150))
 
+    # the filling line
+    sign("T_SignCans", 512, 256, CREAM, [("EMPTY CANS", 76, INK, True), ("fill me", 40, TEAL, False)], rad=20)
+    for (name, step, what, size, col, small) in (("T_SignStep1", "STEP 1", "CHEMICALS", 74, (70, 150, 60), "the green kind"),
+                                                 ("T_SignStep2", "STEP 2", "FLAVOR DUST", 64, INK, "do not inhale"),
+                                                 ("T_SignStep3", "STEP 3", "MEAT", 96, PINK, "just a little"),
+                                                 ("T_SignStep4", "STEP 4", "LID", 96, INK, "no peeking")):
+        sign(name, 512, 384, CREAM, [(step, 54, TEAL, True), (what, size, col, True), (small, 36, INK, False)], rad=20)
+    sign("T_SignShipping", 880, 240, SUN, [("TO SHIPPING", 104, INK, True)], rad=20)
+
 
 if __name__ == "__main__":
     grime(); drips(); splotch("T_DecalStainSplotch", (110, 92, 60), 5); scuffs(); cracks(); footprints(); pink_splat(); oil()

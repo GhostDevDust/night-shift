@@ -1,8 +1,8 @@
 """Builds /Game/NightShift/Maps/Lvl_Plant: the Happy Acres meat plant, night shift. Run with Tools/plant.ps1.
 
 Layout (cm, X along the hall): pens X 300-2400 behind the aisle (-Y), the claw's rails over them, the grinder at
-X 3250 Y -750, the mixer + three tipping vats at X 3300 Y 250, the canning line running back along Y 760, and the
-broom closet off the +Y wall at X 800 (the player starts there).
+X 3250 Y -750, the mixer + three tipping vats at X 3300 Y 250, the filling line along Y 780 from the can hopper at
+X 1500 out through the east wall, and the broom closet off the +Y wall at X 800 (the player starts there).
 """
 import os
 import sys
@@ -289,6 +289,97 @@ RX_DOOR = 1655
 RX0, RX1, RY0, RY1, RZ = 1400, 2300, HY1 + 15, 1850, 280
 
 
+# the filling line (NSCanLine): empty cans slide out of the hopper onto the belt, then at each stop: the chemical
+# (pumped up out of the mixer), flavour powder, a dab of meat (pumped from the grinder), the lid; then out through a
+# strip curtain in the east wall. The belt indexes one can (70 cm) at a time; NSCanLine moves the cans and doses them,
+# this lays out the machines. Stops are 70 apart counting from the chemical filler.
+LINE_Y = 780
+LINE_X0 = 1700                     # start of the belt: the hopper's chute lands here
+LINE_SEGS = 14                     # 200 each, through the east wall into a short dark tunnel
+CHEM_X, POWDER_X, MEAT_X, LID_X = 3300, 3650, 3930, 4210
+HOLE_Y0, HOLE_Y1, HOLE_Z0, HOLE_Z1 = LINE_Y - 65, LINE_Y + 65, 74, 185
+PIPE_CHEM = "#6FA84A"              # pipes are colour coded: green chemical, red meat
+PIPE_MEAT = "#C8566B"
+
+
+def pipe(a, b, r, col, label):
+    """An axis-aligned pipe from a to b (only the low ones collide)."""
+    d = [b[i] - a[i] for i in range(3)]
+    L = max(abs(v) for v in d)
+    c = tuple((a[i] + b[i]) / 2.0 for i in range(3))
+    rot = (0, 0, 0) if abs(d[2]) == L else (90, 0, 0) if abs(d[0]) == L else (90, 90, 0)
+    box(c, (2 * r, 2 * r, L), col, "Plant/Pipes", label, shape="Cylinder", rot=rot, rough=0.35,
+        collide=min(a[2], b[2]) < 200)
+
+
+def pipe_path(pts, r, col, label):
+    """Pipe through the points, a ball at each bend, hangers up to the ceiling along the overhead runs."""
+    for a, b in zip(pts, pts[1:]):
+        pipe(a, b, r, col, label)
+        if a[2] == b[2] and a[2] > 500:
+            ax = 0 if a[0] != b[0] else 1
+            lo, hi = sorted((a[ax], b[ax]))
+            k = lo + 150
+            while k < hi - 100:
+                h = [a[0], a[1], 0]
+                h[ax] = k
+                box((h[0], h[1], (a[2] + r + HZ) / 2), (3, 3, HZ - a[2] - r), INK, "Plant/Pipes", "Hanger",
+                    shape="Cylinder", shadow=False, collide=False)
+                box((h[0], h[1], a[2]), (2 * r + 6, 2 * r + 6, 8), STEEL, "Plant/Pipes", "Clamp", shape="Cylinder",
+                    rot=(90, 0, 0) if ax == 0 else (90, 90, 0), rough=0.4, collide=False)
+                k += 350
+    for p in pts[1:-1]:
+        box(p, (2 * r + 8, 2 * r + 8, 2 * r + 8), col, "Plant/Pipes", label + "Bend", shape="Sphere", rough=0.35,
+            collide=False)
+
+
+def filling_line():
+    seg = 200
+    spawn("NSCanLine", (LINE_X0, LINE_Y, 0), 0, "CanLine", "Plant",
+          {"segments": LINE_SEGS, "chem_x": float(CHEM_X - LINE_X0), "powder_x": float(POWDER_X - LINE_X0),
+           "meat_x": float(MEAT_X - LINE_X0), "lid_x": float(LID_X - LINE_X0), "exit_x": float(HX1 - 15 - LINE_X0)})
+    assert LINE_X0 + LINE_SEGS * seg > HX1 + 60
+    # where the empties come from: the hopper (its chute lands on the belt's first edge) and pallets of cans
+    mesh("SM_CanHopper", (LINE_X0 - 200, LINE_Y, 0), folder="Plant/Line")
+    image("T_SignCans", (LINE_X0 - 220, LINE_Y - 66, 262), -90, 62, 31, folder="Plant/Line")
+    for (x, y, z, yaw) in ((1290, 985, 0, 0), (1425, 995, 0, 4), (1290, 985, 123.6, -3)):
+        mesh("SM_Pallet", (x, y, z), (0, yaw, 0), folder="Plant/Line")
+        mesh("SM_CanStack", (x, y, z + 14), (0, yaw, 0), folder="Plant/Line")
+    # the stations
+    for (m, x, tex) in (("SM_ChemFiller", CHEM_X, "T_SignStep1"), ("SM_PowderDoser", POWDER_X, "T_SignStep2"),
+                        ("SM_MeatFiller", MEAT_X, "T_SignStep3"), ("SM_Seamer", LID_X, "T_SignStep4")):
+        mesh(m, (x, LINE_Y, 0), folder="Plant/Line")
+        image(tex, (x, LINE_Y - 71, 182), -90, 40, 30, folder="Plant/Line")
+    for (x, y, yaw) in ((3655, 1010, 0), (3800, 1020, 7)):                       # flavour powder, by the doser
+        mesh("SM_Pallet", (x, y, 0), (0, yaw, 0), folder="Plant/Line")
+        mesh("SM_SackStack", (x, y, 14), (0, yaw, 0), folder="Plant/Line")
+    # chemical: a pump on the mixer's motor, up over the vats, down into the filler
+    box((3300, 250, 525), (60, 60, 40), STEEL, "Plant/Pipes", "MixerPump", shape="Cylinder", rough=0.35, collide=False)
+    pipe_path([(3300, 250, 545), (3300, 250, 760), (3300, LINE_Y, 760), (3300, LINE_Y, 336)], 11, PIPE_CHEM, "ChemPipe")
+    # meat: the grinder's chute drops into a pump; up, across the hall, down into the meat filler
+    mesh("SM_MeatPump", (3250, -360, 0), folder="Plant/Line")
+    pipe_path([(3222, -365, 128), (3222, -365, 820), (MEAT_X, -365, 820), (MEAT_X, LINE_Y, 820), (MEAT_X, LINE_Y, 336)],
+              12, PIPE_MEAT, "MeatPipe")
+    # the port in the east wall: a frame, the strip curtain is NSCanLine's, a dark tunnel behind
+    fx0, fx1 = HX1 - 23, HX1 - 13
+    span(fx0, fx1, HOLE_Y0 - 12, HOLE_Y1 + 12, HOLE_Z1, HOLE_Z1 + 12, TRIM, "Plant/Line", "PortFrame", rough=0.4)
+    for (y0, y1) in ((HOLE_Y0 - 12, HOLE_Y0), (HOLE_Y1, HOLE_Y1 + 12)):
+        span(fx0, fx1, y0, y1, HOLE_Z0 - 8, HOLE_Z1, TRIM, "Plant/Line", "PortFrame", rough=0.4)
+    span(fx0, fx1, HOLE_Y0 - 12, HOLE_Y1 + 12, HOLE_Z0 - 8, HOLE_Z0, INK, "Plant/Line", "PortSill", rough=0.5)
+    image("T_SignShipping", (HX1 - 16, LINE_Y, 214), 180, 110, 30, folder="Plant/Line")
+    dark = "#16161C"
+    t0, t1 = HX1 + 15, HX1 + 140
+    span(t0, t1, HOLE_Y0 - 10, HOLE_Y1 + 10, HOLE_Z0 - 40, HOLE_Z0 - 30, dark, "Plant/Line", "Tunnel", collide=False)
+    span(t0, t1, HOLE_Y0 - 10, HOLE_Y1 + 10, HOLE_Z1, HOLE_Z1 + 10, dark, "Plant/Line", "Tunnel", collide=False)
+    for (y0, y1) in ((HOLE_Y0 - 10, HOLE_Y0), (HOLE_Y1, HOLE_Y1 + 10)):
+        span(t0, t1, y0, y1, HOLE_Z0 - 40, HOLE_Z1 + 10, dark, "Plant/Line", "Tunnel", collide=False)
+    span(t1, t1 + 10, HOLE_Y0 - 10, HOLE_Y1 + 10, HOLE_Z0 - 40, HOLE_Z1 + 10, dark, "Plant/Line", "Tunnel", collide=False)
+    # a lamp over the stations (the hall's lamps stop at X 3400)
+    mesh("SM_Lamp", (3950, 600, 1000), folder="Lamps", collide=False)
+    box((3950, 600, (1000 + HZ) / 2), (3, 3, HZ - 1000), INK, "Lamps", "LampCord", shape="Cylinder", shadow=False, collide=False)
+    point((3950, 600, 940), 200, (1.0, 0.84, 0.64), radius=1500, label="LineLight", scatter=0.35)
+
+
 def restroom():
     F = "Restroom"
     floor_with_holes(RX0, RX1, RY0, RY1, -20, 0, "#E4ECEE", [], HOLE, grid=20, grout="#B4C2C6", rough=0.4, line=1.0)
@@ -356,7 +447,7 @@ def build():
         span(dx + 55, dx + 65, HY1 - 20, HY1 + 20, 0, 235, col, "Shell", "DoorFrame", rough=0.5)
         span(dx - 65, dx + 65, HY1 - 20, HY1 + 20, 225, 237, col, "Shell", "DoorFrame", rough=0.5)
     wall_x(HX0, HY0, HY1, face=-1, label="WallWest")
-    wall_x(HX1, HY0, HY1, face=1, label="WallEast")
+    wall_x(HX1, HY0, HY1, gaps=[(HOLE_Y0, HOLE_Y1, HOLE_Z0, HOLE_Z1)], face=1, label="WallEast")
 
     # floor markings: the walkway
     for y in (-230, 620):
@@ -368,7 +459,6 @@ def build():
     pens = spawn("NSCowPens", (300, -350, 0), 0, "Pens", "Plant", {"rows": 3, "cols": 14})
     grinder = spawn("NSGrinder", (3250, -750, 0), 0, "Grinder", "Plant")
     mixer = spawn("NSMixer", (3300, 250, 0), 0, "Mixer", "Plant")
-    grinder.set_editor_property("mixer", mixer)
     claw = spawn("NSClaw", (300, -1500, 0), 0, "Claw", "Plant",
                  {"rail_length": 3400.0, "span": 1500.0, "rail_z": 1250.0, "claw_scale": 1.5})
     claw.set_editor_property("pens", pens)
@@ -384,12 +474,7 @@ def build():
         v = spawn("NSVat", (3300 + 300 * math.cos(a), 250 + 300 * math.sin(a), 0), ang + 180, "Vat%d" % i, "Plant",
                   {"phase_offset": i * 3.7, "period": 11.0})
         v.set_editor_property("mixer", mixer)
-    spawn("NSCanLine", (3300, 780, 0), 180, "CanLine", "Plant", {"segments": 12})
-    # mixer -> filler pipe and the filler head over the start of the belt
-    box((3300, 600, 150), (44, 44, 300), STEEL, "Plant", "Pipe", shape="Cylinder", rot=(90, 90, 0), rough=0.35)
-    box((3300, 780, 260), (90, 90, 80), "#E86A92", "Plant", "Filler", rough=0.4)
-    box((3300, 780, 205), (24, 24, 40), INK, "Plant", "Nozzle", shape="Cylinder", rough=0.4)
-    box((3300, 690, 260), (40, 40, 200), STEEL, "Plant", "PipeUp", shape="Cylinder", rot=(90, 90, 0), rough=0.35)
+    filling_line()
     # mixer motor gantry
     span(3300 - 270, 3300 + 270, 250 - 18, 250 + 18, 420, 450, TRIM, "Plant", "MixerBeam", rough=0.4)
     box((3300, 250, 470), (90, 90, 70), STEEL, "Plant", "MixerMotor", shape="Cylinder", rough=0.35)
@@ -423,12 +508,12 @@ def build():
     scene = spawn("NSScene", (0, 0, 0), 0, "OpeningScene", "Gameplay", {"stall_row": 0, "stall_col": 8})
     for k, v in (("gus", gus), ("cow", loose), ("claw", claw), ("pens", pens), ("grinder", grinder), ("boss", boss)):
         scene.set_editor_property(k, v)
-    # line workers: walk a stretch of the canning line, stop and watch the cans
-    for (label, body, x0, x1, scale) in (("WorkerA", "WorkerA", 1300, 1900, 1.0), ("WorkerB", "WorkerB", 2150, 2700, 0.93)):
-        w = spawn("NSSupervisor", (x0, 680, 0), 0, label, "Gameplay",
+    # line workers: walk a stretch of the filling line, stop and watch the cans (A the empties, B the stations)
+    for (label, body, x0, x1, scale) in (("WorkerA", "WorkerA", 1900, 2800, 1.0), ("WorkerB", "WorkerB", 3520, 4150, 0.93)):
+        w = spawn("NSSupervisor", (x0, LINE_Y - 110, 0), 0, label, "Gameplay",
                   {"body": body, "alien": body + "_Alien", "boss": False, "walk_speed": 105.0,
                    "pause_min": 4.0, "pause_max": 8.0, "pause_face_dir": V(0, 1, 0)})
-        w.set_editor_property("waypoints", [V(x0, 680, 0), V(x1, 680, 0)])
+        w.set_editor_property("waypoints", [V(x0, LINE_Y - 110, 0), V(x1, LINE_Y - 110, 0)])
 
     # ------------------------------------------------------------------------------------------- dressing
     for x in range(600, 3700, 700):

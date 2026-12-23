@@ -29,7 +29,9 @@ http://localhost:8093. See `web/README.md`.
    stall... and the claw takes Gus instead of a cow. The executives touring the floor stop, watch the grinder,
    and carry on. Plimpton: "Custodian! Back to work." (`NSScene` directs this; `ns.Scene` skips to it.)
 3. Grab the mop by the door and walk the plant floor: rows of cows, the claw picking them up and dropping them
-   in the grinder, the vats tipping chemicals into the mixer, cans rolling down the line.
+   in the grinder, the vats tipping chemicals into the mixer, and the filling line: empty cans slide out of a hopper,
+   and stop by stop get a squirt of the green chemical (piped from the mixer), a dash of flavour dust, a dab of meat
+   (pumped over from the grinder) and a lid, then go out through a strip curtain in the wall to shipping.
 4. The loose cow made three messes. Mop them up.
 5. Once Gus is gone, the Underground reach out: a whisper up the drains ("we saw what happened to your friend") calls
    you to the grate in your closet floor. Crouch and talk (E) to Mole and Pip: they left you something behind the
@@ -91,7 +93,7 @@ The duct tape roll in the closet has 3 uses. Recipes live in `UNSStory::OnWorldB
 | File | What |
 |---|---|
 | `NSCharacter` | the janitor: first person, mop/Polaroid view models, interaction, photos |
-| `NSPlant` | cows, pens, the claw, grinder, mixer, vats, can line, the messes, Mr. Plimpton |
+| `NSPlant` | cows, pens, the claw, grinder, mixer, vats, the filling line, the messes, Mr. Plimpton |
 | `NSStory` | objectives, inventory, crafting, mail, photos, The Underground feed |
 | `NSUI` | the HUD and the JunkBook laptop (Slate) |
 | `NSInteract` | pickups, the laptop, the closet door |

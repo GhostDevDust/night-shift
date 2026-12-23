@@ -70,7 +70,7 @@ def make(mesh_fn, image_fn):
             a += 200
         a = a0 + 200
         while a < a1 - 100:
-            if not (wall == "N" and near_door(a, 150)):
+            if not (wall == "N" and near_door(a, 150)) and not (wall == "E" and 560 < a < 1000):   # (the conveyor port)
                 wall_decal("Grime", wall, a + random.uniform(-40, 40), 40 + random.uniform(-6, 10),
                            random.uniform(340, 460), random.uniform(70, 110), roll=0)
             a += random.uniform(330, 420)

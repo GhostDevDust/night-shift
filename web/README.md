@@ -26,7 +26,7 @@ Play it locally: `python Tools/export_web.py` (once, and after the level or the 
 | `js/ui.js` | `SNSHud`, `SNSLaptop`, `SNSRps` (DOM, styled in `style.css` from the Slate code) |
 | `js/interact.js` | `NSInteract.cpp`: pickups, laptop, door, vent, Tape Light |
 | `js/scene.js` | `ANSScene`: the opening (Gus, the cow, the claw) |
-| `js/plant.js` | `NSPlant.cpp`: cows, pens, claw, grinder, mixer, vats, can line, messes |
+| `js/plant.js` | `NSPlant.cpp`: cows, pens, claw, grinder, mixer, vats, the filling line, messes |
 | `js/people.js` | `ANSSupervisor` + `UNSSkin`/`UNSLocoAnim`: blueprint people skinned on the mannequin, googly eyes, true forms |
 | `js/nav.js` | where people can walk (the Unreal build's navmesh): a grid over the floors minus the obstacles, A* routes, keeping people out of things |
 | `js/quests.js`, `js/board.js`, `js/grate.js` | `UNSQuests`, `ANSQuestBoard` + `SNSBoard`, `ANSGrate` + `SNSGrate` + the tunnels |

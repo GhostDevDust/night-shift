@@ -1,4 +1,4 @@
-// The plant's machinery and animals: a port of NSPlant.cpp (cows, pens, claw, grinder, mixer, vats, can line, messes).
+// The plant's machinery and animals: a port of NSPlant.cpp (cows, pens, claw, grinder, mixer, vats, filling line, messes).
 import { THREE, CM, D2R, clamp, lerp, smooth, back, finterp, angInterp, yawOf, rand, randInt, randInCircle, setUE, ueMat, ueQuat, v3,
   mesh, model, instanced, flatMat, hexLin, SHAPES, audio } from './core.js';
 
@@ -484,6 +484,10 @@ export class Claw {
 const _q = new THREE.Quaternion();
 
 // ================================================================================================ grinder
+// The cow goes in the top; what comes out of the chute on +Y drops into the meat pump (SM_MeatPump, in the level)
+// and is piped to the filling line. A cow going in throws a little pink up out of the hopper that falls back in.
+const CHUTE_MOUTH = [0, 312, 130];          // grinder-local: where the chute's opening is
+const PUMP_INLET_Z = 104;                   // the pump's funnel (top at z 112), under the mouth
 export class Grinder {
   constructor(G, def) {
     this.G = G; this.loc = def.loc;
@@ -502,7 +506,8 @@ export class Grinder {
   }
   eatZ() { return this.loc[2] + 470; }
   mouth() { return [this.loc[0], this.loc[1], this.loc[2] + 640]; }
-  emit(p, v, s) { if (this.live.length < 96) this.live.push({ p, v, life: 0, s }); }
+  /** A blob of meat in flight; it's gone once it falls back below killZ. */
+  emit(p, v, s, killZ) { if (this.live.length < 96) this.live.push({ p, v, life: 0, s, killZ }); }
   eat(victim) {
     if (victim) victim.destroy();
     this.grind = 3.2;
@@ -510,12 +515,12 @@ export class Grinder {
     audio.play('S_Grind', m[0], m[1], m[2], 1, rand(0.9, 1.05), 4500);
     for (let i = 0; i < 7; i++) {
       const R = randInCircle(1);
-      this.emit([m[0] + R[0] * 60, m[1] + R[1] * 60, m[2] - 80], [R[0] * 220, R[1] * 220, rand(500, 750)], rand(0.7, 1.1));
+      this.emit([m[0] + R[0] * 60, m[1] + R[1] * 60, m[2] - 80], [R[0] * 90, R[1] * 90, rand(380, 520)], rand(0.7, 1.1), m[2] - 110);
     }
   }
   tick(dt) {
     this.T += dt;
-    const T = this.T, busy = this.grind > 0 ? 1 : 0, mixer = this.G.mixer;
+    const T = this.T, busy = this.grind > 0 ? 1 : 0;
     this.grind = Math.max(0, this.grind - dt);
     this.spin += dt * (70 + 520 * busy);
     setUE(this.rollerA, -60, 0, 430, this.spin, 0, 0);
@@ -523,13 +528,14 @@ export class Grinder {
     const sh = busy * 2.2;
     setUE(this.shake, Math.sin(T * 61) * sh, Math.sin(T * 47) * sh, Math.abs(Math.sin(T * 33)) * sh);
     this.lamp.visible = busy ? (T % 0.4) < 0.2 : true;
-    if (busy && mixer) {
+    if (busy) {
+      // ground meat out of the chute, down into the pump
       this.emitAcc += dt;
-      while (this.emitAcc > 0.07) {
-        this.emitAcc -= 0.07;
-        const P = [this.loc[0], this.loc[1] + 300, this.loc[2] + 170];
-        const R = randInCircle(70), S = mixer.surface(), Tf = 0.95;
-        this.emit(P, [(S[0] + R[0] - P[0]) / Tf, (S[1] + R[1] - P[1]) / Tf, (S[2] - P[2]) / Tf + 0.5 * 980 * Tf], rand(0.6, 1));
+      while (this.emitAcc > 0.09) {
+        this.emitAcc -= 0.09;
+        const M = CHUTE_MOUTH;
+        this.emit([this.loc[0] + M[0] + rand(-8, 8), this.loc[1] + M[1], this.loc[2] + M[2] + rand(-4, 4)],
+          [rand(-12, 12), rand(60, 110), rand(-10, 15)], rand(0.35, 0.55), this.loc[2] + PUMP_INLET_Z);
       }
     }
     let n = 0;
@@ -537,9 +543,7 @@ export class Grinder {
       const B = this.live[i];
       B.life += dt; B.v[2] -= 980 * dt;
       B.p[0] += B.v[0] * dt; B.p[1] += B.v[1] * dt; B.p[2] += B.v[2] * dt;
-      const inMixer = mixer && B.v[2] < 0 && B.p[2] < mixer.surface()[2] && Math.hypot(B.p[0] - mixer.loc[0], B.p[1] - mixer.loc[1]) < 230;
-      if (inMixer) mixer.splash(0.04);
-      if (inMixer || B.life > 3 || B.p[2] < this.loc[2]) { this.live.splice(i, 1); continue; }
+      if ((B.v[2] < 0 && B.p[2] < B.killZ) || B.life > 3 || B.p[2] < this.loc[2]) { this.live.splice(i, 1); continue; }
       const sp = Math.hypot(B.v[0], B.v[1], B.v[2]), sq = 1 + clamp(sp / 2500, 0, 0.35);
       const yaw = yawOf(B.v[0], B.v[1]), pitch = Math.atan2(B.v[2], Math.hypot(B.v[0], B.v[1])) / D2R;
       this.blobs.setMatrixAt(n++, ueMat(_a, B.p[0], B.p[1], B.p[2], pitch, yaw, 0, sq * B.s, B.s / sq, B.s / sq));
@@ -626,29 +630,146 @@ export class Vat {
   }
 }
 
-// ================================================================================================ can line
+// ================================================================================================ the filling line
+// NSCanLine. The belt indexes one can (Pitch) at a time and stops; at every stop the stations dose the can under
+// them: chemical, flavour powder, a dab of meat, the lid. Empty cans slide out of the hopper down its chute onto the
+// belt's first edge; full ones go out through the strip curtain in the wall at exitX. Line-local cm: X along the belt,
+// belt top z 90. Heights match the meshes (gen_meshes.py: SM_CanHopper's chute, the stations' tips, SM_CanOpen).
+const CHUTE_DEG = 35.47, CHUTE_LEN = 196.5, CHUTE_END_Z = 91;
+const BELT_Z = 90, CAN_FLOOR = 2.5, FILL = 16, CAN_TOP = 26, MEAT_S = 0.42;
+const CHEM_TIP = 150, POWDER_TIP = 152, MEAT_TIP = 150, HEAD_UP = 170, HEAD_DOWN = 117.5;
+const PORT_TOP = 185, STRIP_LEN = 79, STRIP_W = 21.5, GRAINS = 160;    // the wall port (build_plant.py HOLE_Z1) and its curtain
 export class CanLine {
   constructor(G, def) {
-    this.loc = def.loc; this.segments = def.props.segments || 12; this.speed = 90; this.spacing = 70; this.offset = 0;
-    this.root = new THREE.Group(); setUE(this.root, this.loc[0], this.loc[1], this.loc[2], 0, def.rot[1], 0);
+    const p = def.props || {};
+    this.G = G; this.loc = def.loc; this.yaw = def.rot[1] || 0;
+    this.segments = p.segments || 14; this.pitch = p.pitch || 70;
+    this.moveTime = p.move_time || 0.5; this.dwellTime = p.dwell_time || 0.6;
+    this.chemX = p.chem_x ?? 1600; this.exitX = p.exit_x ?? 2685;
+    this.base = ((this.chemX % this.pitch) + this.pitch) % this.pitch;            // the stops: base + k * pitch
+    const snap = (x) => this.base + Math.round((x - this.base) / this.pitch) * this.pitch;
+    this.powderX = snap(p.powder_x ?? 1950); this.meatX = snap(p.meat_x ?? 2230); this.lidX = snap(p.lid_x ?? 2510);
+    this.T = 0; this.lastSquirt = -1; this.lastPress = -1; this.grains = []; this.grainAcc = 0;
+    this.root = new THREE.Group(); setUE(this.root, this.loc[0], this.loc[1], this.loc[2], 0, this.yaw, 0);
     const belt = instanced('SM_ConveyorSeg', this.segments);
     for (let i = 0; i < this.segments; i++) belt.setMatrixAt(i, ueMat(_a, i * 200 + 100, 0, 0));
-    this.cans = instanced('SM_Can', Math.ceil(this.segments * 200 / this.spacing) + 2, false);
-    this.root.add(belt, this.cans);
+    const N = Math.ceil((this.exitX + 110 + CHUTE_LEN + 2 * this.pitch) / this.pitch) + 2;
+    this.cans = instanced('SM_CanOpen', N);
+    const lime = hexLin('#8bea3c');
+    this.liquidMat = new THREE.MeshLambertMaterial({ color: lime, emissive: lime, emissiveIntensity: 0.55 });
+    this.liquid = new THREE.InstancedMesh(SHAPES.Cylinder, this.liquidMat, N);
+    this.powder = new THREE.InstancedMesh(SHAPES.Sphere, flatMat({ color: '#F3ECDC' }), N);
+    this.meat = instanced('SM_MeatBlob', N + 1, false);
+    this.lids = instanced('SM_CanLid', N);
+    this.grainMesh = new THREE.InstancedMesh(SHAPES.Sphere, flatMat({ color: '#F6EFE0' }), GRAINS);
+    this.strips = new THREE.InstancedMesh(SHAPES.Cube, flatMat({ color: '#8FB7C6' }), 6);
+    for (const m of [this.liquid, this.powder, this.grainMesh, this.strips]) {
+      m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = false; m.receiveShadow = true;
+    }
+    this.stream = new THREE.Mesh(SHAPES.Cylinder, this.liquidMat); this.stream.visible = false;
+    this.dust = new THREE.Mesh(SHAPES.Cylinder, flatMat({ color: '#F6EFE0' })); this.dust.visible = false;
+    this.head = mesh('SM_SeamerHead');
+    this.root.add(belt, this.cans, this.liquid, this.powder, this.meat, this.lids, this.grainMesh, this.strips, this.stream, this.dust, this.head);
     G.scene.add(this.root);
-    const len = this.segments * 200, dir = Math.cos(def.rot[1] * D2R);
-    const xa = this.loc[0], xb = this.loc[0] + dir * len;
-    G.colliders.boxes.push({ x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: this.loc[1] - 46, y1: this.loc[1] + 46 });
+    const len = this.segments * 200, c = Math.cos(this.yaw * D2R), s = Math.sin(this.yaw * D2R);
+    const xa = this.loc[0], xb = this.loc[0] + c * len, ya = this.loc[1], yb = this.loc[1] + s * len;
+    G.colliders.boxes.push({ x0: Math.min(xa, xb) - Math.abs(s) * 46, x1: Math.max(xa, xb) + Math.abs(s) * 46,
+      y0: Math.min(ya, yb) - Math.abs(c) * 46, y1: Math.max(ya, yb) + Math.abs(c) * 46 });
+  }
+  /** Line-local -> world (for sounds). */
+  world(x, y, z) {
+    const c = Math.cos(this.yaw * D2R), s = Math.sin(this.yaw * D2R);
+    return [this.loc[0] + c * x - s * y, this.loc[1] + s * x + c * y, this.loc[2] + z];
+  }
+  /** Where a can s cm along the path is: up the hopper's chute for s < 0, on the belt after (eased over the lip). */
+  pose(s) {
+    const ca = Math.cos(CHUTE_DEG * D2R), sa = Math.sin(CHUTE_DEG * D2R);
+    const cx = s < 0 ? s * ca : s, cz = s < 0 ? CHUTE_END_Z - s * sa : CHUTE_END_Z;
+    const a = smooth((s + 12) / 24);
+    return [lerp(cx, s, a), lerp(cz, BELT_Z, a), lerp(-CHUTE_DEG, 0, a)];
   }
   tick(dt) {
-    const len = this.segments * 200;
-    this.offset = (this.offset + this.speed * dt) % this.spacing;
-    let n = 0;
-    for (let X = this.offset; X < len; X += this.spacing) {
-      const S = Math.min(back(clamp(X / 60, 0, 1)), clamp((len - X) / 60, 0, 1));
-      this.cans.setMatrixAt(n++, ueMat(_a, X, 0, 90, 0, X * 0.7, 0, Math.max(0.01, S)));
+    this.T += dt;
+    const P = this.pitch, cyc = this.moveTime + this.dwellTime;
+    const N = Math.floor(this.T / cyc), f = this.T - N * cyc;
+    const dwell = f >= this.moveTime, mv = dwell ? 1 : smooth(f / this.moveTime), U = dwell ? (f - this.moveTime) / this.dwellTime : 0;
+    // how far each station has got with the can at its stop (the ones already past are done)
+    const chemA = dwell ? clamp((U - 0.08) / 0.6, 0, 1) : 0;
+    const powA = dwell ? clamp((U - 0.25) / 0.45, 0, 1) : 0;
+    const drop = dwell ? clamp(U / 0.22, 0, 1) : 0;
+    const press = !dwell ? 0 : U < 0.1 ? 0 : U < 0.32 ? smooth((U - 0.1) / 0.22) : U < 0.5 ? 1 : 1 - smooth((U - 0.5) / 0.3);
+    const lidA = dwell && U >= 0.32 ? 1 : 0;
+    const done = (D, X, a) => (D - P >= X - 1 ? 1 : Math.abs(D - X) < 1 ? a : 0);
+
+    const jMin = Math.floor((-CHUTE_LEN - P - this.base) / P), jMax = Math.ceil((this.exitX + 110 + P - this.base) / P);
+    let nc = 0, nl = 0, np = 0, nm = 0, nlid = 0, pushes = [];
+    const floorZ = BELT_Z + CAN_FLOOR;
+    for (let j = jMin; j <= jMax; j++) {
+      const D = this.base + j * P, s = D - P * (1 - mv);
+      if (s < -CHUTE_LEN - P || s > this.exitX + 110) continue;
+      const id = j - N, yaw = (id * 47) % 360;
+      const [x, z, pitch] = this.pose(s);
+      this.cans.setMatrixAt(nc++, ueMat(_a, x, 0, z, pitch, yaw, 0));
+      if (Math.abs(s - (this.exitX - 8)) < 40) pushes.push(s - (this.exitX - 8));
+      const chem = done(D, this.chemX, chemA);
+      if (chem <= 0) continue;
+      const h = Math.max(0.3, FILL * chem);
+      this.liquid.setMatrixAt(nl++, ueMat(_a, x, 0, floorZ + h / 2, 0, 0, 0, 0.19, 0.19, h / 100));
+      const pw = done(D, this.powderX, powA);
+      if (pw > 0) this.powder.setMatrixAt(np++, ueMat(_a, x, 0, floorZ + FILL + 0.4, 0, 0, 0, 0.13 * Math.sqrt(pw), 0.13 * Math.sqrt(pw), 0.05 * pw));
+      // the meat: hangs off the nozzle while its can comes in, drops at the stop, then rides in the can
+      if (Math.abs(D - this.meatX) < 1) {
+        const rest = floorZ + FILL + 3, tip = MEAT_TIP - 4;
+        const g = dwell ? 1 : mv;
+        const mz = dwell ? lerp(tip, rest, drop * drop) : tip + 2 * (1 - g);
+        this.meat.setMatrixAt(nm++, ueMat(_a, dwell ? x : this.meatX, 0, mz, 0, id * 61, 0, MEAT_S * (0.3 + 0.7 * g)));
+      } else if (D - P >= this.meatX - 1) {
+        this.meat.setMatrixAt(nm++, ueMat(_a, x, 0, floorZ + FILL + 3, 0, id * 61, 0, MEAT_S));
+      }
+      if (done(D, this.lidX, lidA) > 0) this.lids.setMatrixAt(nlid++, ueMat(_a, x, 0, z + CAN_TOP, 0, yaw, 0));
     }
-    this.cans.count = n; this.cans.instanceMatrix.needsUpdate = true;
+    this.cans.count = nc; this.liquid.count = nl; this.powder.count = np; this.meat.count = nm; this.lids.count = nlid;
+    for (const m of [this.cans, this.liquid, this.powder, this.meat, this.lids]) m.instanceMatrix.needsUpdate = true;
+
+    // the chemical squirt
+    const squirt = dwell && U > 0.08 && U < 0.7;
+    this.stream.visible = squirt;
+    if (squirt) {
+      const bottom = floorZ + FILL * chemA, len = CHEM_TIP - bottom, w = 1 + Math.sin(this.T * 31) * 0.12;
+      setUE(this.stream, this.chemX, 0, bottom + len / 2, 0, 0, 0, 0.045 * w, 0.045 * w, len / 100);
+      if (this.lastSquirt !== N) { this.lastSquirt = N; const W = this.world(this.chemX, 0, 130); audio.play('S_Pour', W[0], W[1], W[2], 0.12, rand(1.6, 1.9), 1100); }
+    }
+    // flavour dust: a thin pour with a few specks drifting off it
+    const pour = dwell && U > 0.08 && U < 0.45;
+    this.dust.visible = pour;
+    if (pour) {
+      const bottom = floorZ + FILL, len = POWDER_TIP - bottom, w = 1 + Math.sin(this.T * 23) * 0.2;
+      setUE(this.dust, this.powderX, 0, bottom + len / 2, 0, 0, 0, 0.022 * w, 0.022 * w, len / 100);
+      this.grainAcc += dt * 90;
+      for (; this.grainAcc >= 1; this.grainAcc--) if (this.grains.length < GRAINS) this.grains.push({ p: [this.powderX + rand(-3, 3), rand(-3, 3), POWDER_TIP - rand(2, 20)], vz: -rand(5, 40), s: rand(0.004, 0.008) });
+    }
+    let ng = 0;
+    for (let i = this.grains.length - 1; i >= 0; i--) {
+      const g = this.grains[i];
+      g.vz -= 980 * dt; g.p[2] += g.vz * dt;
+      if (g.p[2] < floorZ + FILL + 1) { this.grains.splice(i, 1); continue; }
+      this.grainMesh.setMatrixAt(ng++, ueMat(_a, g.p[0], g.p[1], g.p[2], 0, 0, 0, g.s));
+    }
+    this.grainMesh.count = ng; this.grainMesh.instanceMatrix.needsUpdate = true;
+    // the lid press
+    setUE(this.head, this.lidX, 0, HEAD_UP - (HEAD_UP - HEAD_DOWN) * press);
+    if (lidA && this.lastPress !== N) { this.lastPress = N; const W = this.world(this.lidX, 0, 140); audio.play('S_Clank', W[0], W[1], W[2], 0.22, rand(1.25, 1.45), 1400); }
+    // the strip curtain: the strips a can passes under swing out of its way
+    const hx = this.exitX - 8;
+    for (let i = 0; i < 6; i++) {
+      const y = (i - 2.5) * STRIP_W, ay = Math.abs(y), w = ay < 20 ? 1 : ay < 40 ? 0.35 : 0.08;
+      let push = 0;
+      for (const d of pushes) if (d > -14 && d < 26) push = Math.max(push, Math.sin(Math.PI * (d + 14) / 40));
+      const th = 50 * push * w + 1.5 * Math.sin(this.T * 1.7 + i * 1.3);
+      const r = th * D2R;
+      this.strips.setMatrixAt(i, ueMat(_a, hx + Math.sin(r) * STRIP_LEN / 2, y, PORT_TOP - Math.cos(r) * STRIP_LEN / 2, th, 0, 0, 0.008, (STRIP_W - 1) / 100, STRIP_LEN / 100));
+    }
+    this.strips.count = 6; this.strips.instanceMatrix.needsUpdate = true;
   }
 }
 

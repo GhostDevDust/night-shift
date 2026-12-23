@@ -616,9 +616,14 @@ void ANSGrinder::OnConstruction(const FTransform& Tr)
 	Blobs->SetWorldTransform(FTransform::Identity);
 }
 
-void ANSGrinder::Emit(const FVector& P, const FVector& V, float Size)
+// The cow goes in the top; what comes out of the chute on +Y drops into the meat pump (SM_MeatPump, a level prop) and
+// is piped to the filling line's meat filler. A cow going in throws a little pink up out of the hopper that falls back.
+static const FVector ChuteMouth(0, 312, 130);      // grinder-local: the chute's opening
+static const float PumpInletZ = 104.f;             // the pump's funnel (top at z 112), under the mouth
+
+void ANSGrinder::Emit(const FVector& P, const FVector& V, float Size, float KillZ)
 {
-	Live.Add({ P, V, 0.f, Size });
+	if (Live.Num() < 96) Live.Add({ P, V, 0.f, Size, KillZ });
 }
 
 void ANSGrinder::Eat(AActor* Victim)
@@ -630,7 +635,8 @@ void ANSGrinder::Eat(AActor* Victim)
 	for (int32 i = 0; i < 7; ++i)
 	{
 		const FVector2D R = FMath::RandPointInCircle(1.f);
-		Emit(Mouth() + FVector(R.X * 60.f, R.Y * 60.f, -80.f), FVector(R.X * 220.f, R.Y * 220.f, FMath::FRandRange(500.f, 750.f)), FMath::FRandRange(.7f, 1.1f));
+		Emit(Mouth() + FVector(R.X * 60.f, R.Y * 60.f, -80.f), FVector(R.X * 90.f, R.Y * 90.f, FMath::FRandRange(380.f, 520.f)),
+			FMath::FRandRange(.7f, 1.1f), Mouth().Z - 110.f);
 	}
 }
 
@@ -647,20 +653,16 @@ void ANSGrinder::Tick(float Dt)
 	ShakeRoot->SetRelativeLocation(FVector(FMath::Sin(T * 61.f) * Sh, FMath::Sin(T * 47.f) * Sh, FMath::Abs(FMath::Sin(T * 33.f)) * Sh));
 	Lamp->SetVisibility(Busy > 0.f ? FMath::Fmod(T, 0.4f) < 0.2f : true);
 
-	// paste out of the spout, arcing into the mixer
-	if (Busy > 0.f && Mixer)
+	// ground meat out of the chute, down into the pump
+	if (Busy > 0.f)
 	{
 		EmitAcc += Dt;
-		while (EmitAcc > 0.07f)
+		while (EmitAcc > 0.09f)
 		{
-			EmitAcc -= 0.07f;
-			const FVector P = GetActorTransform().TransformPosition(FVector(0, 300.f, 170.f));
-			const FVector2D R = FMath::RandPointInCircle(70.f);
-			const FVector Tgt = Mixer->Surface() + FVector(R.X, R.Y, 0);
-			const float Tf = 0.95f;
-			const FVector G(0, 0, -980.f);
-			const FVector V = (Tgt - P) / Tf - 0.5f * G * Tf;
-			Emit(P, V, FMath::FRandRange(.6f, 1.f));
+			EmitAcc -= 0.09f;
+			const FVector P = GetActorTransform().TransformPosition(ChuteMouth + FVector(FMath::FRandRange(-8.f, 8.f), 0, FMath::FRandRange(-4.f, 4.f)));
+			const FVector V = GetActorTransform().TransformVector(FVector(FMath::FRandRange(-12.f, 12.f), FMath::FRandRange(60.f, 110.f), FMath::FRandRange(-10.f, 15.f)));
+			Emit(P, V, FMath::FRandRange(.35f, .55f), GetActorLocation().Z + PumpInletZ);
 		}
 	}
 	Blobs->ClearInstances();
@@ -670,9 +672,7 @@ void ANSGrinder::Tick(float Dt)
 		B.Life += Dt;
 		B.V.Z -= 980.f * Dt;
 		B.P += B.V * Dt;
-		const bool bInMixer = Mixer && B.V.Z < 0.f && B.P.Z < Mixer->Surface().Z && FVector::Dist2D(B.P, Mixer->GetActorLocation()) < 230.f;
-		if (bInMixer) Mixer->Splash(0.04f);
-		if (bInMixer || B.Life > 3.f || B.P.Z < GetActorLocation().Z) { Live.RemoveAtSwap(i); continue; }
+		if ((B.V.Z < 0.f && B.P.Z < B.KillZ) || B.Life > 3.f || B.P.Z < GetActorLocation().Z) { Live.RemoveAtSwap(i); continue; }
 		const float Sq = 1.f + FMath::Clamp(B.V.Size() / 2500.f, 0.f, .35f);
 		Blobs->AddInstance(FTransform(B.V.Rotation(), B.P, FVector(Sq, 1.f / Sq, 1.f / Sq) * B.S), true);
 	}
@@ -783,36 +783,186 @@ void ANSVat::Tick(float Dt)
 	}
 }
 
-// ============================================================================================ can line
+// ============================================================================================ filling line
+// Line-local heights, matching the meshes (gen_meshes.py): SM_CanHopper's chute, the stations' tips, SM_CanOpen.
+namespace CanLineDims
+{
+	static const float ChuteDeg = 35.47f, ChuteLen = 196.5f, ChuteEndZ = 91.f;
+	static const float BeltZ = 90.f, CanFloor = 2.5f, Fill = 16.f, CanTop = 26.f, MeatScale = 0.42f;
+	static const float ChemTip = 150.f, PowderTip = 152.f, MeatTip = 150.f, HeadUp = 170.f, HeadDown = 117.5f;
+	static const float PortTop = 185.f, StripLen = 79.f, StripW = 21.5f;     // the wall port (build_plant.py HOLE_Z1)
+	static const int32 MaxGrains = 160;
+}
+
 ANSCanLine::ANSCanLine()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Belt = MakeISM(this, RootComponent, TEXT("Belt"), true);
 	Cans = MakeISM(this, RootComponent, TEXT("Cans"));
+	Liquid = MakeISM(this, RootComponent, TEXT("Liquid"));
+	Powder = MakeISM(this, RootComponent, TEXT("Powder"));
+	Meat = MakeISM(this, RootComponent, TEXT("Meat"));
+	Lids = MakeISM(this, RootComponent, TEXT("Lids"));
+	Grains = MakeISM(this, RootComponent, TEXT("Grains"));
+	Strips = MakeISM(this, RootComponent, TEXT("Strips"));
+	Stream = MakePart(this, RootComponent, TEXT("Stream"));
+	Dust = MakePart(this, RootComponent, TEXT("Dust"));
+	Head = MakePart(this, RootComponent, TEXT("Head"));
+	NoCollide(Stream); NoCollide(Dust); NoCollide(Head);
+	for (UInstancedStaticMeshComponent* C : { Liquid.Get(), Powder.Get(), Grains.Get(), Strips.Get() }) C->SetCastShadow(false);
+	Stream->SetCastShadow(false); Dust->SetCastShadow(false);
 }
 
 void ANSCanLine::OnConstruction(const FTransform& Tr)
 {
 	Super::OnConstruction(Tr);
+	using namespace CanLineDims;
 	Belt->SetStaticMesh(NS::Mesh(TEXT("SM_ConveyorSeg")));
-	Cans->SetStaticMesh(NS::Mesh(TEXT("SM_Can")));
+	Cans->SetStaticMesh(NS::Mesh(TEXT("SM_CanOpen")));
+	Meat->SetStaticMesh(NS::Mesh(TEXT("SM_MeatBlob")));
+	Lids->SetStaticMesh(NS::Mesh(TEXT("SM_CanLid")));
+	Head->SetStaticMesh(NS::Mesh(TEXT("SM_SeamerHead")));
+	Liquid->SetStaticMesh(NS::Shape(TEXT("Cylinder")));
+	Stream->SetStaticMesh(NS::Shape(TEXT("Cylinder")));
+	Dust->SetStaticMesh(NS::Shape(TEXT("Cylinder")));
+	Powder->SetStaticMesh(NS::Shape(TEXT("Sphere")));
+	Grains->SetStaticMesh(NS::Shape(TEXT("Sphere")));
+	Strips->SetStaticMesh(NS::Shape(TEXT("Cube")));
+	UMaterialInterface* Lime = NS::Flat(this, NS::Hex(TEXT("8BEA3C")), 0.2f, 0.55f);
+	UMaterialInterface* Cream = NS::Flat(this, NS::Hex(TEXT("F3ECDC")), 0.9f);
+	Liquid->SetMaterial(0, Lime);
+	Stream->SetMaterial(0, Lime);
+	Powder->SetMaterial(0, Cream);
+	Dust->SetMaterial(0, Cream);
+	Grains->SetMaterial(0, Cream);
+	Strips->SetMaterial(0, NS::Flat(this, NS::Hex(TEXT("8FB7C6")), 0.35f));
+	Stream->SetVisibility(false);
+	Dust->SetVisibility(false);
 	Belt->ClearInstances();
 	for (int32 i = 0; i < Segments; ++i) Belt->AddInstance(FTransform(FVector(i * 200.f + 100.f, 0, 0)));
+	Head->SetRelativeLocation(FVector(LidX, 0, HeadUp));
+}
+
+FVector ANSCanLine::Pose(float S, float& OutPitch) const
+{
+	using namespace CanLineDims;
+	const float Ca = FMath::Cos(FMath::DegreesToRadians(ChuteDeg)), Sa = FMath::Sin(FMath::DegreesToRadians(ChuteDeg));
+	const float Cx = S < 0.f ? S * Ca : S, Cz = S < 0.f ? ChuteEndZ - S * Sa : ChuteEndZ;
+	const float A = NS::Smooth((S + 12.f) / 24.f);
+	OutPitch = FMath::Lerp(-ChuteDeg, 0.f, A);
+	return FVector(FMath::Lerp(Cx, S, A), 0, FMath::Lerp(Cz, BeltZ, A));
 }
 
 void ANSCanLine::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	const float Len = Segments * 200.f;
-	Offset = FMath::Fmod(Offset + Speed * Dt, Spacing);
-	Cans->ClearInstances();
-	for (float X = Offset; X < Len; X += Spacing)
+	using namespace CanLineDims;
+	T += Dt;
+	const float P = Pitch, Cyc = MoveTime + DwellTime;
+	const int32 N = FMath::FloorToInt(T / Cyc);
+	const float F = T - N * Cyc;
+	const bool bDwell = F >= MoveTime;
+	const float Mv = bDwell ? 1.f : NS::Smooth(F / MoveTime), U = bDwell ? (F - MoveTime) / DwellTime : 0.f;
+	// the stops: Base + k * Pitch, counting from the chemical filler; the stations snap to them
+	const float Base = FMath::Fmod(FMath::Fmod(ChemX, P) + P, P);
+	auto Snap = [&](float X) { return Base + FMath::RoundToFloat((X - Base) / P) * P; };
+	const float Chem = Snap(ChemX), Pow = Snap(PowderX), MeatAt = Snap(MeatX), Lid = Snap(LidX);
+	// how far each station has got with the can at its stop (the ones already past it are done)
+	const float ChemA = bDwell ? FMath::Clamp((U - 0.08f) / 0.6f, 0.f, 1.f) : 0.f;
+	const float PowA = bDwell ? FMath::Clamp((U - 0.25f) / 0.45f, 0.f, 1.f) : 0.f;
+	const float Drop = bDwell ? FMath::Clamp(U / 0.22f, 0.f, 1.f) : 0.f;
+	const float Press = !bDwell ? 0.f : U < 0.1f ? 0.f : U < 0.32f ? NS::Smooth((U - 0.1f) / 0.22f) : U < 0.5f ? 1.f : 1.f - NS::Smooth((U - 0.5f) / 0.3f);
+	const float LidA = (bDwell && U >= 0.32f) ? 1.f : 0.f;
+	auto Done = [&](float D, float X, float A) { return D - P >= X - 1.f ? 1.f : FMath::Abs(D - X) < 1.f ? A : 0.f; };
+	const float FloorZ = BeltZ + CanFloor;
+	const FTransform& W = GetActorTransform();
+
+	Cans->ClearInstances(); Liquid->ClearInstances(); Powder->ClearInstances(); Meat->ClearInstances(); Lids->ClearInstances();
+	TArray<float, TInlineAllocator<4>> Pushes;
+	const int32 JMin = FMath::FloorToInt((-ChuteLen - P - Base) / P), JMax = FMath::CeilToInt((ExitX + 110.f + P - Base) / P);
+	for (int32 J = JMin; J <= JMax; ++J)
 	{
-		const float In = FMath::Clamp(X / 60.f, 0.f, 1.f);       // cans pop onto the belt at the start
-		const float Out = FMath::Clamp((Len - X) / 60.f, 0.f, 1.f);
-		const float S = FMath::Min(NS::Back(In), Out);
-		Cans->AddInstance(FTransform(FRotator(0, X * 0.7f, 0), FVector(X, 0, 90.f), FVector(FMath::Max(.01f, S))), false);
+		const float D = Base + J * P, S = D - P * (1.f - Mv);
+		if (S < -ChuteLen - P || S > ExitX + 110.f) continue;
+		const int32 Id = J - N;
+		const float Yaw = float((Id * 47) % 360);
+		float Pt = 0.f;
+		const FVector L = Pose(S, Pt);
+		Cans->AddInstance(FTransform(FRotator(Pt, Yaw, 0), L), false);
+		if (FMath::Abs(S - (ExitX - 8.f)) < 40.f) Pushes.Add(S - (ExitX - 8.f));
+		const float C = Done(D, Chem, ChemA);
+		if (C <= 0.f) continue;
+		const float H = FMath::Max(0.3f, Fill * C);
+		Liquid->AddInstance(FTransform(FRotator::ZeroRotator, FVector(L.X, 0, FloorZ + H / 2.f), FVector(0.19f, 0.19f, H / 100.f)), false);
+		const float Pw = Done(D, Pow, PowA);
+		if (Pw > 0.f)
+		{
+			const float R = 0.13f * FMath::Sqrt(Pw);
+			Powder->AddInstance(FTransform(FRotator::ZeroRotator, FVector(L.X, 0, FloorZ + Fill + 0.4f), FVector(R, R, 0.05f * Pw)), false);
+		}
+		// the meat: hangs off the nozzle while its can comes in, drops at the stop, then rides in the can
+		if (FMath::Abs(D - MeatAt) < 1.f)
+		{
+			const float Rest = FloorZ + Fill + 3.f, Tip = MeatTip - 4.f, G = bDwell ? 1.f : Mv;
+			const float Mz = bDwell ? FMath::Lerp(Tip, Rest, Drop * Drop) : Tip + 2.f * (1.f - G);
+			Meat->AddInstance(FTransform(FRotator(0, Id * 61.f, 0), FVector(bDwell ? L.X : MeatAt, 0, Mz), FVector(MeatScale * (0.3f + 0.7f * G))), false);
+		}
+		else if (D - P >= MeatAt - 1.f)
+		{
+			Meat->AddInstance(FTransform(FRotator(0, Id * 61.f, 0), FVector(L.X, 0, FloorZ + Fill + 3.f), FVector(MeatScale)), false);
+		}
+		if (Done(D, Lid, LidA) > 0.f) Lids->AddInstance(FTransform(FRotator(0, Yaw, 0), FVector(L.X, 0, L.Z + CanTop)), false);
+	}
+
+	// the chemical squirt
+	const bool bSquirt = bDwell && U > 0.08f && U < 0.7f;
+	Stream->SetVisibility(bSquirt);
+	if (bSquirt)
+	{
+		const float Bottom = FloorZ + Fill * ChemA, Len = ChemTip - Bottom, Wd = 1.f + FMath::Sin(T * 31.f) * 0.12f;
+		Stream->SetRelativeLocationAndRotation(FVector(Chem, 0, Bottom + Len / 2.f), FRotator::ZeroRotator);
+		Stream->SetRelativeScale3D(FVector(0.045f * Wd, 0.045f * Wd, Len / 100.f));
+		if (LastSquirt != N) { LastSquirt = N; NS::Play(this, TEXT("S_Pour"), W.TransformPosition(FVector(Chem, 0, 130)), 0.12f, FMath::FRandRange(1.6f, 1.9f), 1100.f); }
+	}
+	// flavour dust: a thin pour with a few specks drifting off it
+	const bool bPour = bDwell && U > 0.08f && U < 0.45f;
+	Dust->SetVisibility(bPour);
+	if (bPour)
+	{
+		const float Bottom = FloorZ + Fill, Len = PowderTip - Bottom, Wd = 1.f + FMath::Sin(T * 23.f) * 0.2f;
+		Dust->SetRelativeLocationAndRotation(FVector(Pow, 0, Bottom + Len / 2.f), FRotator::ZeroRotator);
+		Dust->SetRelativeScale3D(FVector(0.022f * Wd, 0.022f * Wd, Len / 100.f));
+		GrainAcc += Dt * 90.f;
+		for (; GrainAcc >= 1.f; GrainAcc -= 1.f)
+			if (GrainList.Num() < MaxGrains)
+				GrainList.Add({ FVector(Pow + FMath::FRandRange(-3.f, 3.f), FMath::FRandRange(-3.f, 3.f), PowderTip - FMath::FRandRange(2.f, 20.f)),
+					-FMath::FRandRange(5.f, 40.f), FMath::FRandRange(0.004f, 0.008f) });
+	}
+	Grains->ClearInstances();
+	for (int32 i = GrainList.Num() - 1; i >= 0; --i)
+	{
+		FGrain& G = GrainList[i];
+		G.Vz -= 980.f * Dt;
+		G.P.Z += G.Vz * Dt;
+		if (G.P.Z < FloorZ + Fill + 1.f) { GrainList.RemoveAtSwap(i); continue; }
+		Grains->AddInstance(FTransform(FRotator::ZeroRotator, G.P, FVector(G.S)), false);
+	}
+	// the lid press
+	Head->SetRelativeLocation(FVector(Lid, 0, HeadUp - (HeadUp - HeadDown) * Press));
+	if (LidA > 0.f && LastPress != N) { LastPress = N; NS::Play(this, TEXT("S_Clank"), W.TransformPosition(FVector(Lid, 0, 140)), 0.22f, FMath::FRandRange(1.25f, 1.45f), 1400.f); }
+	// the strip curtain: the strips a can passes under swing out of its way
+	Strips->ClearInstances();
+	const float Hx = ExitX - 8.f;
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float Y = (i - 2.5f) * StripW, Ay = FMath::Abs(Y), Wt = Ay < 20.f ? 1.f : Ay < 40.f ? 0.35f : 0.08f;
+		float Push = 0.f;
+		for (float Dd : Pushes) if (Dd > -14.f && Dd < 26.f) Push = FMath::Max(Push, FMath::Sin(PI * (Dd + 14.f) / 40.f));
+		const float Th = 50.f * Push * Wt + 1.5f * FMath::Sin(T * 1.7f + i * 1.3f);
+		const float R = FMath::DegreesToRadians(Th);
+		Strips->AddInstance(FTransform(FRotator(Th, 0, 0), FVector(Hx + FMath::Sin(R) * StripLen / 2.f, Y, PortTop - FMath::Cos(R) * StripLen / 2.f),
+			FVector(0.008f, (StripW - 1.f) / 100.f, StripLen / 100.f)), false);
 	}
 }
 

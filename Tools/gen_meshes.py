@@ -434,6 +434,299 @@ def meat_blob():
     return m.build(voxel=0.4, target_tris=1000, ao_scale=0.25)
 
 
+# ======================================================================= the filling line (NSCanLine)
+# Line frame: X along the belt, belt top at z 90 (SM_ConveyorSeg), cans stand on it (r 11.5, 26 tall: tops at 116).
+# A station is pivoted on the floor under the belt's centre line; its gantry posts stand at y = +-64 (the belt with its
+# rails is 96 wide) and whatever it doses comes out of a tip over x = y = 0 (heights in NSPlant.h: ANSCanLine).
+CAN_TIN = hexcol("#eef2f5")
+CAN_LABEL = hexcol("#ff6f94")
+CAN_STRIPE = hexcol("#fff1c9")
+
+
+def _can_bands(zc):
+    """Paint: the printed label, a pink band with a cream stripe round height zc."""
+    def paint(p, c):
+        dz = np.abs(p[:, 2] - zc)
+        return np.where((dz < 2.2)[:, None], CAN_STRIPE, np.where((dz < 10)[:, None], CAN_LABEL, CAN_TIN))
+    return paint
+
+
+def _frustum(z0, z1, r0, r1):
+    """A cone frustum along Z: radius r0 at z0 to r1 at z1."""
+    def f(p):
+        t = np.clip((p[:, 2] - z0) / (z1 - z0), 0, 1)
+        dr = np.sqrt(p[:, 0] ** 2 + p[:, 1] ** 2) - (r0 + (r1 - r0) * t)
+        return np.maximum(dr * 0.9, np.maximum(z0 - p[:, 2], p[:, 2] - z1))
+    return f
+
+
+def lathe(name, pts, cols, ao, mat=1, n=48):
+    """A surface of revolution about Z, built directly (no SDF, so colour edges stay crisp: SDF meshes get decimated
+    and smear thin printed bands). pts: (r, z) along the profile, ordered so the outside is on the right of the
+    direction of travel (outward normal = (dz, -dr)); cols[i] colours the band pts[i] -> pts[i+1]; ao[i] per point."""
+    from sdf import Mesh
+    P = np.asarray(pts, float)
+    seg = P[1:] - P[:-1]
+    sn = np.stack([seg[:, 1], -seg[:, 0]], -1)
+    sn /= np.maximum(np.linalg.norm(sn, axis=1, keepdims=True), 1e-9)
+    pn = np.zeros_like(P)
+    pn[:-1] += sn
+    pn[1:] += sn
+    pn /= np.maximum(np.linalg.norm(pn, axis=1, keepdims=True), 1e-9)
+    th = np.linspace(0, 2 * np.pi, n + 1)
+    ct, st = np.cos(th), np.sin(th)
+    V, N, C, A, F = [], [], [], [], []
+    for i in range(len(P) - 1):
+        base = len(V)
+        col = hexcol(cols[i]) if isinstance(cols[i], str) else np.asarray(cols[i], float)
+        for j in (i, i + 1):
+            for k in range(n + 1):
+                V.append((P[j, 0] * ct[k], P[j, 0] * st[k], P[j, 1]))
+                N.append((pn[j, 0] * ct[k], pn[j, 0] * st[k], pn[j, 1]))
+                C.append(col)
+                A.append(ao[j])
+        for k in range(n):
+            q0, q1, q2, q3 = base + k, base + k + 1, base + n + 1 + k, base + n + 2 + k
+            F += [(q0, q2, q1), (q1, q2, q3)]
+    V, N, C, A, F = np.array(V), np.array(N), np.array(C), np.array(A, float), np.array(F, np.int64)
+    # the pipeline's front faces wind clockwise about the outward normal (as the SDF meshes do)
+    cr = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    flip = (cr * (N[F[:, 0]] + N[F[:, 1]] + N[F[:, 2]])).sum(1) > 0
+    F[flip] = F[flip][:, ::-1]
+    return Mesh(name, V, F, N, C, A, np.full(len(V), mat))
+
+
+def can_open():
+    """Pivot: bottom. An empty printed can, open at the top: radius 11.5, 26 tall, inside radius 9.5 down to a
+    floor at z 2.5 (the fill shows from above), a rolled rim. Built as a lathe for a crisp label."""
+    T, Td, In, Ind, P, S = "#eef2f5", "#c9d1d8", "#b9c2ca", "#8f99a3", "#ff6f94", "#fff1c9"
+    prof = [((0, 0.4), Td, 0.55), ((9.6, 0.4), Td, 0.6), ((10.6, 0.1), T, 0.75), ((11.3, 0.6), T, 0.9),
+            ((11.6, 1.6), T, 1.0), ((11.5, 3.0), P, 1.0), ((11.5, 10.8), S, 1.0), ((11.5, 15.2), P, 1.0),
+            ((11.5, 23.0), T, 1.0), ((11.5, 24.4), T, 1.0), ((11.8, 25.2), T, 1.0), ((11.6, 26.0), T, 1.0),
+            ((11.0, 26.4), T, 1.0), ((10.3, 26.2), T, 0.95), ((9.8, 25.6), In, 0.9), ((9.5, 24.6), In, 0.85),
+            ((9.5, 16.0), In, 0.7), ((9.5, 6.0), Ind, 0.55), ((9.3, 3.0), Ind, 0.5), ((8.6, 2.5), Ind, 0.5),
+            ((0, 2.5), Ind, 0.5)]
+    return lathe("SM_CanOpen", [q for q, _, _ in prof], [c for _, c, _ in prof], [a for _, _, a in prof], mat=1, n=40)
+
+
+def can_lid():
+    """Pivot: the can's top edge (place at can z 26). A lid crimped over the rim: z -1.4 to 1.3, radius 12."""
+    T, Td = "#eef2f5", "#d3dae0"
+    prof = [((11.6, -1.4), T, 0.8), ((12.0, -0.6), T, 0.9), ((11.9, 0.7), T, 1.0), ((11.2, 1.3), T, 1.0),
+            ((10.4, 0.9), Td, 0.9), ((10.1, 0.3), Td, 0.85), ((7.6, 0.3), Td, 0.9), ((7.3, 0.7), T, 1.0),
+            ((7.0, 0.3), Td, 0.9), ((0.0, 0.3), Td, 0.9)]
+    prof = prof[::-1]
+    return lathe("SM_CanLid", [q for q, _, _ in prof], [c for _, c, _ in prof][1:] + ["#d3dae0"],
+                 [a for _, _, a in prof], mat=1, n=40)
+
+
+def _tilted_can(c, yaw, pitch, roll):
+    """A closed printed can (centre c) turned any which way: (sdf, paint) for a heap."""
+    rz, ry, rx = np.radians([yaw, pitch, roll])
+    Rz = np.array([[np.cos(rz), -np.sin(rz), 0], [np.sin(rz), np.cos(rz), 0], [0, 0, 1]])
+    Ry = np.array([[np.cos(ry), 0, np.sin(ry)], [0, 1, 0], [-np.sin(ry), 0, np.cos(ry)]])
+    Rx = np.array([[1, 0, 0], [0, np.cos(rx), -np.sin(rx)], [0, np.sin(rx), np.cos(rx)]])
+    R = Rz @ Ry @ Rx
+    c = np.asarray(c, float)
+    f = xform(cyl(c, 11.5, 13, round_=1.5), yaw, pitch, roll, about=c)
+
+    def paint(p, col):
+        local_z = (p - c) @ R[:, 2]
+        dz = np.abs(local_z)
+        return np.where((dz < 2.2)[:, None], CAN_STRIPE, np.where((dz < 10)[:, None], CAN_LABEL, CAN_TIN))
+    return f, paint
+
+
+def can_hopper():
+    """Pivot: floor, under the middle of the bin. Empty cans come out of a dark mouth in the +X face and slide down a
+    chute to the start of the belt: the chute floor (where the cans' bottoms ride) runs from (40,0,205) inside the bin
+    to (200,0,91), the belt's first edge when the hopper stands 200 before the line. ANSCanLine follows that line.
+    The bin (x -95..55, y +-62, z 180..300) is heaped with cans; four legs."""
+    m = Model("SM_CanHopper")
+    m.add(rbox((-20, 0, 240), (75, 62, 60), 9), TEAL)
+    m.sub(rbox((-20, 0, 305), (69, 56, 30), 6), k=3, col="#2f7473")                  # the well the heap sits in
+    m.add(rbox((-20, 0, 297), (77, 64, 4), 3), YEL, mat=3, k=2)                       # yellow rim
+    for s in (-1, 1):
+        m.add(rbox((-20, s * 63, 225), (60, 2, 10), 2), YEL, mat=3, k=1)               # a stripe each side
+    # the mouth: a slot along the chute through the +X wall, dark inside
+    n = np.array([np.sin(np.radians(35.47)), 0, np.cos(np.radians(35.47))])
+    c = np.array([40.0, 0, 205.0]) + n * 16
+    m.sub(xform(rbox(c, (40, 16, 18), 4), 0, 35.47, 0, about=c), k=2, col="#23272c")
+    m.add(xform(shell(rbox(c + np.array([12, 0, -8]), (8, 20, 22), 4), 2.5), 0, 35.47, 0, about=c), STEEL_D, mat=1, k=2)
+    # the chute: a trough whose floor top lies on the line (40,0,205) -> (205,0,87.4)
+    d = np.array([np.cos(np.radians(35.47)), 0, -np.sin(np.radians(35.47))])
+    p0 = np.array([40.0, 0, 205.0])
+    mid = p0 + d * 100.0
+    fl = mid - n * 1.5
+    m.add(xform(rbox(fl, (102, 18, 1.5), 1), 0, 35.47, 0, about=fl), STEEL, mat=1, k=1)
+    for s in (-1, 1):
+        w = mid + n * 5 + np.array([0, s * 19.5, 0])
+        m.add(xform(rbox(w, (100, 1.5, 7), 1), 0, 35.47, 0, about=w), STEEL, mat=1, k=1)
+    m.add(capsule((150, 0, 115), (150, 0, 0), 4), TEAL_D, k=3)                       # chute prop
+    m.add(rbox((150, 0, 2), (12, 12, 2), 1), STEEL_D, k=2)
+    # legs
+    for x in (-88, 48):
+        for y in (-55, 55):
+            m.add(capsule((x, y, 185), (x, y, 0), 6), TEAL_D, k=4)
+            m.add(rbox((x, y, 3), (13, 13, 3), 2), STEEL_D, k=3)
+        m.add(capsule((x, -55, 60), (x, 55, 60), 4), TEAL_D, k=3)
+    # the heap
+    rng = np.random.default_rng(7)
+    for i in range(18):
+        cx, cy = rng.uniform(-82, 42), rng.uniform(-46, 46)
+        f, paint = _tilted_can((cx, cy, rng.uniform(292, 306)), rng.uniform(0, 360), rng.uniform(40, 95), rng.uniform(-20, 20))
+        m.add(f, CAN_TIN, mat=1, k=0.6, paint=paint)
+    return m.build(voxel=1.1, target_tris=22000, ao_scale=0.6)
+
+
+def can_stack():
+    """Pivot: bottom centre (stand it on an SM_Pallet, z 14). 4 layers of 5 x 4 empty cans, open end down the way
+    they come from the can maker, between cardboard tier sheets: 120 x 100 x ~110."""
+    m = Model("SM_CanStack")
+    L = 27.2
+
+    def cans(p):
+        q = p.copy()
+        q[:, 0] = p[:, 0] - (np.clip(np.round((p[:, 0] + 48) / 24), 0, 4) * 24 - 48)
+        q[:, 1] = p[:, 1] - (np.clip(np.round((p[:, 1] + 36) / 24), 0, 3) * 24 - 36)
+        layer = np.clip(np.floor(p[:, 2] / L), 0, 3)
+        q[:, 2] = p[:, 2] - (layer * L + 1.2 + 13)
+        return cyl((0, 0, 0), 11.6, 13, round_=1.4)(q)
+
+    def bands(p, c):
+        z = np.mod(p[:, 2], L) - 1.2
+        dz = np.abs(z - 13)
+        return np.where((dz < 2.2)[:, None], CAN_STRIPE, np.where((dz < 10)[:, None], CAN_LABEL, CAN_TIN))
+    m.add(cans, CAN_TIN, mat=1, paint=bands)
+    m.add(rbox((0, 0, 2 * L), (48, 36, 2 * L - 3), 2), CAN_TIN, mat=1, k=0.5)        # fills the gaps inside
+    for i in range(5):
+        m.add(rbox((0, 0, i * L + 0.6), (61, 51, 0.6), 0.3), "#cfa66e", k=0.3)        # tier sheets
+    return m.build(voxel=1.0, target_tris=16000, ao_scale=0.5)
+
+
+def sack_stack():
+    """Pivot: bottom centre (on an SM_Pallet). Two layers of three paper sacks of flavour powder: ~120 x 100 x 34."""
+    m = Model("SM_SackStack")
+    rng = np.random.default_rng(3)
+    for layer in range(2):
+        for i in range(3):
+            if layer == 0:
+                c, half = (-40 + i * 40, 0, 8.5), (19, 46, 8)
+            else:
+                c, half = (0, -33 + i * 33, 25), (56, 16, 8)
+            c = np.asarray(c) + np.array([rng.uniform(-2, 2), rng.uniform(-2, 2), 0])
+            axis = 1 if layer == 0 else 0
+
+            def stripe(p, col, c=c, axis=axis):
+                band = np.abs(p[:, axis] - c[axis]) < 7
+                return np.where(band[:, None], hexcol("#3f9c97"), col)
+            m.add(xform(rbox(c, half, 7), rng.uniform(-4, 4), 0, 0, about=c), "#efe6d2", k=1.5, paint=stripe)
+    return m.build(voxel=0.9, target_tris=6000)
+
+
+def _gantry(m, top, col):
+    for s in (-1, 1):
+        m.add(capsule((0, s * 64, 0), (0, s * 64, top), 5.5), col)
+        m.add(rbox((0, s * 64, 3), (14, 12, 3), 2), STEEL_D, k=3)
+    m.add(capsule((0, -64, top), (0, 64, top), 6.5), col, k=6)
+
+
+def _filler(name, body, glass, tip_r):
+    m = Model(name)
+    _gantry(m, 300, TEAL_D)
+    m.add(rbox((0, 0, 252), (30, 30, 38), 10), body, k=6)                            # body z 214..290
+    m.add(rbox((0, -29, 252), (17, 3, 22), 3), glass, mat=2, k=1)                     # sight glass, walkway side
+    m.add(rbox((0, -29.5, 252), (19, 1.5, 24), 2), STEEL_D, mat=1, k=0.5)
+    m.add(cyl((0, 0, 312), 10, 24, round_=2), STEEL, mat=1, k=3)                      # inlet up to z 336 (the pipe)
+    m.add(cyl((0, 0, 334), 14, 2.5, round_=1), STEEL_D, mat=1, k=1)                   # flange
+    m.add(torus((0, 0, 318), 12, 2), RED, k=1)                                        # valve wheel
+    m.add(capsule((0, 0, 216), (0, 0, 158), 11, tip_r), STEEL, mat=1, k=4)           # nozzle down to the tip, z 150
+    m.add(torus((0, 0, 156), tip_r + 0.5, 1.6), STEEL_D, mat=1, k=1)
+    m.sub(cyl((0, 0, 152), tip_r - 2, 6), k=1, col="#2a2a30")
+    m.add(rbox((0, 64, 205), (10, 6, 12), 3), "#ff3b30", mat=2, k=2)                   # a run lamp on the far post
+    return m.build(voxel=1.0, target_tris=9000)
+
+
+def chem_filler():
+    """Pivot: floor centre under the belt. Gantry over the line, a cream filler body with a glowing green sight glass,
+    inlet pipe flange on top at z 336, nozzle tip at (0,0,150)."""
+    return _filler("SM_ChemFiller", "#fff4d6", LIME, 5)
+
+
+def meat_filler():
+    """Pivot: floor centre under the belt. Like the chemical filler but pink, a pink sight glass and a wider tip."""
+    return _filler("SM_MeatFiller", "#ffb1c1", "#ff5d86", 8)
+
+
+def powder_doser():
+    """Pivot: floor centre under the belt. A funnel hopper of cream powder (z 300..420) on a gantry, a rotary valve
+    with its motor, and a drop tube down to the tip at (0,0,152)."""
+    m = Model("SM_PowderDoser")
+    _gantry(m, 296, TEAL_D)
+    m.add(rbox((0, 0, 296), (34, 66, 4), 2), TEAL_D, k=3)
+    m.add(_frustum(300, 420, 20, 60), "#f2c94c", k=4)
+    m.sub(_frustum(318, 440, 13, 54), k=2, col="#efe6d2")
+    m.add(cyl((0, 0, 405), 53, 4), "#efe6d2", k=3)                                    # powder, heaped
+    m.add(ellipsoid((8, -6, 409), (30, 26, 9)), "#f6efe0", k=6)
+    m.add(torus((0, 0, 420), 59, 3), "#fff4d6", k=2)
+    m.add(rbox((0, 0, 282), (22, 20, 14), 5), STEEL_D, mat=1, k=3)                     # rotary valve
+    m.add(cyl((0, 33, 282), 12, 13, round_=3, axis=1), NAVY, k=3)                      # its motor
+    m.add(capsule((0, 0, 268), (0, 0, 160), 7, 6), STEEL, mat=1, k=3)
+    m.add(torus((0, 0, 158), 6.5, 1.5), STEEL_D, mat=1, k=1)
+    m.sub(cyl((0, 0, 154), 4.5, 6), k=1, col="#2a2a30")
+    for a in (0, 120, 240):                                                           # struts under the funnel
+        ca, sa = np.cos(np.radians(a)), np.sin(np.radians(a))
+        m.add(capsule((ca * 40, sa * 40, 300), (ca * 56, sa * 56, 380), 3), STEEL_D, mat=1, k=2)
+    return m.build(voxel=1.0, target_tris=10000)
+
+
+def seamer():
+    """Pivot: floor centre under the belt. The lidder: gantry, a navy housing (z 226..310) the press head comes out
+    of (SM_SeamerHead), a motor on top and a magazine of lids up-line at x -40 (above the cans, z 140..226)."""
+    m = Model("SM_Seamer")
+    _gantry(m, 318, NAVY)
+    m.add(rbox((0, 0, 268), (34, 40, 42), 10), NAVY, k=6)
+    m.add(rbox((0, 0, 232), (35, 41, 6), 3), YEL, mat=3, k=2, paint=hazard(period=14))
+    m.add(cyl((0, 0, 324), 18, 14, round_=4), STEEL_D, mat=1, k=4)
+    m.sub(cyl((0, 0, 226), 15, 10), k=1, col="#1e2230")
+    # lid magazine: a stack of lids in a three-rod cage
+    m.add(cyl((-44, 0, 186), 11.8, 38), "#dfe5ea", mat=1,
+          paint=lambda p, c: c * (0.86 + 0.14 * (np.mod(p[:, 2], 2.4) < 1.6))[:, None])
+    for a in (60, 180, 300):
+        ca, sa = np.cos(np.radians(a)), np.sin(np.radians(a))
+        m.add(capsule((-44 + ca * 14, sa * 14, 140), (-44 + ca * 14, sa * 14, 236), 1.6), STEEL_D, mat=1, k=1)
+    m.add(rbox((-30, 0, 238), (20, 14, 6), 3), NAVY, k=3)
+    return m.build(voxel=0.9, target_tris=9000)
+
+
+def seamer_head():
+    """Pivot: bottom of the chuck. A round press chuck (r 13, 14 tall) on a rod up to z 80."""
+    m = Model("SM_SeamerHead")
+    m.add(cyl((0, 0, 7), 13, 7, round_=2), STEEL, mat=1)
+    m.add(torus((0, 0, 2), 10, 1.5), STEEL_D, mat=1, k=1)
+    m.add(capsule((0, 0, 12), (0, 0, 80), 5), STEEL_D, mat=1, k=2)
+    return m.build(voxel=0.6, target_tris=2000)
+
+
+def meat_pump():
+    """Pivot: floor centre. Under the grinder's chute: an open inlet funnel (top r 30 at z 112, centre (0,-22)), the
+    pump body with a pink window toward the aisle (+Y), its motor on +X, and the outlet riser stub at (-28,-5) up to
+    z 128 where the meat pipe starts."""
+    m = Model("SM_MeatPump")
+    m.add(rbox((0, 0, 5), (62, 52, 5), 3), TEAL_D)
+    m.add(cyl((0, -5, 50), 34, 18, round_=6, axis=1), CREAM, k=6)
+    m.add(cyl((48, -5, 50), 22, 26, round_=5, axis=0), TEAL, k=4)
+    for x in (34, 44, 54, 64):
+        m.add(cyl((x, -5, 50), 24, 1.5, round_=0.8, axis=0), TEAL_D, k=1)
+    m.add(cyl((0, 13, 50), 14, 2.5, round_=1, axis=1), "#ff5d86", mat=2, k=1)
+    m.add(torus((0, 14, 50), 14, 2, axis=1), STEEL_D, mat=1, k=1)
+    m.add(_frustum(66, 112, 12, 30), STEEL, mat=1, k=3)
+    m.sub(_frustum(74, 120, 6, 26), k=1, col="#c94f6d")
+    m.add(capsule((-28, -5, 60), (-28, -5, 128), 11), STEEL, mat=1, k=4)
+    m.add(cyl((-28, -5, 126), 14, 2.5, round_=1), STEEL_D, mat=1, k=1)
+    return m.build(voxel=1.0, target_tris=7000)
+
+
 # ======================================================================= pens
 def pen_rail():
     """Pivot: floor centre. Run along X, length 240, height ~110: posts at both ends and 3 round yellow rails."""
@@ -1099,6 +1392,9 @@ BUILDERS = {
     "SM_Vat": vat, "SM_VatStand": vat_stand, "SM_GooStream": goo_stream, "SM_MixerTank": mixer_tank,
     "SM_MixerPaddle": mixer_paddle, "SM_GooSurface": goo_surface,
     "SM_Can": can, "SM_ConveyorSeg": conveyor_seg, "SM_MeatBlob": meat_blob,
+    "SM_CanOpen": can_open, "SM_CanLid": can_lid, "SM_CanHopper": can_hopper, "SM_CanStack": can_stack,
+    "SM_SackStack": sack_stack, "SM_ChemFiller": chem_filler, "SM_MeatFiller": meat_filler,
+    "SM_PowderDoser": powder_doser, "SM_Seamer": seamer, "SM_SeamerHead": seamer_head, "SM_MeatPump": meat_pump,
     "SM_PenRail": pen_rail, "SM_Trough": trough,
     "SM_Lamp": lamp, "SM_PipeElbow": pipe_elbow, "SM_PipeStraight": pipe_straight,
     "SM_Shelf": shelf, "SM_Bucket": bucket, "SM_Mop": mop, "SM_Laptop": laptop, "SM_Desk": desk,
