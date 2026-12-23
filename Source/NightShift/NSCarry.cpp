@@ -103,7 +103,7 @@ void UNSCarry::Save(UWorld* W)
 		ConvosDone.Reset();
 		for (const FNSConvo& C : Q->Convos) ConvosDone.Add(C.Id, C.State == FNSConvo::EState::Done);
 		Contacts.Reset();
-		for (const FNSContact& K : Q->Contacts) Contacts.Add(K.Id, { K.bSpotted, K.bMet });
+		for (const FNSContact& K : Q->Contacts) Contacts.Add(K.Id, { K.bSpotted, K.bMet, K.bCalled });
 		Seq = Q->Seq;
 	}
 	for (TActorIterator<ANSMission> It(W); It; ++It)
@@ -155,7 +155,7 @@ void UNSCarry::RestoreQuests(UNSQuests* Q) const
 	}
 	for (FNSContact& K : Q->Contacts)
 	{
-		if (const FContact* F = Contacts.Find(K.Id)) { K.bSpotted = F->bSpotted; K.bMet = F->bMet; }
+		if (const FContact* F = Contacts.Find(K.Id)) { K.bSpotted = F->bSpotted; K.bMet = F->bMet; K.bCalled = F->bCalled; }
 	}
 	Q->Seq = Seq;
 }

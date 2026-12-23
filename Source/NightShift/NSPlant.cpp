@@ -18,6 +18,11 @@
 #include "Components/SpotLightComponent.h"
 #include "NSStealth.h"
 #include "NSCarry.h"
+#include "NightShift.h"
+#include "Components/BoxComponent.h"
+#include "NavigationSystem.h"
+#include "NavigationPath.h"
+#include "NavMesh/RecastNavMesh.h"
 
 static UStaticMeshComponent* MakePart(AActor* A, USceneComponent* Parent, const TCHAR* Name)
 {
@@ -57,6 +62,7 @@ ANSCow::ANSCow()
 	TagText->SetupAttachment(Head);
 	for (UStaticMeshComponent* C : { Head.Get(), Tail.Get(), LegFL.Get(), LegFR.Get(), LegBL.Get(), LegBR.Get(), EarTag.Get() }) NoCollide(C);
 	Body->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Body->SetCanEverAffectNavigation(false);    // she breathes and wanders: the navmesh would never stop rebuilding
 }
 
 void ANSCow::OnConstruction(const FTransform& Tr)
@@ -576,12 +582,28 @@ ANSGrinder::ANSGrinder()
 	Blobs = MakeISM(this, RootComponent, TEXT("Blobs"));
 	Blobs->SetAbsolute(true, true, true);
 	NoCollide(RollerA); NoCollide(RollerB); NoCollide(Lamp);
+	// the body shakes while it grinds: a box that stays put keeps people clear of it on the navmesh instead
+	// (it only blocks the Vehicle channel, which nothing uses: the navmesh counts it, the janitor and traces don't)
+	Body->SetCanEverAffectNavigation(false);
+	NavBlock = CreateDefaultSubobject<UBoxComponent>(TEXT("NavBlock"));
+	NavBlock->SetupAttachment(RootComponent);
+	NavBlock->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	NavBlock->SetCollisionResponseToAllChannels(ECR_Ignore);
+	NavBlock->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block);
+	NavBlock->SetCanEverAffectNavigation(true);
+	NavBlock->SetHiddenInGame(true);
 }
 
 void ANSGrinder::OnConstruction(const FTransform& Tr)
 {
 	Super::OnConstruction(Tr);
 	Body->SetStaticMesh(NS::Mesh(TEXT("SM_GrinderBody")));
+	if (const UStaticMesh* M = Body->GetStaticMesh())
+	{
+		const FBox B = M->GetBoundingBox();
+		NavBlock->SetRelativeLocation(B.GetCenter());
+		NavBlock->SetBoxExtent(B.GetExtent());
+	}
 	RollerA->SetStaticMesh(NS::Mesh(TEXT("SM_GrinderRoller")));
 	RollerB->SetStaticMesh(NS::Mesh(TEXT("SM_GrinderRoller")));
 	RollerA->SetRelativeLocation(FVector(-60, 0, 430));
@@ -916,7 +938,8 @@ ANSSupervisor::ANSSupervisor()
 	Capsule->SetupAttachment(RootComponent);
 	Capsule->InitCapsuleSize(32.f, 92.f);
 	Capsule->SetRelativeLocation(FVector(0, 0, 94.f));
-	Capsule->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Capsule->SetCollisionProfileName(TEXT("BlockAllDynamic"));     // the janitor bumps into people
+	Capsule->SetCanEverAffectNavigation(false);                    // they walk about: they're not part of the navmesh
 	Driver = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Driver"));
 	Driver->SetupAttachment(RootComponent);
 	Driver->SetRelativeRotation(FRotator(0, -90.f, 0));          // the mannequin faces +Y
@@ -1181,6 +1204,7 @@ void ANSSupervisor::SetDisguiseVisible(bool bOn)
 void ANSSupervisor::StandAt(const FVector& P, const FVector& LookAtPoint)
 {
 	ScriptStop();
+	ForgetRoute();
 	FollowLeader = nullptr;
 	SetActorLocation(P);
 	SetActorRotation(FRotator(0, (LookAtPoint - P).Rotation().Yaw, 0));
@@ -1210,13 +1234,125 @@ void ANSSupervisor::OnPhotographed(AActor* By)
 	Say((bBoss ? Boss : Crew)[FMath::RandRange(0, 2)]);
 }
 
-void ANSSupervisor::ScriptGo(const TArray<FVector>& Path, float InSpeed)
+void ANSSupervisor::ScriptGo(const TArray<FVector>& Path, float InSpeed, bool bStraight)
 {
 	ScriptPath = Path;
 	ScriptIdx = 0;
 	ScriptSpeed = InSpeed;
+	bScriptStraight = bStraight;
 	bScripted = Path.Num() > 0;
 	Pause = 0.f;
+	ForgetRoute();
+}
+
+// --------------------------------------------------------------------------------------------- getting about
+/** The navmesh is generated when the level starts (Config/DefaultEngine.ini: RuntimeGeneration=Dynamic, the levels
+ *  have a NavMeshBoundsVolume and no saved navmesh). The first path anyone asks for waits for it to be done. */
+static UNavigationSystemV1* ReadyNav(UWorld* W)
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(W);
+	ANavigationData* Data = Nav ? Nav->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) : nullptr;
+	if (!Data) return nullptr;
+	static TWeakObjectPtr<UWorld> GWaited;
+	if (GWaited.Get() != W)
+	{
+		GWaited = W;
+		const double T0 = FPlatformTime::Seconds();
+		if (Nav->IsNavigationBuildInProgress()) Data->EnsureBuildCompletion();
+		const ARecastNavMesh* Recast = Cast<ARecastNavMesh>(Data);
+		UE_LOG(LogNightShift, Log, TEXT("navmesh ready: %d tiles (waited %.2f s)"), Recast ? Recast->GetNumActiveTiles() : -1, FPlatformTime::Seconds() - T0);
+	}
+	return Nav;
+}
+
+void ANSSupervisor::PlanRoute(const FVector& Goal, bool bStraight)
+{
+	Route.Reset();
+	RouteIdx = 0;
+	RouteGoal = Goal;
+	bRouteStraight = bStraight;
+	bRouteFallback = false;
+	if (!bStraight && FVector::Dist2D(GetActorLocation(), Goal) > 25.f)
+	{
+		UNavigationPath* P = ReadyNav(GetWorld()) ? UNavigationSystemV1::FindPathToLocationSynchronously(this, GetActorLocation(), Goal, this) : nullptr;
+		// a path that stops well short means there's no way there (a goal just off the navmesh, inside a chair, ends
+		// at the closest spot to it: that's fine)
+		if (P && P->IsValid() && P->PathPoints.Num() > 1 && (!P->IsPartial() || FVector::Dist2D(P->PathPoints.Last(), Goal) < 120.f))
+		{
+			// the first point is where they're standing
+			for (int32 i = 1; i < P->PathPoints.Num(); ++i) Route.Add(P->PathPoints[i]);
+			return;
+		}
+	}
+	// no path (or none wanted): straight there; if a path was wanted, look again in a moment
+	if (!bStraight && FVector::Dist2D(GetActorLocation(), Goal) > 25.f) UE_LOG(LogNightShift, Log, TEXT("%s: no path from %s to %s, walking straight"), *DisplayName, *GetActorLocation().ToCompactString(), *Goal.ToCompactString());
+	Route.Add(Goal);
+	bRouteFallback = !bStraight && FVector::Dist2D(GetActorLocation(), Goal) > 25.f;
+	RouteRetry = 1.f;
+}
+
+bool ANSSupervisor::Steer(const FVector& Goal, float MaxSpeed, bool bStraight, bool bEaseIn, float Dt, float& WantYaw, float& WantSpeed)
+{
+	if (!RouteGoal.Equals(Goal, 1.f) || bRouteStraight != bStraight) PlanRoute(Goal, bStraight);
+	else if (bRouteFallback && (RouteRetry -= Dt) <= 0.f) PlanRoute(Goal, false);
+	while (RouteIdx < Route.Num())
+	{
+		FVector To = Route[RouteIdx] - GetActorLocation();
+		To.Z = 0.f;
+		const bool bLast = RouteIdx == Route.Num() - 1;
+		// corners on the way only need passing near; the end needs reaching
+		if (To.Size() < (bLast ? 25.f : 40.f)) { ++RouteIdx; continue; }
+		WantYaw = To.Rotation().Yaw;
+		// slow down for the end, and don't stride off while still facing away
+		const float Facing = FVector::DotProduct(GetActorForwardVector(), To.GetSafeNormal());
+		WantSpeed = MaxSpeed * FMath::Clamp((Facing - 0.2f) / 0.6f, 0.f, 1.f) * (bLast && bEaseIn ? FMath::Clamp(To.Size() / 60.f, 0.35f, 1.f) : 1.f);
+		return false;
+	}
+	ForgetRoute();      // there: the next goal (even the same one again) is planned from here
+	return true;
+}
+
+static bool MovesAbout(const AActor* A)
+{
+	return A && (A->IsA<APawn>() || A->IsA<ANSSupervisor>() || A->IsA<ANSCow>() || A->IsA<ANSDoor>() || A->IsA<ANSPickup>() || A->IsA<ANSTapeLight>());
+}
+
+void ANSSupervisor::MoveSwept(const FVector& Delta)
+{
+	// a capsule from knee height up (it steps over cables and floor drains), against the world: equipment, walls,
+	// furniture. Other people, cows, the janitor and doors don't stop them (they'd only get stuck on each other).
+	static const float Lift = 100.f;
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(30.f, 80.f);
+	FCollisionQueryParams Q(TEXT("NSFollow"), false, this);
+	FVector Pos = GetActorLocation();
+	FVector Left(Delta.X, Delta.Y, 0.f);
+	for (int32 Pass = 0; Pass < 3 && Left.SizeSquared() > 0.0001f; ++Pass)
+	{
+		const FVector From = Pos + FVector(0, 0, Lift);
+		FHitResult H;
+		bool bHit = false;
+		for (int32 Try = 0; Try < 8; ++Try)
+		{
+			bHit = GetWorld()->SweepSingleByChannel(H, From, From + Left, FQuat::Identity, ECC_Pawn, Shape, Q);
+			if (!bHit || !MovesAbout(H.GetActor())) break;
+			Q.AddIgnoredActor(H.GetActor());
+			bHit = false;
+		}
+		if (!bHit) { Pos += Left; break; }
+		FVector N(H.Normal.X, H.Normal.Y, 0.f);
+		if (!N.Normalize()) break;
+		if (H.bStartPenetrating)
+		{
+			// already in something: ease out of it, then try again
+			Pos += N * FMath::Min(H.PenetrationDepth + 0.5f, 6.f);
+			continue;
+		}
+		// up to it, then slide along it with what's left
+		Pos = FVector(H.Location.X, H.Location.Y, Pos.Z) + N * 0.25f;
+		Left *= 1.f - H.Time;
+		Left -= N * FVector::DotProduct(Left, N);
+	}
+	SetActorLocation(Pos);
 }
 
 bool ANSSupervisor::Investigate(const FVector& P)
@@ -1236,6 +1372,7 @@ void ANSSupervisor::ClawGrab()
 {
 	bGrabbed = true;
 	bScripted = false;
+	ForgetRoute();
 	HoldT = 0.f;
 	Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	static const TCHAR* Yells[] = { TEXT("WHOA! HEY! PUT ME DOWN!"), TEXT("I'M NOT A COW! I'M NOT A COW!") };
@@ -1286,6 +1423,7 @@ void ANSSupervisor::Tick(float Dt)
 	}
 	float WantSpeed = 0.f;
 	float WantYaw = GetActorRotation().Yaw;
+	bool bSwept = false;          // following someone: slide along what's in the way
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 
 	if (bGrabbed || bFalling)
@@ -1322,19 +1460,10 @@ void ANSSupervisor::Tick(float Dt)
 		}
 		else if (bScripted)
 		{
-			const FVector Tgt = ScriptPath[ScriptIdx];
-			FVector To = Tgt - GetActorLocation();
-			To.Z = 0.f;
-			if (To.Size() < 25.f)
+			const bool bLast = ScriptIdx == ScriptPath.Num() - 1;
+			if (Steer(ScriptPath[ScriptIdx], ScriptSpeed, bScriptStraight, bLast, Dt, WantYaw, WantSpeed))
 			{
 				if (++ScriptIdx >= ScriptPath.Num()) bScripted = false;
-			}
-			else
-			{
-				WantYaw = To.Rotation().Yaw;
-				const float Facing = FVector::DotProduct(GetActorForwardVector(), To.GetSafeNormal());
-				const bool bLast = ScriptIdx == ScriptPath.Num() - 1;
-				WantSpeed = ScriptSpeed * FMath::Clamp((Facing - 0.2f) / 0.6f, 0.f, 1.f) * (bLast ? FMath::Clamp(To.Size() / 60.f, 0.35f, 1.f) : 1.f);
 			}
 		}
 		else if (FollowLeader && !FollowLeader->IsGrabbed())
@@ -1342,6 +1471,7 @@ void ANSSupervisor::Tick(float Dt)
 			const FVector Want = FollowLeader->GetActorTransform().TransformPosition(FollowOffset);
 			FVector To = Want - GetActorLocation();
 			To.Z = 0.f;
+			bSwept = true;
 			if (To.Size() > 45.f)
 			{
 				WantYaw = To.Rotation().Yaw;
@@ -1361,27 +1491,18 @@ void ANSSupervisor::Tick(float Dt)
 		}
 		else if (Waypoints.Num() > 0)
 		{
-			const FVector Tgt = Waypoints[Next % Waypoints.Num()];
-			FVector To = Tgt - GetActorLocation();
-			To.Z = 0.f;
-			if (To.Size() < 25.f)
+			if (Steer(Waypoints[Next % Waypoints.Num()], WalkSpeed, false, true, Dt, WantYaw, WantSpeed))
 			{
 				Next = (Next + 1) % Waypoints.Num();
 				Pause = FMath::FRandRange(PauseMin, PauseMax);
-			}
-			else
-			{
-				WantYaw = To.Rotation().Yaw;
-				// slow down for the corner, and don't stride off while still facing away
-				const float Facing = FVector::DotProduct(GetActorForwardVector(), To.GetSafeNormal());
-				WantSpeed = WalkSpeed * FMath::Clamp((Facing - 0.2f) / 0.6f, 0.f, 1.f) * FMath::Clamp(To.Size() / 60.f, 0.35f, 1.f);
 			}
 		}
 		// accelerate like a person, turn like one (faster when standing)
 		Speed = FMath::FInterpTo(Speed, WantSpeed, Dt, WantSpeed > Speed ? 2.5f : 4.f);
 		const float TurnRate = Speed > 40.f ? 2.6f : 4.5f;
 		SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0, WantYaw, 0), Dt, TurnRate));
-		SetActorLocation(GetActorLocation() + GetActorForwardVector() * Speed * Dt);
+		if (bSwept) MoveSwept(GetActorForwardVector() * Speed * Dt);
+		else SetActorLocation(GetActorLocation() + GetActorForwardVector() * Speed * Dt);
 
 		// where the eyes go: whatever they're holding to watch, the janitor if close and in front, else a look-around
 		float WantLook = 0.f;
@@ -1592,8 +1713,8 @@ void ANSScene::Tick(float Dt)
 	case ENSSceneStep::LeadCow:
 		if (Gus->ScriptDone())
 		{
-			// hop over the trough into the stall and wave her in
-			Gus->ScriptGo({ FVector(Stall.X, Stall.Y + 40.f, 0) }, 100.f);
+			// hop over the trough into the stall and wave her in (straight over it: the pens' rails are off the navmesh)
+			Gus->ScriptGo({ FVector(Stall.X, Stall.Y + 40.f, 0) }, 100.f, true);
 			Go(ENSSceneStep::IntoStall);
 		}
 		break;

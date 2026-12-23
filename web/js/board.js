@@ -154,6 +154,8 @@ class QuestBoard {
     this.actorM = xf(this.loc, rot(0, this.yaw, 0));
     this.fwd = [Math.cos(this.yaw * D2R), Math.sin(this.yaw * D2R)];
     this.open = false; this.flip = 'None'; this.flipT = 0; this.angle = 0;
+    // the canvas slides this far out from the wall to spin clear of it (and back): nothing hides in the wall
+    this.pull = 0; this.lastPull = 0; this.pullMax = this.W * 0.5 + 8;
     this.add = 'None'; this.addVis = -1; this.addT = 0; this.scribbleT = 0; this.flyFrom = null;
     this.vis = []; this.strings = [];
     this.selected = -1; this.hovered = -1;
@@ -174,9 +176,7 @@ class QuestBoard {
   build() {
     const W = this.W, H = this.H, D = 4.5, B = 10, Dep = 8, A = this.actorM;
     const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
-    // a dark slot behind the canvas: what you see while it's edge-on
-    this.recess = this.part(SHAPES.Plane, lam(new THREE.Color(0.012, 0.01, 0.01)), false);
-    place(this.recess, A.clone().multiply(xf([0.4, 0, 0], FACE_PX, [(W + 2) / 100, (H + 2) / 100, 1])));
+    // (no dark slot behind the canvas any more: it slides out to turn, so the wall just shows inside the frame)
     // the gold frame stays on the wall; the canvas turns inside it
     const gold = flatMat({ color: 'C99A3E' });
     const Z = H * 0.5 + B * 0.5 + 0.6, Y = W * 0.5 + B * 0.5 + 0.6;
@@ -212,10 +212,11 @@ class QuestBoard {
     this.layoutSpin();
   }
 
-  spinM() { return this.actorM.clone().multiply(xf([4.5, 0, 0], rot(0, this.angle, 0))); }
+  spinM() { return this.actorM.clone().multiply(xf([4.5 + this.pull, 0, 0], rot(0, this.angle, 0))); }
   /** Cards go on this: X out of the cork, Y the viewer's left, Z up. */
   pinboardM() { return this.spinM().multiply(xf([-1.35, 0, 0], rot(0, 180, 0))); }
-  viewM() { return this.actorM.clone().multiply(xf([this.viewRel.x, this.viewRel.y, this.viewRel.z], rot(0, 180, 0))); }
+  // (the quest-mode camera backs off with the canvas while it's out, so it stays framed)
+  viewM() { return this.actorM.clone().multiply(xf([this.viewRel.x + this.pull, this.viewRel.y, this.viewRel.z], rot(0, 180, 0))); }
 
   /** The canvas turned to this.angle, and everything pinned on it. */
   layoutSpin() {
@@ -226,7 +227,7 @@ class QuestBoard {
     this.PB = this.pinboardM(); this.PBi = this.PB.clone().invert();
     for (const v of this.vis) { this.placeFace(v); this.placePin(v); }
     for (const s of this.strings) this.layString(s);
-    this.lastAngle = this.angle;
+    this.lastAngle = this.angle; this.lastPull = this.pull;
   }
 
   // ------------------------------------------------------------------------------------------- interact
@@ -254,7 +255,7 @@ class QuestBoard {
     this.open = false;
     this.selected = this.hovered = -1;
     this.flip = 'Closing'; this.flipT = 0;
-    this.blendCamera(false, 0.65);
+    // the camera stays on the board while it spins back; it goes home when the canvas is flat on the wall again
     audio.play('S_Flip', this.loc[0], this.loc[1], this.loc[2], 0.7, 0.9, 1500);
     const Q = this.G.quests; if (Q) Q.boardOpen = false;
   }
@@ -445,7 +446,7 @@ class QuestBoard {
   /** Finish whatever's being written and pinned right now (Space). */
   skipAhead() {
     const Q = this.G.quests;
-    if (this.flip === 'Opening') { this.flip = 'None'; this.angle = 180; this.layoutSpin(); }
+    if (this.flip === 'Opening') { this.flip = 'None'; this.angle = 180; this.pull = 0; this.layoutSpin(); }
     if (this.add !== 'None' && this.vis[this.addVis] && !this.vis[this.addVis].pinned) this.settle(this.vis[this.addVis]);
     // and anything else waiting (pinning can bring more to mind, so keep going until there's nothing left)
     for (let guard = 0; Q && guard < 64; guard++) {
@@ -562,24 +563,30 @@ class QuestBoard {
   tick(dt) {
     this.tickCamera(dt);
     // revolve: open swings round with a little overshoot and settles; closing swings straight back
+    // out from the wall, round, back in
     if (this.flip === 'Opening') {
       this.flipT += dt;
-      this.angle = 180 * back(clamp((this.flipT - 0.2) / 0.75, 0, 1));
-      if (this.flipT >= 1.05) {
-        this.flip = 'None'; this.angle = 180;
+      const t = this.flipT;
+      this.pull = this.pullMax * smooth(clamp(t / 0.35, 0, 1)) * (1 - smooth(clamp((t - 1.0) / 0.35, 0, 1)));
+      this.angle = 180 * back(clamp((t - 0.3) / 0.75, 0, 1));
+      if (t >= 1.35) {
+        this.flip = 'None'; this.angle = 180; this.pull = 0;
         audio.play('S_Clank', this.loc[0], this.loc[1], this.loc[2], 0.25, 1.7, 900);
         this.layoutSpin();
         this.startNext();
       }
     } else if (this.flip === 'Closing') {
       this.flipT += dt;
-      this.angle = 180 * (1 - smooth(this.flipT / 0.7));
-      if (this.flipT >= 0.7) {
-        this.flip = 'None'; this.angle = 0;
+      const t = this.flipT;
+      this.pull = this.pullMax * smooth(clamp(t / 0.3, 0, 1)) * (1 - smooth(clamp((t - 0.85) / 0.3, 0, 1)));
+      this.angle = 180 * (1 - smooth(clamp((t - 0.25) / 0.6, 0, 1)));
+      if (t >= 1.15) {
+        this.flip = 'None'; this.angle = 0; this.pull = 0;
         audio.play('S_Clank', this.loc[0], this.loc[1], this.loc[2], 0.25, 1.5, 900);
+        this.blendCamera(false, 0.65);
       }
     }
-    if (this.angle !== this.lastAngle) this.layoutSpin();
+    if (this.angle !== this.lastAngle || this.pull !== this.lastPull) this.layoutSpin();
     if (!this.open && this.flip === 'None') return;
 
     // writing up the next thing and pinning it
@@ -811,8 +818,8 @@ export function closeBoard(G) {
   sc.hide();
   B.close();
   if (G.hud) G.hud.setVisible(true);
-  // hands back once the camera's home
-  G.leaveUI(0.55);
+  // hands back once the canvas is home (1.15 s) and the camera's back behind your eyes (0.65 s)
+  G.leaveUI(1.85);
 }
 
 ACTORS.NSQuestBoard = (G, def) => { getQuests(G); getScreen(G); return new QuestBoard(G, def); };

@@ -2,6 +2,7 @@
 
   ns_assets.materials()          builds the master materials and instances
   ns_assets.import_meshes(names) imports Art/meshes/<name>.glb into /Game/NightShift/Meshes and sets their slots
+  ns_assets.ensure_collision()   gives every imported mesh simple collision (a box) if it has none
 """
 import os
 import unreal
@@ -250,6 +251,64 @@ def import_meshes(names=None):
         b = sm.get_bounding_box()
         unreal.log_warning("mesh %s tris=%d min=%s max=%s" % (name, sm.get_num_triangles(0), b.min, b.max))
         eas.save_loaded_asset(sm)
+    # and every mesh already in there too: props placed with collision have to block the janitor and the navmesh
+    ensure_collision()
+
+
+def _simple_count(geom):
+    return sum(len(geom.get_editor_property(k) or []) for k in ("box_elems", "convex_elems", "sphyl_elems", "sphere_elems"))
+
+
+EXACT_COLLISION = {"SM_Toilet", "SM_Sink"}
+
+
+def ensure_collision(names=None):
+    """Simple collision for the generated meshes. Sweeps (the janitor's capsule, the people's) and the navmesh only
+    see simple collision, so a mesh without any can't block anything. The importer usually makes a convex hull; a
+    mesh that has none gets a box round its bounds. Runs on everything under MESH_DIR (or just these names)."""
+    kept, boxed, failed = 0, [], []
+    for p in eas.list_assets(MESH_DIR, recursive=True, include_folder=False):
+        sm = eas.load_asset(p)
+        if not isinstance(sm, unreal.StaticMesh) or (names and sm.get_name() not in names):
+            continue
+        bs = sm.get_editor_property("body_setup")
+        # things you reach round or look past up close collide with their own shape: a toilet's hull spans the bowl
+        # to the tank lid and hid the camera tucked behind it from the janitor's reach
+        if sm.get_name() in EXACT_COLLISION and bs is not None:
+            if bs.get_editor_property("collision_trace_flag") != unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE:
+                bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+                sm.modify()
+                eas.save_loaded_asset(sm, False)
+                boxed.append(sm.get_name() + " (own shape)")
+            else:
+                kept += 1
+            continue
+        geom = bs.get_editor_property("agg_geom") if bs else None
+        if geom is not None and _simple_count(geom) > 0:
+            kept += 1
+            continue
+        try:
+            b = sm.get_bounding_box()
+            e = unreal.KBoxElem()
+            e.set_editor_property("center", (b.min + b.max) * 0.5)
+            e.set_editor_property("x", max(1.0, b.max.x - b.min.x))
+            e.set_editor_property("y", max(1.0, b.max.y - b.min.y))
+            e.set_editor_property("z", max(1.0, b.max.z - b.min.z))
+            if bs is None:
+                bs = unreal.BodySetup(outer=sm)
+                sm.set_editor_property("body_setup", bs)
+            geom = bs.get_editor_property("agg_geom")
+            geom.set_editor_property("box_elems", [e])
+            bs.set_editor_property("agg_geom", geom)
+            if _simple_count(bs.get_editor_property("agg_geom")) == 0:
+                raise RuntimeError("the box didn't stick")
+            sm.modify()
+            eas.save_loaded_asset(sm, False)
+            boxed.append(sm.get_name())
+        except Exception as ex:  # noqa
+            failed.append("%s (%s)" % (sm.get_name(), ex))
+    unreal.log_warning("mesh collision: %d already had it, boxed %s%s" % (
+        kept, boxed or "none", (", FAILED: %s" % failed) if failed else ""))
 
 
 TEX_SRC = os.path.join(ROOT, "Art", "textures")

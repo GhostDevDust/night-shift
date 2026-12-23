@@ -1060,6 +1060,37 @@ def memo():
     return m.build(voxel=0.1, target_tris=1200, ao=False)
 
 
+def toilet():
+    """Floor: pivot bottom centre of the bowl's footprint, ~72 (X) x 42 (Y) x 80. Faces +X (you sit facing +X); the
+    tank backs onto the wall at about x = -34. Porcelain, a black seat, a chrome flush lever on the tank's left."""
+    m = Model("SM_Toilet")
+    POR = "#f3f2ec"
+    m.add(rbox((-27, 0, 60), (9, 20, 18), 3), POR, mat=1)                              # tank
+    m.add(rbox((-27, 0, 79), (10.5, 21.5, 2), 1.5), POR, mat=1, k=1)                     # tank lid
+    m.add(rbox((-8, 0, 12), (14, 11, 12), 6), POR, mat=1, k=4)                           # pedestal
+    m.add(ellipsoid((4, 0, 32), (24, 18, 12)), POR, mat=1, k=4)                          # bowl
+    m.sub(ellipsoid((6, 0, 40), (18, 13, 10)), k=2, col="#dcdcd4")                       # the inside
+    m.add(rbox((6, 0, 31), (14, 9, 1), 1), "#a9c7d6", k=1)                               # water
+    m.add(torus((6, 0, 45), 16, 2.2), "#2a2a30", mat=1, k=0.5)                            # seat
+    m.add(capsule((-30, -18, 72), (-30, -24, 72), 1.2), "#c8ccd4", mat=1, k=0.5)        # flush lever
+    return m.build(voxel=0.45, target_tris=5000)
+
+
+def sink():
+    """Floor: pivot bottom centre of the pedestal, ~50 (Y) x 42 (X) x 86. Basin faces +X; its back is at x = -21
+    (against the wall). A chrome tap and two knobs."""
+    m = Model("SM_Sink")
+    POR = "#f3f2ec"
+    m.add(cyl((0, 0, 36), 9, 36, round_=4), POR, mat=1)                                  # pedestal
+    m.add(rbox((0, 0, 80), (20, 25, 7), 6), POR, mat=1, k=4)                             # basin
+    m.sub(ellipsoid((4, 0, 88), (14, 19, 9)), k=2, col="#dcdcd4")
+    m.add(capsule((-15, 0, 87), (-15, 0, 95), 1.6), "#c8ccd4", mat=1, k=0.5)            # tap
+    m.add(capsule((-15, 0, 95), (-6, 0, 94), 1.4), "#c8ccd4", mat=1, k=0.5)
+    for y in (-9, 9):
+        m.add(sphere((-16, y, 89), 2.2), "#c8ccd4", mat=1, k=0.5)
+    return m.build(voxel=0.45, target_tris=3500)
+
+
 BUILDERS = {
     "SM_CowBody": cow_body, "SM_CowHead": cow_head, "SM_CowLeg": cow_leg, "SM_CowTail": cow_tail,
     "SM_Poop": poop, "SM_PoopSplat": poop_splat,
@@ -1080,7 +1111,7 @@ BUILDERS = {
     "SM_WetFloorSign": wet_floor_sign, "SM_TrashBin": trash_bin, "SM_Pallet": pallet, "SM_EyeWash": eye_wash,
     "SM_Bulletin": bulletin,
     "SM_Screwdriver": screwdriver, "SM_Flashlight": flashlight, "SM_TapeLight": tape_light, "SM_DuctTape": duct_tape,
-    "SM_PolaroidBusted": polaroid_busted, "SM_Memo": memo,
+    "SM_PolaroidBusted": polaroid_busted, "SM_Memo": memo, "SM_Toilet": toilet, "SM_Sink": sink,
 }
 NEW_DETAIL = ["SM_Extinguisher", "SM_ElecBox", "SM_JunctionBox", "SM_Conduit", "SM_ConduitClamp", "SM_Vent",
               "SM_VentCover", "SM_Clock", "SM_FirstAid", "SM_Outlet", "SM_LightSwitch", "SM_HoseReel", "SM_WallFan",

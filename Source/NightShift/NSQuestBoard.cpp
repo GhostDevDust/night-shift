@@ -18,6 +18,7 @@
 static FQuat FacePlusX() { return FMatrix(FVector(0, -1, 0), FVector(0, 0, -1), FVector(1, 0, 0), FVector::ZeroVector).ToQuat(); }
 static FQuat FaceMinusX() { return FMatrix(FVector(0, 1, 0), FVector(0, 0, -1), FVector(-1, 0, 0), FVector::ZeroVector).ToQuat(); }
 static void NoCollide(UPrimitiveComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+static constexpr float CanvasOff = 4.5f;   // the canvas's middle sits this far off the wall (when it's in its frame)
 
 ANSQuestBoard::ANSQuestBoard()
 {
@@ -28,7 +29,6 @@ ANSQuestBoard::ANSQuestBoard()
 		C->SetupAttachment(P);
 		return C;
 	};
-	Recess = Mk(TEXT("Recess"), RootComponent);
 	FrameTop = Mk(TEXT("FrameTop"), RootComponent);
 	FrameBottom = Mk(TEXT("FrameBottom"), RootComponent);
 	FrameLeft = Mk(TEXT("FrameLeft"), RootComponent);
@@ -72,19 +72,13 @@ void ANSQuestBoard::OnConstruction(const FTransform& T)
 void ANSQuestBoard::Build()
 {
 	const float W = Width, H = Height;
-	const float D = 4.5f;            // the canvas's middle sits this far off the wall
+	const float D = CanvasOff;
 	const float B = 10.f, Dep = 8.f; // frame moulding width and depth
 	UStaticMesh* Cube = NS::Shape(TEXT("Cube"));
 	UStaticMesh* Plane = NS::Shape(TEXT("Plane"));
 	UStaticMesh* Cyl = NS::Shape(TEXT("Cylinder"));
 
-	// a dark slot behind the canvas: what you see while it's edge-on
-	Recess->SetStaticMesh(Plane);
-	Recess->SetRelativeTransform(FTransform(FacePlusX(), FVector(0.4f, 0, 0), FVector((W + 2.f) / 100.f, (H + 2.f) / 100.f, 1.f)));
-	Recess->SetMaterial(0, NS::Flat(this, FLinearColor(0.012f, 0.01f, 0.01f), 0.95f));
-	NoCollide(Recess);
-
-	// the gold frame stays on the wall; the canvas turns inside it
+	// the gold frame stays on the wall; the canvas slides out of it, turns and slides back (the wall shows meanwhile)
 	UMaterialInterface* Gold = NS::Flat(this, NS::Hex(TEXT("C99A3E")), 0.3f);
 	const float Z = H * 0.5f + B * 0.5f + 0.6f, Y = W * 0.5f + B * 0.5f + 0.6f;
 	FrameTop->SetStaticMesh(Cube);
@@ -106,11 +100,12 @@ void ANSQuestBoard::Build()
 	}
 
 	// the canvas: painting on the front, cork on the back
-	Spin->SetRelativeLocation(FVector(D, 0, 0));
+	PlaceCanvas();
 	Stretcher->SetStaticMesh(Cube);
 	Stretcher->SetRelativeScale3D(FVector(2.6f, W, H) / 100.f);
 	Stretcher->SetMaterial(0, NS::Flat(this, NS::Hex(TEXT("4A3020")), 0.8f));
 	Stretcher->SetCollisionProfileName(TEXT("BlockAll"));
+	Stretcher->SetCanEverAffectNavigation(false);    // it moves (and it's up on the wall)
 	Painting->SetStaticMesh(Plane);
 	Painting->SetRelativeTransform(FTransform(FacePlusX(), FVector(1.35f, 0, 0), FVector(W / 100.f, H / 100.f, 1.f)));
 	UMaterialInterface* Pic = NS::Mat(TEXT("MI_PaintingJanitor"));
@@ -120,6 +115,9 @@ void ANSQuestBoard::Build()
 	Cork->SetRelativeTransform(FTransform(FaceMinusX(), FVector(-1.35f, 0, 0), FVector(W / 100.f, H / 100.f, 1.f)));
 	UMaterialInterface* CorkMat = NS::Mat(TEXT("MI_Cork"));
 	Cork->SetMaterial(0, CorkMat ? CorkMat : NS::Flat(this, NS::Hex(TEXT("C48E58")), 0.9f));
+	// the canvas casts no shadow: slid out from the wall, the closet lamp would throw it onto the wall behind as a
+	// big dark slab (flat on the wall it hardly casts one anyway)
+	for (UStaticMeshComponent* C : { Stretcher.Get(), Painting.Get(), Cork.Get() }) C->SetCastShadow(false);
 	NoCollide(Cork);
 	// cards go on the cork: X out of it, Y the viewer's left, Z up
 	Pinboard->SetRelativeLocationAndRotation(FVector(-1.35f, 0, 0), FRotator(0, 180.f, 0));
@@ -141,6 +139,11 @@ void ANSQuestBoard::Build()
 
 	View->SetRelativeLocationAndRotation(FVector(ViewDist, 0, 0), FRotator(0, 180.f, 0));
 	View->SetFieldOfView(ViewFov);
+}
+
+void ANSQuestBoard::PlaceCanvas()
+{
+	Spin->SetRelativeLocationAndRotation(FVector(CanvasOff + Pull, 0, 0), FRotator(0, Angle, 0));
 }
 
 void ANSQuestBoard::BeginPlay()
@@ -215,6 +218,8 @@ void ANSQuestBoard::Open(ANSPlayerController* PC)
 	FlipT = 0.f;
 	Selected = Hovered = INDEX_NONE;
 	View->SetRelativeLocation(ViewHome);
+	// out of the room while it turns: nothing to bump (or trace) into
+	Stretcher->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PC->SetViewTargetWithBlend(this, 0.8f, VTBlend_EaseInOut, 2.f);
 	NS::Play(this, TEXT("S_Flip"), GetActorLocation(), 0.8f, 1.f, 1500.f);
 	if (UNSQuests* Q = UNSQuests::Get(this)) Q->bBoardOpen = true;
@@ -228,7 +233,8 @@ void ANSQuestBoard::Close()
 	Selected = Hovered = INDEX_NONE;
 	Flip = EFlip::Closing;
 	FlipT = 0.f;
-	if (Viewer.IsValid() && Viewer->GetPawn()) Viewer->SetViewTargetWithBlend(Viewer->GetPawn(), 0.65f, VTBlend_EaseInOut, 2.f);
+	// the board's camera stays on it while it turns back; it heads home once the painting's in (Tick)
+	CloseFrom = View->GetRelativeLocation() - ViewHome;
 	NS::Play(this, TEXT("S_Flip"), GetActorLocation(), 0.7f, 0.9f, 1500.f);
 	if (UNSQuests* Q = UNSQuests::Get(this)) Q->bBoardOpen = false;
 }
@@ -450,7 +456,8 @@ void ANSQuestBoard::SkipAhead()
 	{
 		Flip = EFlip::None;
 		Angle = 180.f;
-		Spin->SetRelativeRotation(FRotator(0, Angle, 0));
+		Pull = 0.f;
+		PlaceCanvas();
 	}
 	if (Add != EAdd::None && Vis.IsValidIndex(AddVis) && !Vis[AddVis].bPinned) Settle(Vis[AddVis]);
 	// and anything else waiting (pinning can bring more to mind, so keep going until there's nothing left)
@@ -595,31 +602,42 @@ void ANSQuestBoard::Tick(float Dt)
 {
 	Super::Tick(Dt);
 
-	// revolve: open swings round with a little overshoot and settles; closing swings straight back
+	// the canvas slides straight out of the frame, turns round clear of the wall (opening: a little overshoot that
+	// settles) and slides back in; the camera backs off with it so it stays framed
+	const float P = PullDist();
 	if (Flip == EFlip::Opening)
 	{
 		FlipT += Dt;
-		Angle = 180.f * NS::Back(FMath::Clamp((FlipT - 0.2f) / 0.75f, 0.f, 1.f));
-		if (FlipT >= 1.05f)
+		Pull = P * NS::Smooth(FlipT / 0.35f) * (1.f - NS::Smooth((FlipT - 1.f) / 0.35f));
+		Angle = 180.f * NS::Back((FlipT - 0.3f) / 0.75f);
+		if (FlipT >= 1.35f)
 		{
 			Flip = EFlip::None;
 			Angle = 180.f;
+			Pull = 0.f;
 			NS::Play(this, TEXT("S_Clank"), GetActorLocation(), 0.25f, 1.7f, 900.f);
 			StartNext();
 		}
+		View->SetRelativeLocation(ViewHome + FVector(Pull, 0, 0));
 	}
 	else if (Flip == EFlip::Closing)
 	{
 		FlipT += Dt;
-		Angle = 180.f * (1.f - NS::Smooth(FlipT / 0.7f));
-		if (FlipT >= 0.7f)
+		Pull = P * NS::Smooth(FlipT / 0.3f) * (1.f - NS::Smooth((FlipT - 0.85f) / 0.3f));
+		Angle = 180.f * (1.f - NS::Smooth((FlipT - 0.25f) / 0.6f));
+		View->SetRelativeLocation(ViewHome + FVector(Pull, 0, 0) + CloseFrom * (1.f - NS::Smooth(FlipT / 0.3f)));
+		if (FlipT >= CloseSecs)
 		{
 			Flip = EFlip::None;
 			Angle = 0.f;
+			Pull = 0.f;
 			NS::Play(this, TEXT("S_Clank"), GetActorLocation(), 0.25f, 1.5f, 900.f);
+			Stretcher->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			// the painting's back in: now the camera goes home (the player gets control back after, NSPlayerController)
+			if (Viewer.IsValid() && Viewer->GetPawn()) Viewer->SetViewTargetWithBlend(Viewer->GetPawn(), HomeBlend, VTBlend_EaseInOut, 2.f);
 		}
 	}
-	Spin->SetRelativeRotation(FRotator(0, Angle, 0));
+	PlaceCanvas();
 	if (!bOpen && Flip == EFlip::None) return;
 
 	// writing up the next thing and pinning it
@@ -740,6 +758,7 @@ void ANSQuestBoard::Tick(float Dt)
 	}
 
 	// the camera leans in on whatever you picked
+	if (Flip != EFlip::None) return;
 	FVector Want = ViewHome;
 	const int32 SV = FindVis(Selected);
 	if (bOpen && Flip == EFlip::None && Add == EAdd::None && Vis.IsValidIndex(SV) && Vis[SV].bPinned)

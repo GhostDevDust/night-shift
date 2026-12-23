@@ -118,7 +118,7 @@ quest, give it a tag in `Tools/build_plant.py` (`actor.tags = ["photo:memo"]`) a
 | `id` | what a card's `learn.heard` points at |
 | `speakers` | people by blueprint (`Plimpton`, `ExecA`, `WorkerA`...) or display name; all must be standing within `spread` (520) of each other |
 | `names` | how the subtitles name them, same order |
-| `requires` | `opening` (after Gus), `known:<card>`, `pinned:<card>` |
+| `requires` | `opening` (after Gus), `mop` (he has the mop), `known:<card>`, `pinned:<card>` |
 | `hear` | how close you have to get (cm, default 650) |
 | `too_close` | what the first speaker says if you walk right up in front of them |
 | `lines` | `{"who": <index into speakers>, "say": "..."}` |
@@ -129,7 +129,9 @@ quest, give it a tag in `Tools/build_plant.py` (`actor.tags = ["photo:memo"]`) a
 |---|---|
 | `id` | what a grate's `Contact` and a card's `learn.seen` / `learn.talked` point at |
 | `names` | who's talking (`who` in lines indexes this): the first pair of eyes, then the second |
-| `requires` | same as conversations (`opening`, `known:<card>`, `pinned:<card>`) |
+| `requires` | same as conversations (`opening`, `known:<card>`, `pinned:<card>`), plus `mop` (the janitor has his mop) |
+| `call` | lines whispered up the drains once, as subtitles wherever you are, the moment `requires` is first met (the Underground reaching out after Gus) |
+| `story` | `{"called": "<stage>", "met": "<stage>"}`: move the story on (never back) when they call, and when the first talk ends (`ENSStage` names) |
 | `spotted` | lines (`{"who", "say"}`) the first time you look at them; then they duck |
 | `intro` | the first talk; when it ends, cards with `learn.talked` come to mind |
 | `psst` | one-liners when you come near later |
@@ -140,7 +142,7 @@ quest, give it a tag in `Tools/build_plant.py` (`actor.tags = ["photo:memo"]`) a
 | `company` | one of them walked up mid-talk |
 
 Grates are `NSGrate` actors (`Contact`, `Size`, `Depth`, `SeeRange`, `WatchRange`); `Tools/build_plant.py` places
-them (`GRATES`) and cuts the floor round their tiles.
+them (the plant has one, `CLOSET_GRATE`, in the broom closet floor) and cuts the floor round their tiles.
 
 ## Code
 

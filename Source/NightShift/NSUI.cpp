@@ -642,7 +642,6 @@ TSharedRef<SWidget> SNSLaptop::BuildInbox()
 	Mail = FMath::Clamp(Mail, 0, S->Inbox.Num() - 1);
 	S->Inbox[Mail].bRead = true;
 	if (S->Stage == ENSStage::CheckLaptop) S->SetStage(ENSStage::RockPaper);
-	if (S->Stage == ENSStage::BackToCloset && S->Inbox[Mail].Subject == TEXT("you saw it too")) S->SetStage(ENSStage::CraftCamera);
 
 	TSharedRef<SVerticalBox> List = SNew(SVerticalBox);
 	for (int32 i = 0; i < S->Inbox.Num(); ++i)

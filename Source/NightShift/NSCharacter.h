@@ -53,6 +53,7 @@ public:
 	void TakePhoto();
 	void SetUseHeld(bool b) { bUseHeld = b; }
 	void Click() { UseStarted(); UseStopped(); }
+	void PressInteract() { InteractPressed(); }
 	/** Take the camera for a moment and turn it toward something happening. */
 	void Cinematic(AActor* Target, float Secs) { CineTarget = Target; CineT = Secs; }
 	bool InCinematic() const { return CineT > 0.f; }

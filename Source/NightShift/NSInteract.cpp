@@ -17,6 +17,7 @@ ANSPickup::ANSPickup()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	RootComponent = Mesh;
 	Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Mesh->SetCanEverAffectNavigation(false);    // small, and they bob, fall and get picked up: not part of the navmesh
 }
 
 void ANSPickup::OnConstruction(const FTransform& Tr)
@@ -129,6 +130,7 @@ ANSDoor::ANSDoor()
 	Hinge->SetupAttachment(RootComponent);
 	Panel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Panel"));
 	Panel->SetupAttachment(Hinge);
+	Panel->SetCanEverAffectNavigation(false);   // it swings open for people: the navmesh runs through the doorway
 	Knob = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Knob"));
 	Knob->SetupAttachment(Hinge);
 	Knob->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -283,6 +285,7 @@ ANSTapeLight::ANSTapeLight()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	RootComponent = Mesh;
 	Mesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Mesh->SetCanEverAffectNavigation(false);
 	Spot = CreateDefaultSubobject<USpotLightComponent>(TEXT("Spot"));
 	Spot->SetupAttachment(Mesh);
 	Spot->SetRelativeLocation(FVector(14.f, 0, 0));

@@ -30,10 +30,13 @@ http://localhost:8093. See `web/README.md`.
    and carry on. Plimpton: "Custodian! Back to work." (`NSScene` directs this; `ns.Scene` skips to it.)
 3. Grab the mop by the door and walk the plant floor: rows of cows, the claw picking them up and dropping them
    in the grinder, the vats tipping chemicals into the mixer, cans rolling down the line.
-4. The loose cow made three messes. Mop them up. Something was in the last one: a busted Polaroid.
-5. Back at the closet there's an anonymous email. Craft the Polaroid (Busted Polaroid + Duct Tape) and equip it.
-6. Photograph Mr. Plimpton. The lens shows what he really is.
-7. Post the photo to The Underground. End of night one.
+4. The loose cow made three messes. Mop them up.
+5. Once Gus is gone, the Underground reach out: a whisper up the drains ("we saw what happened to your friend") calls
+   you to the grate in your closet floor. Crouch and talk (E) to Mole and Pip: they left you something behind the
+   toilet in the restroom's end stall (the blue door along the same wall).
+6. It's a busted Polaroid with a note taped to it. Craft it (Busted Polaroid + Duct Tape) and equip it.
+7. Photograph Mr. Plimpton. The lens shows what he really is.
+8. Post the photo to The Underground. End of night one.
 
 ## The quest board
 The painting over your desk (a heroic janitor: CLEANLINESS IS GODLINESS) revolves into a cork board when you press E.
@@ -43,8 +46,8 @@ The demo questline: after Gus, Plimpton and the execs talk about **cow 221** on 
 in the pens, photograph her (the lens shows she's wired), pin that. **`docs/QUESTS.md`** has how it works and how to
 write a new questline (`Data/quests/*.json`, no code).
 
-**The Underground** watch from the sewer grates in the floor: eyes come up behind the bars when you're near and no
-alien is, and duck when one walks by. Crouch at a grate (E) to meet Mole and Pip and pass down what's pinned on your
+**The Underground** watch from the sewer grate in your closet floor (and the one in the bank's closet): eyes come up
+behind the bars when you're near and no alien is, and duck when one walks by. Crouch at a grate (E) to meet Mole and Pip and pass down what's pinned on your
 board; the second questline (*Eyes in the Grate*) ends when you hand them cow 221's photo.
 
 ## Night two: the bank

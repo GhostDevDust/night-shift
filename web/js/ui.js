@@ -173,7 +173,6 @@ export class LaptopUI {
     const E = S.inbox[this.mail];
     E.read = true;
     if (S.stage === Stage.CheckLaptop) S.setStage(Stage.RockPaper);
-    if (S.stage === Stage.BackToCloset && E.subject === 'you saw it too') S.setStage(Stage.CraftCamera);
     const list = S.inbox.map((m, i) => `<button class="btn ${i === this.mail ? 'mint' : ''}" data-mail="${i}">
       <div class="from ${m.read ? '' : 'unread'}">${m.read ? '' : '● '}${esc(m.from)}</div><div class="subj">${esc(m.subject)}</div></button>`).join('');
     return `<div class="mail-list scroll">${list}</div>

@@ -18,7 +18,7 @@ const LEVELS = {
   bank: { file: 'bank.json', title: 'Unity Savings & Loan', loading: 'Night two: Unity Savings & Loan...' },
 };
 // optional features (each registers itself in registry.js); a missing one is skipped
-const FEATURES = ['./quests.js', './board.js', './grate.js', './stealth.js'];
+const FEATURES = ['./nav.js', './quests.js', './board.js', './grate.js', './stealth.js'];
 const $ = (id) => document.getElementById(id);
 
 // ============================================================================================ plant actors

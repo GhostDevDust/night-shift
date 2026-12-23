@@ -176,6 +176,8 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RollerB;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Blobs;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Lamp;
+	/** Stands in for the (shaking) body on the navmesh. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UBoxComponent> NavBlock;
 
 	/** Where a dropped cow is swallowed (world Z). */
 	float EatZ() const { return GetActorLocation().Z + 470.f; }
@@ -280,7 +282,10 @@ private:
 // ============================================================================================ the boss
 /** A person on the floor: a hidden animated mannequin drives two CPU-skinned cartoon bodies, the disguise everyone
  *  sees and the true form only the Polaroid sees (Tools/gen_chars.py). Walks a waypoint loop with real walk/idle
- *  animation, turns smoothly, glances at the janitor. bBoss = Mr. Plimpton (the photo objective). */
+ *  animation, turns smoothly, glances at the janitor. bBoss = Mr. Plimpton (the photo objective).
+ *  Getting anywhere (the waypoint loop, scripted walks, going to look at something) follows a path on the navmesh
+ *  round the equipment, or walks straight there if there's no path; followers steer at their spot beside the leader
+ *  and slide along whatever they bump into. */
 UCLASS()
 class NIGHTSHIFT_API ANSSupervisor : public AActor, public INSInteractable
 {
@@ -338,9 +343,10 @@ public:
 	float HeadTop() const;
 
 	// --- scripting (ANSScene)
-	void ScriptGo(const TArray<FVector>& Path, float InSpeed);
+	/** Walk to these points in turn, each by a path on the navmesh (bStraight: in a straight line, through anything). */
+	void ScriptGo(const TArray<FVector>& Path, float InSpeed, bool bStraight = false);
 	bool ScriptDone() const { return !bScripted; }
-	void ScriptStop() { bScripted = false; ScriptPath.Reset(); }
+	void ScriptStop() { bScripted = false; ScriptPath.Reset(); ForgetRoute(); }
 	void Hold(float Secs, const FVector& LookAtPoint) { HoldT = Secs; HoldLook = LookAtPoint; }
 	void Say(const FString& Line, float Secs = 3.5f);
 	void ClawGrab();
@@ -354,9 +360,21 @@ public:
 	virtual bool CanInteract(ANSCharacter* By) const override;
 	virtual void Interact(ANSCharacter* By) override;
 private:
-	bool bScripted = false, bGrabbed = false, bFalling = false, bInvestigating = false;
+	bool bScripted = false, bScriptStraight = false, bGrabbed = false, bFalling = false, bInvestigating = false;
 	FVector InvestigateAt = FVector::ZeroVector;
 	TArray<FVector> ScriptPath;
+	// the way to wherever they're headed: points on the navmesh (or just the goal, walking straight)
+	TArray<FVector> Route;
+	int32 RouteIdx = 0;
+	FVector RouteGoal = FVector(FLT_MAX);
+	bool bRouteStraight = false, bRouteFallback = false;
+	float RouteRetry = 0.f;
+	void ForgetRoute() { Route.Reset(); RouteIdx = 0; RouteGoal = FVector(FLT_MAX); }
+	void PlanRoute(const FVector& Goal, bool bStraight);
+	/** Head for Goal along the route (planned when the goal changes): sets the yaw and speed to walk at, true once there. */
+	bool Steer(const FVector& Goal, float MaxSpeed, bool bStraight, bool bEaseIn, float Dt, float& WantYaw, float& WantSpeed);
+	/** Move by Delta, sweeping a capsule against the world and sliding along what it hits (followers). */
+	void MoveSwept(const FVector& Delta);
 	int32 ScriptIdx = 0;
 	float ScriptSpeed = 160.f, HoldT = 0.f;
 	FVector HoldLook = FVector::ZeroVector, FallVel = FVector::ZeroVector;

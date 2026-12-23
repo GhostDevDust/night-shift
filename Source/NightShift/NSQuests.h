@@ -57,7 +57,7 @@ struct FNSConvo
 	TArray<FString> Names;        // how the subtitles name them
 	struct FLine { int32 Who = 0; FString Say; };
 	TArray<FLine> Lines;
-	TArray<FString> Requires;     // "opening" (Gus is gone), "known:<card>", "pinned:<card>"
+	TArray<FString> Requires;     // "opening" (Gus is gone), "mop" (he has his mop), "known:<card>", "pinned:<card>"
 	float Hear = 650.f;           // starts when you're this close to them
 	float Spread = 520.f;         // ...and they're standing this close together
 	FString TooClose = TEXT("Do you MIND, custodian?");
@@ -77,12 +77,15 @@ struct FNSContact
 	struct FTake { FString Card; TArray<FLine> Lines; };
 	FString Id, Quest;
 	TArray<FString> Names;        // who's talking (index = FLine::Who); the first one does the shrugging
-	TArray<FString> Requires;     // same as conversations: "opening", "known:<card>", "pinned:<card>"
+	TArray<FString> Requires;     // same as conversations: "opening", "mop", "known:<card>", "pinned:<card>"
+	TArray<FLine> Call;           // whispered up the drains once, wherever you are, when Requires is first met
+	FString StoryCalled, StoryMet;   // ENSStage names: the story moves on (never back) when they call / after the first talk
 	TArray<FLine> Spotted, Intro, Company;   // first sighting / first talk / one of them walks up mid-talk
 	TArray<FString> Psst, Hello, Shrug, Empty;  // coming near later / opening a talk / a card they can't use / nothing pinned
 	TArray<FTake> Takes;
 	// state
-	bool bSpotted = false, bMet = false;
+	bool bSpotted = false, bMet = false, bCalled = false;
+	float CallWait = 0.f;         // how long Requires has been met (the call waits a moment)
 };
 
 /** The quest board's brain: questlines, their cards (notes and photos), and the conversations you can overhear.
@@ -138,6 +141,10 @@ public:
 	/** Hand a pinned card down the grate: what they say back. Cards with learn.passed = that card come to mind. */
 	TArray<FNSContact::FLine> PassAlong(int32 C, int32 Card, bool& bUseful);
 	FString SpeakerName(int32 C, int32 Who) const;
+	/** Move the story on to this stage (an ENSStage name), never back. */
+	void AdvanceStory(const FString& StageName);
+	/** A contact's call is being whispered right now (its lines still going up on the subtitles). */
+	bool IsCalling() const { return CallQ.Num() > 0 || CallT > 0.f; }
 	/** Subtitles from anything (grates, cutscenes). */
 	void Subtitle(const FString& Who, const FString& Line, float Secs);
 
@@ -149,6 +156,11 @@ public:
 	bool bBoardOpen = false;      // conversations don't start while you're at the board
 
 private:
+	// a contact's call, line by line
+	TArray<FNSContact::FLine> CallQ;
+	int32 CallFrom = INDEX_NONE;
+	float CallT = 0.f;
+	void TickCalls(float Dt);
 	void LoadAll();
 	void LoadFile(const FString& Path);
 	bool Met(FNSConvo& C) const { return MetAll(C.Requires); }

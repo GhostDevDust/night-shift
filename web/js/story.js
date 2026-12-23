@@ -3,7 +3,7 @@
 // buildings (the plant, the bank). Toast colours are Unreal linear colours [r, g, b]; the HUD converts them.
 import { audio } from './core.js';
 
-export const Stage = { CheckLaptop: 0, RockPaper: 1, GrabMop: 2, CleanMess: 3, BackToCloset: 4, CraftCamera: 5, EquipCamera: 6, PhotoBoss: 7, PostIt: 8, Done: 9 };
+export const Stage = { CheckLaptop: 0, RockPaper: 1, GrabMop: 2, CleanMess: 3, BackToCloset: 4, FindCamera: 5, CraftCamera: 6, EquipCamera: 7, PhotoBoss: 8, PostIt: 9, Done: 10 };
 export const Tool = { None: 'None', Mop: 'Mop', Polaroid: 'Polaroid', MopDriver: 'MopDriver', TapeLight: 'TapeLight' };
 
 const ITEM_NAMES = {
@@ -87,14 +87,10 @@ export class Story {
       case Stage.RockPaper: this.toast('Talk to Gus: who mops?', YELLOW); break;
       case Stage.GrabMop: this.toast('New objective: grab your mop', YELLOW); break;
       case Stage.CleanMess: this.toast('Find the mess by the Grinder', YELLOW); break;
-      case Stage.BackToCloset:
-        this.toast('...there was something in that mess.', GREEN, 5);
-        this.mail('?????', 'you saw it too',
-          "Don't reply. They read the replies.\n\nYou saw what happened to Gus. Nobody stopped. Nobody even blinked. Ask yourself why.\n\n" +
-          'You found the camera. The cow swallowed it for a reason. Fix it (there\'s tape in your closet) and point it at Plimpton.\n\n' +
-          "The lens doesn't lie. Their faces do.\n\n- a friend");
-        break;
-      case Stage.CraftCamera: this.toast('New mail on your laptop', BLUE); break;
+      // (the Underground's call up the drains says it: no toast, no mail)
+      case Stage.BackToCloset: break;
+      case Stage.FindCamera: this.toast('Find what they left behind the toilet (restroom, end stall)', YELLOW); break;
+      case Stage.CraftCamera: this.toast('Tape it back together (laptop: Craft)', YELLOW); break;
       case Stage.EquipCamera: this.toast('Equip the Polaroid on your laptop (Gear)', YELLOW); break;
       case Stage.PhotoBoss: this.toast('Get a picture of Mr. Plimpton', YELLOW); break;
       case Stage.PostIt: this.toast('...what IS that? Get it online. Back to the laptop.', GREEN, 6); break;
@@ -111,6 +107,7 @@ export class Story {
       case Stage.GrabMop: return 'You lost. Grab your mop';
       case Stage.CleanMess: return `Clean up the mess by the Grinder  (${this.messCleaned}/${this.messTotal})`;
       case Stage.BackToCloset: return 'Head back to your closet';
+      case Stage.FindCamera: return "Look behind the toilet in the restroom's end stall";
       case Stage.CraftCamera: return 'Fix the Polaroid (laptop: Craft)';
       case Stage.EquipCamera: return 'Equip the Polaroid (laptop: Gear)';
       case Stage.PhotoBoss: return 'Photograph Mr. Plimpton';
@@ -140,6 +137,13 @@ export class Story {
         'Transfers are to be processed with the product. Paperwork is to be processed with the transfers.\n\n' +
         'Reminder: staff who ask about transfers are themselves eligible for transfer.\n\n- Mgmt');
       this.toast("There's writing on it... (laptop: Inbox)", BLUE);
+    }
+    if (id === 'BustedPolaroid') {
+      // what the Underground left behind the toilet, with a note taped to it
+      this.mail('(a note taped to the camera)', 'POINT IT AT YOUR BOSS',
+        "Tape it up. There's tape in your closet.\n\nThen point it at your boss. The lens doesn't lie. Their faces do.\n\n- M & P\n(down below)");
+      this.toast("There's a note taped to it (laptop: Inbox)", BLUE);
+      if (this.stage < Stage.CraftCamera) this.setStage(Stage.CraftCamera);
     }
     if (id === 'Mop') {
       this.owned.add(Tool.Mop);

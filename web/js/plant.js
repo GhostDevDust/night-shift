@@ -300,7 +300,8 @@ export class Pens {
       }
       for (let C = 0; C <= this.cols; C++) rails.setMatrixAt(r++, ueMat(_a, ox + C * this.stallWidth, oy + y0 - 175, 0, 0, 90, 0, 1, 1, 0.85));
       // nobody walks through a row of stalls
-      G.colliders.boxes.push({ x0: ox - 12, x1: ox + this.cols * this.stallWidth + 12, y0: oy + y0 - 312, y1: oy + y0 - 12 });
+      // (npc: false: people don't count the pens; Gus climbs into a stall in the opening)
+      G.colliders.boxes.push({ x0: ox - 12, x1: ox + this.cols * this.stallWidth + 12, y0: oy + y0 - 312, y1: oy + y0 - 12, npc: false });
     }
     rails.instanceMatrix.setUsage(THREE.StaticDrawUsage); troughs.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     G.scene.add(rails, troughs);

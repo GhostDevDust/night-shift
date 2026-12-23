@@ -46,7 +46,7 @@ export class OpeningScene {
       case 'LeadCow':
         if (Gus.scriptDone()) {
           // hop over the trough into the stall and wave her in
-          Gus.scriptGo([[this.stall[0], this.stall[1] + 40, 0]], 100);
+          Gus.scriptGo([[this.stall[0], this.stall[1] + 40, 0]], 100, true);     // straight over the trough
           this.go('IntoStall');
         }
         break;

@@ -149,6 +149,13 @@ void UNSQuests::LoadFile(const FString& Path)
 		K.Quest = Q.Id;
 		K.Names = Strs(O, TEXT("names"));
 		K.Requires = Strs(O, TEXT("requires"));
+		K.Call = Lines(O, TEXT("call"));
+		const TSharedPtr<FJsonObject>* Story = nullptr;
+		if (O->TryGetObjectField(TEXT("story"), Story))
+		{
+			K.StoryCalled = Str(*Story, TEXT("called"));
+			K.StoryMet = Str(*Story, TEXT("met"));
+		}
 		K.Spotted = Lines(O, TEXT("spotted"));
 		K.Intro = Lines(O, TEXT("intro"));
 		K.Company = Lines(O, TEXT("company"));
@@ -341,6 +348,7 @@ void UNSQuests::Tick(float Dt)
 	SubT = FMath::Max(0.f, SubT - Dt);
 	BannerT = FMath::Max(0.f, BannerT - Dt);
 	for (FNSConvo& C : Convos) TickConvo(C, Dt);
+	TickCalls(Dt);
 }
 
 bool UNSQuests::MetAll(const TArray<FString>& Requires) const
@@ -351,6 +359,11 @@ bool UNSQuests::MetAll(const TArray<FString>& Requires) const
 		{
 			const UNSStory* S = UNSStory::Get(this);
 			if (!S || !S->bGusGone) return false;
+		}
+		else if (R == TEXT("mop"))
+		{
+			const UNSStory* S = UNSStory::Get(this);
+			if (!S || !S->HasMop()) return false;
 		}
 		else if (R.StartsWith(TEXT("known:")) || R.StartsWith(TEXT("pinned:")))
 		{
@@ -532,6 +545,58 @@ void UNSQuests::OnTalked(int32 C)
 	{
 		// talking to them counts as seeing them too
 		if (Cards[i].Talked == Contacts[C].Id || Cards[i].Seen == Contacts[C].Id) Learn(i);
+	}
+	AdvanceStory(Contacts[C].StoryMet);
+}
+
+void UNSQuests::AdvanceStory(const FString& StageName)
+{
+	UNSStory* S = UNSStory::Get(this);
+	if (!S || StageName.IsEmpty()) return;
+	const int64 V = StaticEnum<ENSStage>()->GetValueByNameString(StageName);
+	if (V == INDEX_NONE)
+	{
+		UE_LOG(LogNightShift, Warning, TEXT("quests: no story stage called %s"), *StageName);
+		return;
+	}
+	if ((int64)S->Stage < V) S->SetStage((ENSStage)V);
+}
+
+void UNSQuests::TickCalls(float Dt)
+{
+	// a call is going: one line after another up the subtitles
+	if (CallQ.Num() > 0 || CallT > 0.f)
+	{
+		CallT -= Dt;
+		if (CallT <= 0.f && CallQ.Num() > 0)
+		{
+			const FNSContact::FLine L = CallQ[0];
+			CallQ.RemoveAt(0);
+			const float Secs = FMath::Max(2.5f, 0.055f * L.Say.Len() + 1.2f);
+			Subtitle(SpeakerName(CallFrom, L.Who), L.Say, Secs);
+			NS::Play2D(this, TEXT("S_Psst"), 0.3f, L.Who == 1 ? 1.2f : 0.9f);
+			CallT = Secs;
+		}
+		return;
+	}
+	// the first time a contact who calls is ready: give whatever just happened a moment, then they call
+	const UNSStory* S = UNSStory::Get(this);
+	const bool bBusy = bBoardOpen || (S && S->bPauseToasts)
+		|| Convos.ContainsByPredicate([](const FNSConvo& C) { return C.State == FNSConvo::EState::Playing; });
+	for (int32 i = 0; i < Contacts.Num(); ++i)
+	{
+		FNSContact& K = Contacts[i];
+		if (K.bCalled || K.Call.Num() == 0) continue;
+		if (!MetAll(K.Requires)) { K.CallWait = 0.f; continue; }
+		K.CallWait += Dt;
+		// (not over someone's overheard conversation, or while the HUD's away: the board, a grate, the tunnels)
+		if (K.CallWait < 4.f || bBusy) continue;
+		K.bCalled = true;
+		CallFrom = i;
+		CallQ = K.Call;
+		CallT = 0.f;
+		AdvanceStory(K.StoryCalled);
+		break;
 	}
 }
 

@@ -28,6 +28,7 @@ Play it locally: `python Tools/export_web.py` (once, and after the level or the 
 | `js/scene.js` | `ANSScene`: the opening (Gus, the cow, the claw) |
 | `js/plant.js` | `NSPlant.cpp`: cows, pens, claw, grinder, mixer, vats, can line, messes |
 | `js/people.js` | `ANSSupervisor` + `UNSSkin`/`UNSLocoAnim`: blueprint people skinned on the mannequin, googly eyes, true forms |
+| `js/nav.js` | where people can walk (the Unreal build's navmesh): a grid over the floors minus the obstacles, A* routes, keeping people out of things |
 | `js/quests.js`, `js/board.js`, `js/grate.js` | `UNSQuests`, `ANSQuestBoard` + `SNSBoard`, `ANSGrate` + `SNSGrate` + the tunnels |
 | `js/stealth.js` | `NSStealth.cpp`: zones, lockers, ducts, guards, the bank job |
 | `js/level.js` | the static level from the json: shell, props, pictures, decals, lights |

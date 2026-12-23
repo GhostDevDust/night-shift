@@ -22,3 +22,5 @@ if which in ("all", "textures"):
 if which in ("all", "meshes"):
     names = os.environ.get("NS_MESHES")
     ns_assets.import_meshes(names.split(",") if names else None)
+if which == "collision":
+    ns_assets.ensure_collision()

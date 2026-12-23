@@ -497,7 +497,26 @@ export class Person {
   }
   scriptStop() { this.scripted = false; this.scriptPath = []; }
 
-  scriptGo(path, speed) { this.scriptPath = path; this.scriptIdx = 0; this.scriptSpeed = speed; this.scripted = path.length > 0; this.pause = 0; }
+  /** Walk these points in order. direct: straight at them, through anything (Gus hopping into the stall). */
+  scriptGo(path, speed, direct = false) { this.scriptPath = path; this.scriptIdx = 0; this.scriptSpeed = speed; this.scripted = path.length > 0; this.pause = 0; this.scriptDirect = direct; this.navKey = null; }
+
+  /** Where to head for now on the way to tgt: tgt itself when the way's clear, else the next corner of a route
+   *  round whatever's in between (G.nav, nav.js). */
+  navStep(tgt) {
+    const N = this.G.nav;
+    if (!N || (this.scripted && this.scriptDirect)) return tgt;
+    const key = Math.round(tgt[0] / 10) + ',' + Math.round(tgt[1] / 10);
+    // a new target, or every few seconds in case something moved: plan again (straight if nothing's in the way)
+    if (this.navKey !== key || this.T - this.navAt > 3) {
+      this.navKey = key; this.navAt = this.T;
+      this.navPath = N.clear(this.loc, tgt) ? null : N.path(this.loc, tgt);
+    }
+    const Pth = this.navPath;
+    if (!Pth || !Pth.length) return tgt;
+    while (Pth.length > 1 && Math.hypot(Pth[0][0] - this.loc[0], Pth[0][1] - this.loc[1]) < 30) Pth.shift();
+    if (Pth.length > 1 && N.clear(this.loc, Pth[1])) Pth.shift();
+    return Pth[0];
+  }
   scriptDone() { return !this.scripted; }
   hold(secs, at) { this.holdT = secs; this.holdLook = at.slice(); }
   isGrabbed() { return this.grabbed || this.falling; }
@@ -551,9 +570,17 @@ export class Person {
       const goTo = (tgt, speed, last) => {
         const tx = tgt[0] - this.loc[0], ty = tgt[1] - this.loc[1], d = Math.hypot(tx, ty);
         if (d < 25) return true;
-        wantYaw = yawOf(tx, ty);
-        const facing = (fx * tx + fy * ty) / d;
+        const tk = Math.round(tgt[0]) + ',' + Math.round(tgt[1]);
+        if (tk !== this.goKey) { this.goKey = tk; this.bestD = d; this.stuckT = 0; }
+        // steer for the next corner of the way round (or straight at it)
+        const st = this.navStep(tgt), sx = st[0] - this.loc[0], sy = st[1] - this.loc[1], sd = Math.hypot(sx, sy) || 1;
+        wantYaw = yawOf(sx, sy);
+        const facing = (fx * sx + fy * sy) / sd;
         wantSpeed = speed * clamp((facing - 0.2) / 0.6, 0, 1) * (last ? clamp(d / 60, 0.35, 1) : 1);
+        // a point up against furniture can't be reached exactly: facing it, walking, and no closer counts as there
+        if (facing > 0.6) { if (d < this.bestD - 3) { this.bestD = d; this.stuckT = 0; } else this.stuckT += dt; }
+        if (this.stuckT > 1.5 && d < 110) { this.goKey = null; return true; }
+        if (this.stuckT > 4) { this.stuckT = 0; this.bestD = d; this.navKey = null; }      // plan the way again
         return false;
       };
       const W = this.watch && this.watch.loc ? this.watch : P;
@@ -595,6 +622,8 @@ export class Person {
       this.yaw = angInterp(this.yaw, wantYaw, dt, this.speed > 40 ? 2.6 : 4.5);
       this.loc[0] += Math.cos(this.yaw * D2R) * this.speed * dt;
       this.loc[1] += Math.sin(this.yaw * D2R) * this.speed * dt;
+      // nobody walks through the machines, the walls or the furniture (Gus's hop into the stall excepted)
+      if (this.G.nav && !(this.scripted && this.scriptDirect)) this.G.nav.pushOut(this.loc, 30 * (this.scale || 1));
 
       // where the head turns: what they are watching, the janitor if close and in front, else a look around
       let wantLook = 0;

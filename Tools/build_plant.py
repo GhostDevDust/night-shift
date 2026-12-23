@@ -166,6 +166,17 @@ def spot(loc, rot, cd, rgb, radius=1600, outer=50, inner=20, shadows=True, folde
     return a
 
 
+def nav_bounds(x0, x1, y0, y1, z0=-60, z1=250, label="NavBounds"):
+    """A NavMeshBoundsVolume over the floor: the people (NSSupervisor) path round the equipment on the navmesh in it.
+    Nothing is built or saved here: the navmesh is generated when the level starts (DefaultEngine.ini,
+    RuntimeGeneration=Dynamic). The volume's brush is a 200 cm cube, so it's scaled to size."""
+    a = actors.spawn_actor_from_class(unreal.NavMeshBoundsVolume, V((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+    a.set_actor_scale3d(V((x1 - x0) / 200.0, (y1 - y0) / 200.0, (z1 - z0) / 200.0))
+    a.set_actor_label(label)
+    a.set_folder_path("Navigation")
+    return a
+
+
 # =================================================================================================== palette
 FLOOR = "#D9E6DD"
 GROUT = "#AFC4BA"
@@ -224,14 +235,12 @@ def _wall(axis, at, a0, a1, gaps, face, label):
                 span(pa, pb, at - face * 18 - 3, at - face * 18 + 3, 232, 248, TRIM, "Shell", "Trim", rough=0.4)
 
 
-# sewer grates (NSGrate) set into the plant floor, each in the middle of a 1 m floor tile with an 80 x 80 hole cut
-# under it; the Underground's eyes watch from the pits. By the closet door, by the mess near the grinder, past the
-# canning line.
-GRATES = [(650, 1150), (2450, -150), (3850, 1050)]
-# ...and as stops on the Underground's tunnels (fast travel): id, the name on the list, which way you come up
-GRATE_STOPS = [("plant_closet", "Happy Acres: outside your closet", 0.0),
-               ("plant_grinder", "Happy Acres: by the grinder", 90.0),
-               ("plant_cans", "Happy Acres: past the canning line", 180.0)]
+# the sewer grate (NSGrate): one, in the broom closet floor just inside the door, in the middle of a 1 m tile with an
+# 80 x 80 hole cut under it. The Underground's eyes watch from the pit; nothing of theirs is out on the plant floor.
+GRATES = []
+CLOSET_GRATE = (880, 1490)
+# ...and a stop on the Underground's tunnels (fast travel): id, the name on the list, which way you come up
+GRATE_STOPS = [("plant_closet", "Happy Acres: your broom closet", 90.0)]
 HOLE = 40
 TILE = 50
 
@@ -274,15 +283,61 @@ def floor_with_holes(x0, x1, y0, y1, z0, z1, col, holes, half, **kw):
              "FloorTop", "Shell", mi, False, False)
 
 
+# the restroom: off the +Y wall east of the closet, through a blue door. Sinks and a mirror on its west wall, three
+# stalls along the back. The Underground leave the busted Polaroid behind the toilet in the end stall.
+RX_DOOR = 1655
+RX0, RX1, RY0, RY1, RZ = 1400, 2300, HY1 + 15, 1850, 280
+
+
+def restroom():
+    F = "Restroom"
+    floor_with_holes(RX0, RX1, RY0, RY1, -20, 0, "#E4ECEE", [], HOLE, grid=20, grout="#B4C2C6", rough=0.4, line=1.0)
+    span(RX0 - 30, RX1 + 30, RY0, RY1 + 30, RZ, RZ + 20, "#DDE6E6", F, "RestroomCeiling", rough=0.9)
+    for (x0, x1, y0, y1) in ((RX0 - 30, RX0, RY0, RY1 + 30), (RX1, RX1 + 30, RY0, RY1 + 30), (RX0, RX1, RY1, RY1 + 30)):
+        span(x0, x1, y0, y1, 0, 130, "#8FBFD0", F, "RestroomTile", grid=20, grout="#6E9FB2", rough=0.35)
+        span(x0, x1, y0, y1, 130, RZ, "#EEF2EC", F, "RestroomWall", rough=0.85)
+    spawn("NSDoor", (RX_DOOR, HY1, 0), -90, "RestroomDoor", F,
+          {"width": 110.0, "height": 222.0, "color": unreal.LinearColor(0.32, 0.55, 0.72, 1), "sign": "RESTROOM"})
+    # sinks under a mirror on the west wall
+    for y in (1560, 1700):
+        mesh("SM_Sink", (RX0 + 21, y, 0), (0, 0, 0), folder=F)
+    span(RX0, RX0 + 2.5, 1490, 1770, 118, 205, "#BFD9E3", F, "Mirror", rough=0.05)
+    span(RX0, RX0 + 4, 1484, 1776, 114, 118, "#C8CCD4", F, "MirrorFrame", rough=0.3)
+    image("T_SignWashHands", (RX0 + 4, 1630, 230), 0, 60, 60, glow=0.05, folder=F)
+    # three stalls along the back wall: partitions off the floor, a front panel each side of a door, the doors ajar
+    SW, SD, sx0 = 120, 160, RX1 - 3 * 120
+    fy = RY1 - SD
+    for i in range(4):
+        x = sx0 + i * SW
+        if i < 3:
+            span(x - 2.5, x + 2.5, fy, RY1, 15, 195, "#7FA7B8", F, "StallWall", rough=0.4)
+    for i in range(3):
+        x0 = sx0 + i * SW
+        span(x0 + 2.5, x0 + 22, fy - 2.5, fy + 2.5, 15, 195, "#7FA7B8", F, "StallFront", rough=0.4)
+        span(x0 + SW - 22, x0 + SW - 2.5, fy - 2.5, fy + 2.5, 15, 195, "#7FA7B8", F, "StallFront", rough=0.4)
+        # the door: hinged at the panel's west edge, swung into the stall
+        hx, ang = x0 + 22, (55, 20, 75)[i]
+        import math
+        a = math.radians(ang)
+        dw = SW - 44
+        cx, cy = hx + math.cos(a) * dw / 2, fy + math.sin(a) * dw / 2
+        box((cx, cy, 105), (dw, 3, 180), "#6E97AA", F, "StallDoor", rot=(0, ang, 0), rough=0.4)
+        mesh("SM_Toilet", (x0 + SW / 2, RY1 - 37, 0), (0, -90, 0), folder=F)
+    # behind the end stall's toilet, tucked against the wall by the pedestal: what the Underground left you
+    tx = sx0 + 2 * SW + SW / 2
+    spawn("NSPickup", (tx - 36, RY1 - 12, 6), 200, "Camera", F,
+          {"item": "BustedPolaroid", "mesh_name": "SM_PolaroidBusted", "mesh_scale": V(1.6, 1.6, 1.6)})
+    mesh("SM_Lamp", (1850, 1630, RZ), (0, 0, 0), (0.8, 0.8, 0.8), folder=F, collide=False)
+    # (no shadows: the stall walls would leave the stalls black, and the camera has to be findable)
+    point((1850, 1630, 230), 16, (0.9, 1.0, 0.96), radius=900, shadows=False, folder=F, label="RestroomLamp", scatter=0.1)
+
+
 def build():
     if not levels.new_level(MAP):
         raise RuntimeError("could not create " + MAP)
 
     # ------------------------------------------------------------------------------------------- shell
     floor_with_holes(HX0 - 40, HX1 + 40, HY0 - 40, HY1 + 40, -20, 0, FLOOR, GRATES, HOLE, grid=100, grout=GROUT, rough=0.55, line=1.5, grime=0.8)
-    for i, ((x, y), (sid, sname, ayaw)) in enumerate(zip(GRATES, GRATE_STOPS)):
-        spawn("NSGrate", (x, y, 0), 0, "SewerGrate%d" % i, "Underground",
-              {"size": 100.0, "stop_id": sid, "stop_name": sname, "arrive_yaw": ayaw})
     span(HX0 - 40, HX1 + 40, HY0 - 40, HY1 + 40, HZ, HZ + 30, CEIL, "Shell", "Ceiling", rough=0.9)
     # ceiling beams
     for x in range(400, HX1, 800):
@@ -295,10 +350,11 @@ def build():
         span((a + b) / 2 - 6, (a + b) / 2 + 6, HY0 - 4, HY0 + 4, z0, z1, STEEL, "Shell", "Mullion", rough=0.4)
     image("T_NightSky", (HX1 / 2, HY0 - 900, 1000), 90, 6000, 1600, glow=1.2, folder="Shell", label="NightSky")
     # +Y wall with the closet door
-    wall_y(HY1, HX0, HX1, [(745, 855, 0, 225)], face=1, label="WallFront")
-    span(735, 745, HY1 - 20, HY1 + 20, 0, 235, "#E07A3F", "Shell", "DoorFrame", rough=0.5)
-    span(855, 865, HY1 - 20, HY1 + 20, 0, 235, "#E07A3F", "Shell", "DoorFrame", rough=0.5)
-    span(735, 865, HY1 - 20, HY1 + 20, 225, 237, "#E07A3F", "Shell", "DoorFrame", rough=0.5)
+    wall_y(HY1, HX0, HX1, [(745, 855, 0, 225), (RX_DOOR - 55, RX_DOOR + 55, 0, 225)], face=1, label="WallFront")
+    for (dx, col) in ((800, "#E07A3F"), (RX_DOOR, "#5A8FB0")):
+        span(dx - 65, dx - 55, HY1 - 20, HY1 + 20, 0, 235, col, "Shell", "DoorFrame", rough=0.5)
+        span(dx + 55, dx + 65, HY1 - 20, HY1 + 20, 0, 235, col, "Shell", "DoorFrame", rough=0.5)
+        span(dx - 65, dx + 65, HY1 - 20, HY1 + 20, 225, 237, col, "Shell", "DoorFrame", rough=0.5)
     wall_x(HX0, HY0, HY1, face=-1, label="WallWest")
     wall_x(HX1, HY0, HY1, face=1, label="WallEast")
 
@@ -343,7 +399,7 @@ def build():
     # ------------------------------------------------------------------------------------------- the mess
     spawn("NSPoop", (2620, -330, 0), 20, "Mess1", "Mess", {"size": 1.0})
     spawn("NSPoop", (2780, -120, 0), 75, "Mess2", "Mess", {"size": 0.85})
-    spawn("NSPoop", (2900, -420, 0), 140, "Mess3", "Mess", {"size": 1.1, "has_prize": True})
+    spawn("NSPoop", (2900, -420, 0), 140, "Mess3", "Mess", {"size": 1.1})
     loose = spawn("NSCow", (2750, -220, 0), 200, "LooseCow", "Mess", {"loose": True, "wander_radius": 180.0})
 
     # ------------------------------------------------------------------------------------------- the boss
@@ -400,7 +456,11 @@ def build():
 
     # ------------------------------------------------------------------------------------------- broom closet
     CX0, CX1, CY0, CY1, CZ = 600, 1000, HY1 + 15, 1780, 270
-    span(CX0, CX1, CY0, CY1, -20, 0.5, "#C8955E", "Closet", "ClosetFloor", grid=22, grout="#A8763F", rough=0.6, line=1.0)
+    # the closet floor, with the Underground's grate cut into it just inside the door
+    floor_with_holes(CX0, CX1, CY0, CY1, -20, 0.5, "#C8955E", [CLOSET_GRATE], HOLE, grid=22, grout="#A8763F", rough=0.6, line=1.0)
+    sid, sname, ayaw = GRATE_STOPS[0]
+    spawn("NSGrate", (CLOSET_GRATE[0], CLOSET_GRATE[1], 0.5), 0, "SewerGrate0", "Underground",
+          {"size": 100.0, "stop_id": sid, "stop_name": sname, "arrive_yaw": ayaw})
     span(CX0 - 30, CX1 + 30, CY0, CY1 + 30, CZ, CZ + 20, "#8A7BA8", "Closet", "ClosetCeiling", rough=0.9)
     for (x0, x1, y0, y1) in ((CX0 - 30, CX0, CY0, CY1 + 30), (CX1, CX1 + 30, CY0, CY1 + 30), (CX0, CX1, CY1, CY1 + 30)):
         span(x0, x1, y0, y1, 0, 110, "#7E6BA3", "Closet", "ClosetWainscot", grid=0, rough=0.7)
@@ -436,6 +496,10 @@ def build():
     mesh("SM_Lamp", (800, 1590, CZ), (0, 0, 0), (0.8, 0.8, 0.8), folder="Closet", collide=False)
     point((800, 1590, 215), 9, (1.0, 0.78, 0.5), radius=600, shadows=True, folder="Closet", label="ClosetLamp", scatter=0.2)
     point((800, 1680, 110), 2.5, (0.5, 0.85, 1.0), radius=260, folder="Closet", label="LaptopGlow", scatter=0.0)
+
+    restroom()
+    # the navmesh: the whole floor, the closet and the restroom
+    nav_bounds(HX0 - 40, HX1 + 40, HY0 - 40, RY1 + 30)
 
     # ------------------------------------------------------------------------------------------- lived-in detail
     import importlib

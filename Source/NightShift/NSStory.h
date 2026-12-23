@@ -15,8 +15,9 @@ enum class ENSStage : uint8
 	RockPaper,       // settle who mops with Gus
 	GrabMop,
 	CleanMess,       // 3 piles by the grinder
-	BackToCloset,
-	CraftCamera,     // the anonymous email: fix the Polaroid
+	BackToCloset,    // the Underground called: come to the drain in your closet
+	FindCamera,      // they left something behind the toilet in the restroom
+	CraftCamera,     // the note on the busted Polaroid: fix it
 	EquipCamera,
 	PhotoBoss,
 	PostIt,

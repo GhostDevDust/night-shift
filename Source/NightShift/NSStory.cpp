@@ -80,14 +80,9 @@ void UNSStory::SetStage(ENSStage S)
 	case ENSStage::RockPaper: Toast(TEXT("Talk to Gus: who mops?"), FLinearColor(1.f, .85f, .3f)); break;
 	case ENSStage::GrabMop: Toast(TEXT("New objective: grab your mop"), FLinearColor(1.f, .85f, .3f)); break;
 	case ENSStage::CleanMess: Toast(TEXT("Find the mess by the Grinder"), FLinearColor(1.f, .85f, .3f)); break;
-	case ENSStage::BackToCloset:
-		Toast(TEXT("...there was something in that mess."), FLinearColor(.7f, 1.f, .6f), 5.f);
-		Mail(TEXT("?????"), TEXT("you saw it too"),
-			TEXT("Don't reply. They read the replies.\n\nYou saw what happened to Gus. Nobody stopped. Nobody even blinked. Ask yourself why.\n\nYou found the camera. The cow swallowed it for a reason. "
-				 "Fix it (there's tape in your closet) and point it at Plimpton.\n\n"
-				 "The lens doesn't lie. Their faces do.\n\n- a friend"));
-		break;
-	case ENSStage::CraftCamera: Toast(TEXT("New mail on your laptop"), FLinearColor(.6f, .9f, 1.f)); break;
+	// BackToCloset: the Underground's call says it (UNSQuests), no toast
+	case ENSStage::FindCamera: Toast(TEXT("Find what they left behind the toilet (restroom, end stall)"), FLinearColor(1.f, .85f, .3f)); break;
+	case ENSStage::CraftCamera: Toast(TEXT("Tape it back together (laptop: Craft)"), FLinearColor(1.f, .85f, .3f)); break;
 	case ENSStage::EquipCamera: Toast(TEXT("Equip the Polaroid on your laptop (Gear)"), FLinearColor(1.f, .85f, .3f)); break;
 	case ENSStage::PhotoBoss: Toast(TEXT("Get a picture of Mr. Plimpton"), FLinearColor(1.f, .85f, .3f)); break;
 	case ENSStage::PostIt: Toast(TEXT("...what IS that? Get it online. Back to the laptop."), FLinearColor(.7f, 1.f, .6f), 6.f); break;
@@ -106,6 +101,7 @@ FText UNSStory::ObjectiveText() const
 	case ENSStage::GrabMop: return FText::FromString(TEXT("You lost. Grab your mop"));
 	case ENSStage::CleanMess: return FText::FromString(FString::Printf(TEXT("Clean up the mess by the Grinder  (%d/%d)"), MessCleaned, MessTotal));
 	case ENSStage::BackToCloset: return FText::FromString(TEXT("Head back to your closet"));
+	case ENSStage::FindCamera: return FText::FromString(TEXT("Look behind the toilet in the restroom's end stall"));
 	case ENSStage::CraftCamera: return FText::FromString(TEXT("Fix the Polaroid (laptop: Craft)"));
 	case ENSStage::EquipCamera: return FText::FromString(TEXT("Equip the Polaroid (laptop: Gear)"));
 	case ENSStage::PhotoBoss: return FText::FromString(TEXT("Photograph Mr. Plimpton"));
@@ -141,6 +137,14 @@ void UNSStory::AddItem(FName Id, int32 N)
 				 "Transfers are to be processed with the product. Paperwork is to be processed with the transfers.\n\n"
 				 "Reminder: staff who ask about transfers are themselves eligible for transfer.\n\n- Mgmt"));
 		Toast(TEXT("There's writing on it... (laptop: Inbox)"), FLinearColor(.6f, .9f, 1.f));
+	}
+	if (Id == TEXT("BustedPolaroid"))
+	{
+		// what the Underground left behind the toilet, with a note taped to it
+		Mail(TEXT("(a note taped to the camera)"), TEXT("POINT IT AT YOUR BOSS"),
+			TEXT("Tape it up. There's tape in your closet.\n\nThen point it at your boss. The lens doesn't lie. Their faces do.\n\n- M & P\n(down below)"));
+		Toast(TEXT("There's a note taped to it (laptop: Inbox)"), FLinearColor(.6f, .9f, 1.f));
+		if (Stage < ENSStage::CraftCamera) SetStage(ENSStage::CraftCamera);
 	}
 	if (Id == TEXT("Mop"))
 	{

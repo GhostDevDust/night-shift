@@ -1,5 +1,5 @@
 // The static plant: shell, props, signs, decals and lights from level.json (exported by Tools/export_web.py).
-import { THREE, CM, v3, ueMat, setUE, flatMat, SHAPES, instanced, texture, hexLin, D2R } from './core.js';
+import { THREE, CM, v3, ueMat, setUE, flatMat, SHAPES, instanced, model, texture, hexLin, D2R } from './core.js';
 
 const _m = new THREE.Matrix4();
 
@@ -23,11 +23,6 @@ function mergeGeoms(list) {
   return out;
 }
 
-// footprints of solid props, in their own frame: [half x, half y] boxes or a radius
-const PROP_SOLID = {
-  SM_Barrel: 32, SM_Crate: 34, SM_TrashBin: 24, SM_WetFloorSign: 16, SM_Bucket: 26, SM_Chair: 24,
-  SM_Desk: [33, 65], SM_Shelf: [23, 61],
-};
 
 export function buildLevel(G, L) {
   const scene = G.scene;
@@ -73,13 +68,25 @@ export function buildLevel(G, L) {
     list.forEach((m, i) => {
       const s = m.scale || [1, 1, 1];
       im.setMatrixAt(i, ueMat(_m, m.loc[0], m.loc[1], m.loc[2], m.rot[0], m.rot[1], m.rot[2], s[0], s[1], s[2]));
-      const solid = PROP_SOLID[name];
-      if (m.collide && solid && m.loc[2] < 100) {
-        if (Array.isArray(solid)) {
-          const q = Math.round(m.rot[1] / 90) % 2 !== 0;
-          const hx = q ? solid[1] : solid[0], hy = q ? solid[0] : solid[1];
-          col.boxes.push({ x0: m.loc[0] - hx, x1: m.loc[0] + hx, y0: m.loc[1] - hy, y1: m.loc[1] + hy, z0: m.loc[2], z1: m.loc[2] + 110 });
-        } else col.circles.push({ x: m.loc[0], y: m.loc[1], r: solid, z0: m.loc[2], z1: m.loc[2] + 110 });
+      // anything placed with collision blocks walkers: its model's own box (Unreal gives each mesh a simple box
+      // collision too), turned with it. Wall-mounted and overhead things are placed without collision.
+      if (m.collide && m.loc[2] < 150) {
+        const bb = model(name).geometry.boundingBox;
+        // model space is three's (metres, Y up): x = Unreal X, z = Unreal Y, y = Unreal Z
+        const ax0 = bb.min.x * 100 * s[0], ax1 = bb.max.x * 100 * s[0], ay0 = bb.min.z * 100 * s[1], ay1 = bb.max.z * 100 * s[1];
+        const z0 = m.loc[2] + bb.min.y * 100 * s[2], z1 = m.loc[2] + bb.max.y * 100 * s[2];
+        if (Math.max(ax1 - ax0, ay1 - ay0) >= 12 && z1 - z0 >= 8) {
+          const yaw = m.rot[1] * D2R, c = Math.cos(yaw), sn = Math.sin(yaw);
+          let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+          for (const [px, py] of [[ax0, ay0], [ax1, ay0], [ax1, ay1], [ax0, ay1]]) {
+            const wx = px * c - py * sn, wy = px * sn + py * c;
+            x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); y0 = Math.min(y0, wy); y1 = Math.max(y1, wy);
+          }
+          // not a quarter turn: the turned box's bounds overstate it, so trim them toward its middle
+          const quarter = Math.abs(m.rot[1] / 90 - Math.round(m.rot[1] / 90)) < 0.02;
+          const k = quarter ? 1 : 0.82, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+          col.boxes.push({ x0: m.loc[0] + mx + (x0 - mx) * k, x1: m.loc[0] + mx + (x1 - mx) * k, y0: m.loc[1] + my + (y0 - my) * k, y1: m.loc[1] + my + (y1 - my) * k, z0, z1, prop: name });
+        }
       }
     });
     im.name = name;

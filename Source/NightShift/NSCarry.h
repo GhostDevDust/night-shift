@@ -64,7 +64,7 @@ private:
 	// what you know
 	struct FCard { uint8 State = 0; int32 Photo = -1; double KnownAt = 0.0; bool bPassed = false; };
 	struct FQuest { bool bStarted = false, bOnBoard = false, bSolved = false; double StartedAt = 0.0; };
-	struct FContact { bool bSpotted = false, bMet = false; };
+	struct FContact { bool bSpotted = false, bMet = false, bCalled = false; };
 	TMap<FString, FCard> Cards;
 	TMap<FString, FQuest> Quests;
 	TMap<FString, bool> ConvosDone;

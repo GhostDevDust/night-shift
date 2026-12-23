@@ -213,7 +213,7 @@ def make_unreal():
     for n in subs:
         setattr(u, n, n)
     for n in ("StaticMeshActor", "PointLight", "SpotLight", "DirectionalLight", "SkyLight", "ExponentialHeightFog",
-              "PostProcessVolume", "PlayerStart", "DecalActor"):
+              "PostProcessVolume", "PlayerStart", "DecalActor", "NavMeshBoundsVolume"):
         setattr(u, n, n)
     for n in ("MaterialInstanceConstant", "MaterialInstanceConstantFactoryNew", "WeightedBlendables", "WeightedBlendable"):
         setattr(u, n, _Named(n))

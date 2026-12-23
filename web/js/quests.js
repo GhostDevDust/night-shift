@@ -6,6 +6,7 @@
 // Anything bound to a level (who's talking) is looked up again on every levelReady. Unreal units throughout.
 import { audio, getJSON, clamp, randInt, D2R } from './core.js';
 import { HOOKS } from './registry.js';
+import { Stage } from './story.js';
 
 /** Hidden: you don't know it yet. Known: in your head (or your pocket), pin it on the board. Pinned: on the board. */
 export const CardState = { Hidden: 0, Known: 1, Pinned: 2 };
@@ -86,7 +87,9 @@ export class Quests {
         spottedLines: lines(o, 'spotted'), intro: lines(o, 'intro'), company: lines(o, 'company'),
         psst: strs(o, 'psst'), hello: strs(o, 'hello'), shrug: strs(o, 'shrug'), empty: strs(o, 'empty'),
         takes: objs(o, 'takes').map((t) => ({ card: str(t, 'card'), lines: lines(t, 'lines') })),
-        spotted: false, met: false,
+        // reaching out once, up the drains (`call`), and where that and the first talk move the story (`story`)
+        call: lines(o, 'call'), story: (o.story && typeof o.story === 'object') ? o.story : {},
+        spotted: false, met: false, called: false, callT: 0,
       };
       if (K.names.length === 0) K.names.push('???');
       this.contacts.push(K);
@@ -237,12 +240,32 @@ export class Quests {
   tick(dt) {
     this.subT = Math.max(0, this.subT - dt);
     this.bannerT = Math.max(0, this.bannerT - dt);
+    // queued subtitles (a contact's call) play one after another
+    if (this.subT <= 0 && this.subQ && this.subQ.length) { const L = this.subQ.shift(); this.subtitle(L.who, L.say, L.secs); }
     for (const C of this.convos) this.tickConvo(C, dt);
+    // a contact reaching out: once, 4 s after their requirements are first met, wherever you are
+    this.contacts.forEach((K) => {
+      if (!K.call.length || K.called) return;
+      if (!this.metAll(K.requires)) { K.callT = 0; return; }
+      K.callT += dt;
+      if (K.callT < 4) return;
+      K.called = true;
+      this.subQ = (this.subQ || []).concat(K.call.map((L) => ({ who: K.names[L.who] !== undefined ? K.names[L.who] : K.names[0], say: L.say, secs: Math.max(2.5, 0.055 * L.say.length + 1.2) })));
+      audio.play2D('S_Psst', 0.45, 0.95);
+      this.storyTo(K.story.called);
+    });
+  }
+
+  /** Move the story on to a stage named in the data (never back). */
+  storyTo(name) {
+    const S = this.G.story, target = name ? Stage[name] : undefined;
+    if (S && target !== undefined && S.stage < target) S.setStage(target);
   }
 
   metAll(requires) {
     for (const R of requires) {
       if (R === 'opening') { if (!this.G.story || !this.G.story.gusGone) return false; }
+      else if (R === 'mop') { if (!this.G.story || !this.G.story.hasMop()) return false; }
       else if (R.startsWith('known:') || R.startsWith('pinned:')) {
         const pin = R.startsWith('pinned:');
         const C = this.cards[this.findCard(R.slice(pin ? 7 : 6))];
@@ -378,9 +401,11 @@ export class Quests {
   onTalked(c) {
     const K = this.contacts[c];
     if (!K) return;
+    const first = !K.met;
     K.met = true; K.spotted = true;
     // talking to them counts as seeing them too
     this.cards.forEach((C, i) => { if (C.talked === K.id || C.seen === K.id) this.learn(i); });
+    if (first) this.storyTo(K.story.met);
   }
 
   /** Hand a pinned card down the grate: { lines, useful }. Cards with learn.passed = that card come to mind. */

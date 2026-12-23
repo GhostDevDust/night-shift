@@ -230,13 +230,13 @@ void ANSPlayerController::CloseBoard()
 	SetInputMode(FInputModeGameOnly());
 	bShowMouseCursor = false;
 	SetHudVisible(true);
-	// hands back once the camera's home
+	// hands back once the painting's turned back and the camera's home
 	TWeakObjectPtr<ANSPlayerController> Self = this;
 	FTimerHandle H;
 	GetWorldTimerManager().SetTimer(H, [Self]() {
 		if (!Self.IsValid() || Self->BoardWidget.IsValid() || Self->IsLaptopOpen()) return;
 		if (ANSCharacter* J = Cast<ANSCharacter>(Self->GetPawn())) J->bInputLocked = false;
-	}, 0.55f, false);
+	}, ANSQuestBoard::CloseSecs + ANSQuestBoard::HomeBlend, false);
 }
 
 // ============================================================================================ the Underground
@@ -314,11 +314,13 @@ static FAutoConsoleCommandWithWorldAndArgs GNsShot(TEXT("ns.Shot"), TEXT("ns.Sho
 		FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots") / (Name + TEXT(".png")), true, false);
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs GNsStage(TEXT("ns.Stage"), TEXT("ns.Stage <n>: jump the story to a stage"),
+static FAutoConsoleCommandWithWorldAndArgs GNsStage(TEXT("ns.Stage"), TEXT("ns.Stage <n|name>: jump the story to a stage (ENSStage: number or name, e.g. FindCamera)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
 		if (!S || Args.Num() < 1) return;
-		const int32 N = FCString::Atoi(*Args[0]);
+		const int64 ByName = Args[0].IsNumeric() ? INDEX_NONE : StaticEnum<ENSStage>()->GetValueByNameString(Args[0]);
+		if (!Args[0].IsNumeric() && ByName == INDEX_NONE) { UE_LOG(LogNightShift, Warning, TEXT("ns.Stage: no stage called %s"), *Args[0]); return; }
+		const int32 N = ByName != INDEX_NONE ? (int32)ByName : FCString::Atoi(*Args[0]);
 		if (N >= (int32)ENSStage::CleanMess) { S->OwnedTools.Add(ENSTool::Mop); }
 		if (N >= (int32)ENSStage::EquipCamera) { S->OwnedTools.Add(ENSTool::Polaroid); }
 		S->SetStage((ENSStage)N);
@@ -452,6 +454,12 @@ static FAutoConsoleCommandWithWorldAndArgs GNsClick(TEXT("ns.Click"), TEXT("ns.C
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		ANSPlayerController* PC = FirstPC(W);
 		if (ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr) J->Click();
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsE(TEXT("ns.E"), TEXT("ns.E: press interact (E) on whatever's in focus"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		if (ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr) J->PressInteract();
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GNsLineup(TEXT("ns.Lineup"), TEXT("ns.Lineup [dist] [spacing]: line the people up in front of the player (testing)"),
@@ -647,6 +655,35 @@ static FAutoConsoleCommandWithWorldAndArgs GNsPut(TEXT("ns.Put"), TEXT("ns.Put <
 			It->StandAt(FVector(FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), 0.f), PC->GetPawn()->GetActorLocation());
 			break;
 		}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsWhere(TEXT("ns.Where"), TEXT("ns.Where: log where the player is (and the story stage)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		const UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
+		if (!PC || !PC->GetPawn()) return;
+		const FString Tag = Args.Num() > 0 ? Args[0] : FString();
+		UE_LOG(LogNightShift, Display, TEXT("where %s player %s stage %s"), *Tag, *PC->GetPawn()->GetActorLocation().ToCompactString(),
+			S ? *StaticEnum<ENSStage>()->GetNameStringByValue((int64)S->Stage) : TEXT("?"));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsTrack(TEXT("ns.Track"), TEXT("ns.Track <name> <secs> [every]: log a person's position every so often (default 0.25 s) for a while"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (!W || Args.Num() < 2) return;
+		ANSSupervisor* Who = nullptr;
+		for (TActorIterator<ANSSupervisor> It(W); It; ++It)
+		{
+			if (It->Body.Equals(Args[0], ESearchCase::IgnoreCase) || It->DisplayName.Equals(Args[0], ESearchCase::IgnoreCase)) { Who = *It; break; }
+		}
+		if (!Who) { UE_LOG(LogNightShift, Warning, TEXT("ns.Track: nobody called %s"), *Args[0]); return; }
+		TWeakObjectPtr<ANSSupervisor> Weak = Who;
+		const FString Name = Args[0];
+		const double Until = FPlatformTime::Seconds() + FCString::Atof(*Args[1]);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak, Name, Until](float) {
+			if (!Weak.IsValid() || FPlatformTime::Seconds() > Until) return false;
+			UE_LOG(LogNightShift, Display, TEXT("track %s %.0f %.0f %.0f"), *Name, Weak->GetActorLocation().X, Weak->GetActorLocation().Y, Weak->GetActorRotation().Yaw);
+			return true;
+		}), Args.Num() > 2 ? FCString::Atof(*Args[2]) : 0.25f);
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GNsWalk(TEXT("ns.Walk"), TEXT("ns.Walk <secs> [forward] [right]: walk along the view for a while (testing)"),

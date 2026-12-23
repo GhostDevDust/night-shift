@@ -12,8 +12,8 @@ class ANSPlayerController;
 class FWidgetRenderer;
 
 /** The quest board. From the room it's a painting in a gold frame: a heroic janitor, "CLEANLINESS IS GODLINESS".
- *  Press E and the canvas revolves on its middle (half of it swings into the wall) and comes round as a cork board
- *  with your notes, photos and red string. Whatever you learned out in the plant (UNSQuests: overheard, photographed)
+ *  Press E and the canvas slides straight out of its frame, turns round clear of the wall and slides back in as a cork
+ *  board with your notes, photos and red string. Whatever you learned out in the plant (UNSQuests: overheard, photographed)
  *  gets written up in front of you and pinned here. Leave and it revolves back to the painting.
  *  Actor +X points out of the wall; the origin is on the wall at the board's centre height. */
 UCLASS()
@@ -38,7 +38,6 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Cork;
 	/** Cards go on this: X out of the cork, Y the viewer's left, Z up. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Pinboard;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Recess;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> FrameTop;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> FrameBottom;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> FrameLeft;
@@ -58,6 +57,9 @@ public:
 	void Open(ANSPlayerController* PC);
 	void Close();
 	bool IsOpen() const { return bOpen; }
+	/** Closing: the canvas turns back (the board's camera stays on it), then the camera goes home to the pawn. */
+	static constexpr float CloseSecs = 1.15f;
+	static constexpr float HomeBlend = 0.65f;
 	/** Revolving, or writing something up / pinning it: browsing waits. */
 	bool IsBusy() const;
 	/** Finish whatever's being written and pinned right now (Space). */
@@ -108,6 +110,10 @@ private:
 	EFlip Flip = EFlip::None;
 	float FlipT = 0.f;
 	float Angle = 0.f;                            // canvas yaw: 0 = painting out, 180 = cork out
+	float Pull = 0.f;                             // how far the canvas is out of its frame (cm): it turns clear of the wall
+	FVector CloseFrom = FVector::ZeroVector;      // where the camera was (off home) when closing started
+	float PullDist() const { return Width * 0.5f + 8.f; }
+	void PlaceCanvas();
 
 	enum class EAdd : uint8 { None, Raise, Write, Fly, Pin, String, Rest };
 	EAdd Add = EAdd::None;

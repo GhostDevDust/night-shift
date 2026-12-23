@@ -306,6 +306,9 @@ def build():
     person("Chairman", (2860, 2170, 0), -90, "Chairman", "the Chairman", [(2860, 2170, 0), (2650, 2240, 0), (2620, 1900, 0), (3020, 1850, 0), (3050, 2180, 0)],
            85.0, 5.0, 9.0, boss=True, sight_range=950.0, sight_angle=46.0)
 
+    # the navmesh: the whole building (the guards and the Chairman path round the furniture)
+    bp.nav_bounds(-15, BX1 + 15, -15, BY1 + 15)
+
     # ------------------------------------------------------------------------------------------- the job
     spawn("NSMission", (350, 600, 0), 0, "BankJob", "Gameplay", {"checkpoint": V(350, 560, 0), "checkpoint_yaw": 90.0})
 

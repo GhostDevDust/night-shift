@@ -60,16 +60,17 @@ def make(mesh_fn, image_fn):
         return decal(name, (x, y, 2), (-90, yaw, 0), (30, w / 2, h / 2))
 
     # ---------------------------------------------------------------- baseboards + grime along every wall
-    door = (735, 865)
+    doors = ((735, 865), (1590, 1720))          # the closet door and the restroom door (build_plant RX_DOOR)
+    near_door = lambda a, m: any(d0 - m < a < d1 + m for (d0, d1) in doors)
     for wall, (a0, a1) in (("N", (HX0, HX1)), ("S", (HX0, HX1)), ("W", (HY0, HY1)), ("E", (HY0, HY1))):
         a = a0 + 100
         while a < a1 - 50:
-            if not (wall == "N" and door[0] - 100 < a < door[1] + 100):
+            if not (wall == "N" and near_door(a, 100)):
                 on_wall("SM_Baseboard", wall, a, 0)
             a += 200
         a = a0 + 200
         while a < a1 - 100:
-            if not (wall == "N" and door[0] - 150 < a < door[1] + 150):
+            if not (wall == "N" and near_door(a, 150)):
                 wall_decal("Grime", wall, a + random.uniform(-40, 40), 40 + random.uniform(-6, 10),
                            random.uniform(340, 460), random.uniform(70, 110), roll=0)
             a += random.uniform(330, 420)
@@ -95,7 +96,7 @@ def make(mesh_fn, image_fn):
         mesh_fn("SM_Conduit", (x, y, 260), (0, yaw, 90), (1, 1, 1.3), folder="Dressing", collide=False)
     on_wall("SM_LightSwitch", "N", 905, 120)
     on_wall("SM_LightSwitch", "N", 935, 120)
-    for (wall, a) in (("N", 400), ("N", 1700), ("N", 3000), ("W", -500), ("W", 900), ("E", -600), ("E", 1000)):
+    for (wall, a) in (("N", 400), ("N", 1850), ("N", 3000), ("W", -500), ("W", 900), ("E", -600), ("E", 1000)):
         on_wall("SM_Outlet", wall, a, 32)
     on_wall("SM_Extinguisher", "N", 990, 95)
     on_wall("SM_Extinguisher", "W", -300, 95)
