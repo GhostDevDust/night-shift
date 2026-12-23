@@ -20,3 +20,4 @@ Promo/people/
 
 # copies of Art/ made by Tools/export_web.py for the (unfinished) web build
 web/assets/
+web/data/

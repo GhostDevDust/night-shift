@@ -296,7 +296,10 @@ export class Person {
     this.pauseFaceDir = p.pause_face_dir || null;
     this.displayName = p.display_name || 'Mr. Plimpton';
     this.followOffset = p.follow_offset || null;
+    this.followLabel = p.follow_leader || null;
     this.leader = null;
+    this.pauseLookAt = p.pause_look_at && (p.pause_look_at[0] || p.pause_look_at[1]) ? p.pause_look_at : null;
+    this.investigateAt = null; this.watch = null;
     this.waypoints = (p.waypoints || [def.loc]).map((w) => w.slice());
     this.loc = def.loc.slice(); this.yaw = def.rot[1];
     this.scripted = false; this.grabbed = false; this.falling = false; this.investigating = false; this.dead = false;
@@ -306,19 +309,30 @@ export class Person {
     this.look = 0; this.lookP = 0; this.lookAround = 0; this.lookAroundT = 0;
     this.blinkT = 0; this.nextBlink = rand(1.5, 5); this.saccadeT = 0; this.saccade = [0, 0, 0];
     this.frozen = false; this.treadmill = -1;
+    // guarding (stealth jobs, G.mission): only cares about you inside a restricted zone (see tickGuard)
+    this.guard = !!p.guard;
+    this.sightRange = p.sight_range === undefined ? 1300 : p.sight_range;
+    this.sightAngle = p.sight_angle === undefined ? 48 : p.sight_angle;      // half the width of their view, degrees
+    this.torch = !!p.torch;                                                     // carries a flashlight
+    this.bodyScale = p.body_scale === undefined ? 1 : p.body_scale;
+    this.suspicion = 0;                                                         // 0 calm .. 1 caught you
+    this.wary = 0;                                                              // 0 calm, 1 looking, 2 coming to look
+    this.lastSeen = [0, 0, 0]; this.sinceSeen = 99; this.pathT = 0;
+    this.torchLight = null;
     this.root = new THREE.Group();
     this.root.name = 'person_' + this.label;
     this.driver = new THREE.Group();
     this.root.add(this.driver);
     G.scene.add(this.root);
     this.eyes = [];
+    if (this.guard && this.torch) this.makeTorch();
     this.ready = this.build();
   }
 
   async build() {
     const body = await loadBody(this.bodyName);
     this.body = body;
-    this.scale = body.ext.scale;
+    this.scale = body.ext.scale * this.bodyScale;       // the level's BodyScale times the scale the blueprint asks for
     setUE(this.driver, 0, 0, 0, 0, -90, 0, this.scale);      // the mannequin faces +Y
     this.loco = new Loco(body.skel, body.ext.armSpread, body.ext.legSpread);
     this.skin = makeSkin(body);
@@ -451,8 +465,11 @@ export class Person {
     this.barkT = secs;
   }
 
-  onPhotographed() {
+  onPhotographed(by) {
     if (this.grabbed || this.falling) return;
+    // snapped from somewhere they can't see (a vent, a locker): they only see the flash
+    if (by && by.isHiddenFromGuards && by.isHiddenFromGuards()) { this.say('...hm? Lightning?', 2.5); return; }
+    this.watch = by || null;
     this.alert = 3.5;
     const B = ['No photos on the floor, custodian!', 'Hm? Is that a camera?', 'Delete that. Now.'];
     const C = ["Hey! What's the flash for?", '...did you just take my picture?', 'Back to work, mop boy.'];
@@ -467,6 +484,18 @@ export class Person {
     this.alienSkin.visible = on;
     if (on) { this.loco.apply(this.alienSkin); this.alienSkin.updateMatrixWorld(true); }
   }
+
+  /** Wander over to look at something odd (a Tape Light). False if busy. */
+  investigate(P) {
+    if (this.scripted || this.investigating || this.holdT > 0 || this.isGrabbed() || this.leader || this.gus || this.alert > 0 || this.dead) return false;
+    const dx = this.loc[0] - P[0], dy = this.loc[1] - P[1], d = Math.hypot(dx, dy) || 1;
+    this.scriptGo([[P[0] + dx / d * 140, P[1] + dy / d * 140, this.loc[2]]], this.walkSpeed * 1.1);
+    this.investigating = true;
+    this.investigateAt = P.slice();
+    this.say(['Hm? Who left a light on?', "What's this doing here?", '...hello?'][randInt(0, 2)], 2.5);
+    return true;
+  }
+  scriptStop() { this.scripted = false; this.scriptPath = []; }
 
   scriptGo(path, speed) { this.scriptPath = path; this.scriptIdx = 0; this.scriptSpeed = speed; this.scripted = path.length > 0; this.pause = 0; }
   scriptDone() { return !this.scripted; }
@@ -491,6 +520,7 @@ export class Person {
   destroy() {
     this.dead = true;
     this.G.scene.remove(this.root);
+    if (this.torchLight) { this.torchLight.intensity = 0; this.torchBeam.visible = false; }   // lights stay: see makeTorch
   }
 
   sync() {
@@ -526,12 +556,17 @@ export class Person {
         wantSpeed = speed * clamp((facing - 0.2) / 0.6, 0, 1) * (last ? clamp(d / 60, 0.35, 1) : 1);
         return false;
       };
+      const W = this.watch && this.watch.loc ? this.watch : P;
       if (this.alert > 0) {
         this.alert -= dt;
-        wantYaw = yawOf(P.loc[0] - this.loc[0], P.loc[1] - this.loc[1]);
+        wantYaw = yawOf(W.loc[0] - this.loc[0], W.loc[1] - this.loc[1]);
       } else if (this.holdT > 0) {
         this.holdT -= dt;
         wantYaw = yawOf(this.holdLook[0] - this.loc[0], this.holdLook[1] - this.loc[1]);
+      } else if (this.investigating && !this.scripted) {
+        this.investigating = false;
+        this.hold(4.5, this.investigateAt);
+        this.say(['Duct tape. Of course.', 'Strange. Very strange.', "I'll report this."][randInt(0, 2)], 3);
       } else if (this.scripted) {
         if (goTo(this.scriptPath[this.scriptIdx], this.scriptSpeed, this.scriptIdx === this.scriptPath.length - 1)) {
           if (++this.scriptIdx >= this.scriptPath.length) this.scripted = false;
@@ -547,7 +582,8 @@ export class Person {
         } else wantYaw = L.yaw;
       } else if (this.pause > 0) {
         this.pause -= dt;
-        if (this.pauseFaceDir) wantYaw = yawOf(this.pauseFaceDir[0], this.pauseFaceDir[1]);
+        if (this.pauseLookAt) wantYaw = yawOf(this.pauseLookAt[0] - this.loc[0], this.pauseLookAt[1] - this.loc[1]);
+        else if (this.pauseFaceDir) wantYaw = yawOf(this.pauseFaceDir[0], this.pauseFaceDir[1]);
       } else if (this.waypoints.length > 0) {
         if (goTo(this.waypoints[this.next % this.waypoints.length], this.walkSpeed, true)) {
           this.next = (this.next + 1) % this.waypoints.length;
@@ -580,6 +616,7 @@ export class Person {
       this.loco.lookYaw = this.look;
       this.loco.lookPitch = this.lookP + (this.barkT > 0 ? Math.sin(this.T * 13) * 3 : 0);
     }
+    if (this.tickGuard) this.tickGuard(dt);
     this.loco.update(dt);
     this.loco.apply(this.skin);
     this.updateEyes(dt);
@@ -592,4 +629,156 @@ export class Person {
       this.bark.scale.set(h * this.barkCard.aspect, h, 1);
     }
   }
+
+  // ============================================================================================ guarding
+  // A port of ANSSupervisor's guard parts (NSPlant.cpp: TickGuard, EyePoint, GazeDir, Notice, CalmDown, the torch).
+  // The job itself (zones, lockers, ducts, being caught) is G.mission (stealth.js).
+
+  /** The flashlight: a shadowed spot held at the hip, pointing where they look, and a faint beam (Unreal shows it in
+   *  its volumetric fog). Made with the person, while the level is built: a light added later recompiles every
+   *  material. */
+  makeTorch() {
+    const L = new THREE.SpotLight(new THREE.Color(1, 0.93, 0.78), 110 * TORCH_K, 1500 * CM, 24 * D2R, 1 - 13 / 24, 2);
+    L.castShadow = true;
+    L.shadow.mapSize.set(512, 512);
+    L.shadow.camera.near = 0.2; L.shadow.camera.far = 15;
+    L.shadow.bias = -0.0004; L.shadow.normalBias = 0.02;
+    this.G.scene.add(L, L.target);
+    this.torchLight = L;
+    const beam = new THREE.Mesh(TORCH_BEAM_GEO, TORCH_BEAM_MAT);
+    beam.frustumCulled = false; beam.renderOrder = 3; beam.userData.noOutline = true;
+    this.G.scene.add(beam);
+    this.torchBeam = beam;
+    this.placeTorch();
+  }
+
+  /** Held at the hip (22, 18, HeadTop * 0.58 in the body's frame), aimed (-13 pitch, yaw - Look * 0.8). */
+  placeTorch() {
+    if (!this.torchLight) return;
+    const c = Math.cos(this.yaw * D2R), s = Math.sin(this.yaw * D2R), h = this.headTop() * 0.58;
+    const x = this.loc[0] + 22 * c - 18 * s, y = this.loc[1] + 22 * s + 18 * c, z = this.loc[2] + h;
+    const yaw = this.yaw - this.look * 0.8, p = -13 * D2R, cp = Math.cos(p);
+    const f = [Math.cos(yaw * D2R) * cp, Math.sin(yaw * D2R) * cp, Math.sin(p)];
+    v3(x, y, z, this.torchLight.position);
+    v3(x + f[0] * 500, y + f[1] * 500, z + f[2] * 500, this.torchLight.target.position);
+    setUE(this.torchBeam, x, y, z, -13, yaw, 0);
+  }
+
+  eyePoint() { return [this.loc[0], this.loc[1], this.loc[2] + this.headTop() * 0.85]; }
+
+  /** The body's facing turned by where the head is looking (+look = their left). */
+  gazeDir() { const a = (this.yaw - this.look) * D2R; return [Math.cos(a), Math.sin(a), 0]; }
+
+  /** Something caught their eye at `at` (a camera flash): this much more suspicious, looking there. */
+  notice(at, amount) {
+    if (!this.guard) return;
+    this.suspicion = clamp(this.suspicion + amount, 0, 1);
+    this.lastSeen = at.slice();
+    this.sinceSeen = 0;
+  }
+
+  /** Forget all about it (after they've walked you out). */
+  calmDown() {
+    this.suspicion = 0;
+    this.wary = 0;
+    this.sinceSeen = 99;
+    this.scriptStop();
+    this.holdT = 0;
+  }
+
+  /** Called by tick() every frame (people.js runs it for everyone; it only does anything for guards). */
+  tickGuard(dt) {
+    if (!this.guard || this.isGrabbed()) return;
+    if (this.torch) this.placeTorch();
+    const G = this.G, M = G.mission;
+    if (!M || !M.canBeSeen) return;
+    const J = G.player;
+
+    // can they see you? A cone in front of their face, clear line of sight, closer and more central = faster;
+    // crouching halves it; right behind them they hear you anyway
+    let vis = 0;
+    if (J && M.canBeSeen(J)) {
+      const eye = this.eyePoint();
+      const tgt = [J.loc[0], J.loc[1], J.loc[2] + (J.crouched ? 10 : 45)];
+      const tx = tgt[0] - eye[0], ty = tgt[1] - eye[1], tz = tgt[2] - eye[2];
+      const D = Math.hypot(tx, ty, tz);
+      if (D < this.sightRange) {
+        const g = this.gazeDir(), d2 = Math.hypot(tx, ty) || 1;
+        const cos = (g[0] * tx + g[1] * ty) / d2;
+        const edge = Math.cos(this.sightAngle * D2R);
+        const close = d2 < 160;
+        if ((cos > edge || close) && (M.lineOfSight ? M.lineOfSight(eye, tgt) : G.lineOfSight(eye, tgt))) {
+          const centre = cos > edge ? clamp((cos - edge) / (1 - edge) * 1.6, 0.35, 1) : 0;
+          vis = Math.pow(1 - D / this.sightRange, 0.6) * centre * (J.crouched ? 0.5 : 1);
+          if (close) vis = Math.max(vis, J.crouched ? 0.25 : 0.6);
+        }
+      }
+    }
+    if (vis > 0) {
+      this.suspicion += dt * (0.12 + 0.75 * vis);      // ~1.5 s to catch you head-on at 5 m, ~2.3 s at 10 m
+      this.lastSeen = J.loc.slice();
+      this.sinceSeen = 0;
+    } else {
+      this.sinceSeen += dt;
+      if (this.sinceSeen > 2) this.suspicion -= dt * 0.16;
+    }
+    this.suspicion = clamp(this.suspicion, 0, 1);
+
+    if (this.suspicion >= 1) { M.caught(this); return; }
+    this.pathT -= dt;
+    if (this.suspicion > 0.6 && this.wary < 2) {
+      this.wary = 2;
+      this.say(["Who's there?!", 'Hey! Somebody back there?', 'I see you...'][randInt(0, 2)], 2.5);
+      const e = this.eyePoint();
+      audio.play('S_Boop', e[0], e[1], e[2], 0.5, 1.4, 2000);
+      this.pathT = 0;
+    } else if (this.suspicion > 0.22 && this.wary < 1) {
+      this.wary = 1;
+      this.say(['Hm?', '...?', 'Huh?'][randInt(0, 2)], 2);
+      this.hold(2.2, this.lastSeen);
+    }
+    if (this.wary === 2) {
+      // come and look: walk to where they last saw you (stopping short), then stand and stare a while
+      if (this.pathT <= 0 && this.sinceSeen < 0.5) {
+        this.pathT = 0.6;
+        const ax = this.loc[0] - this.lastSeen[0], ay = this.loc[1] - this.lastSeen[1], al = Math.hypot(ax, ay);
+        const k = al > 1e-4 ? 90 / al : 0;
+        this.holdT = 0;
+        this.scriptGo([[this.lastSeen[0] + ax * k, this.lastSeen[1] + ay * k, this.loc[2]]], this.walkSpeed * 1.45);
+      } else if (this.scriptDone() && this.holdT <= 0 && this.sinceSeen > 0.5) {
+        this.hold(3, [this.lastSeen[0] + rand(-150, 150), this.lastSeen[1] + rand(-150, 150), this.lastSeen[2]]);
+      }
+    }
+    if (this.suspicion < 0.08 && this.wary > 0) {
+      if (this.wary === 2) this.say(["...must've been the pipes.", 'Hm. Rats, probably.', 'Nobody. Back to it.'][randInt(0, 2)], 2.5);
+      this.wary = 0;
+      this.scriptStop();
+    }
+  }
 }
+
+// the flashlight: Unreal's 110 cd spot, scaled like level.js scales the level's spots; its beam is a soft additive cone
+const TORCH_K = 0.6, TORCH_LEN = 650;
+const TORCH_BEAM_GEO = (() => {
+  const r = Math.tan(24 * D2R) * TORCH_LEN * CM, h = TORCH_LEN * CM;
+  // apex at the lamp, opening along +X (a UE-style local frame, placed with setUE)
+  return new THREE.ConeGeometry(r, h, 28, 1, true).translate(0, -h / 2, 0).rotateZ(Math.PI / 2);
+})();
+const TORCH_BEAM_MAT = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color(1, 0.93, 0.78) }, uLen: { value: TORCH_LEN * CM }, uI: { value: 0.07 } },
+  vertexShader: `varying float vAx; varying vec3 vN; varying vec3 vV;
+    void main() {
+      vAx = position.x;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal); vV = -mv.xyz;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `uniform vec3 uColor; uniform float uLen, uI; varying float vAx; varying vec3 vN; varying vec3 vV;
+    void main() {
+      float a = clamp(vAx / uLen, 0.0, 1.0);
+      float f = abs(dot(normalize(vN), normalize(vV)));
+      float k = uI * pow(1.0 - a, 2.0) * smoothstep(0.0, 0.06, a) * f * f;
+      gl_FragColor = vec4(uColor * k, 1.0);
+    }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+});

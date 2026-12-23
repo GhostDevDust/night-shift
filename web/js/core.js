@@ -129,7 +129,8 @@ export function vcMat(kind) {
 const _flatCache = new Map();
 /** M_Flat: a plain colour, optional world-space tile grid with grout lines, optional glow. */
 export function flatMat(o) {
-  const key = [o.color, o.grid || 0, o.line || 0, o.grout ? o.grout.join(',') : '', o.glow || 0, o.side || 0, o.grime || 0].join('|');
+  const ck = o.color instanceof THREE.Color ? o.color.toArray().join(',') : o.color;     // (a Color stringifies as [object Object])
+  const key = [ck, o.grid || 0, o.line || 0, o.grout ? o.grout.join(',') : '', o.glow || 0, o.side || 0, o.grime || 0].join('|');
   if (_flatCache.has(key)) return _flatCache.get(key);
   const col = o.color instanceof THREE.Color ? o.color : hexLin(o.color);
   const m = new THREE.MeshLambertMaterial({ color: col });
@@ -272,6 +273,7 @@ export const SHAPES = {
   Cube: new THREE.BoxGeometry(1, 1, 1),
   Cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 20),
   Sphere: new THREE.SphereGeometry(0.5, 16, 12),
+  Plane: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),     // Unreal's Plane: 100 x 100, facing up
 };
 
 const texLoader = new THREE.TextureLoader();

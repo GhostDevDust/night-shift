@@ -8,6 +8,10 @@ This is the first demo level: the plant floor at 3 AM.
 ## Play
 Double-click `Play.cmd` (runs the level in a window from the editor build; Unreal 5.8 must be installed).
 
+**In a browser:** `web/` is a three.js port of the whole demo (both nights, the quest board, the grates and tunnels),
+played at ghostdevdust.com. `python Tools/export_web.py`, then `node web/tools/serve.cjs` and open
+http://localhost:8093. See `web/README.md`.
+
 | Key | Does |
 |---|---|
 | WASD / mouse | walk / look (Shift sprints, Space jumps) |

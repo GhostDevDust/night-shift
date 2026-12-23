@@ -1,10 +1,11 @@
-"""Exports the plant level and the assets the web playtest build needs into web/ (no Unreal required).
+"""Exports the levels and the assets the web playtest build needs into web/ (no Unreal required).
 
   python Tools/export_web.py
 
-The level is NOT read from the .umap: build_plant.py and dress_plant.py (the scripts that build it inside Unreal)
-are run here against a small stand-in for the `unreal` module that records every actor they place. The result is
-web/level.json (same numbers as the real level: Unreal cm, Z up, yaw in degrees). Assets are copied to web/assets.
+The levels are NOT read from the .umaps: build_plant.py and build_bank.py (the scripts that build them inside Unreal)
+are run here against a small stand-in for the `unreal` module that records every actor they place. The results are
+web/level.json (the plant, night one) and web/bank.json (the bank, night two), with the same numbers as the real
+levels: Unreal cm, Z up, yaw in degrees. Assets are copied to web/assets.
 """
 import json
 import math
@@ -61,10 +62,11 @@ class Color:
 
 
 def jval(v):
-    if hasattr(v, "j"):
-        return v.j()
+    # actors first: a Thing answers any attribute (hasattr(v, "j") is always true for one)
     if isinstance(v, Thing):
         return v.label or v.name
+    if hasattr(v, "j"):
+        return v.j()
     if isinstance(v, (list, tuple)):
         return [jval(x) for x in v]
     if isinstance(v, (int, float, str, bool)) or v is None:
@@ -215,7 +217,7 @@ def make_unreal():
         setattr(u, n, n)
     for n in ("MaterialInstanceConstant", "MaterialInstanceConstantFactoryNew", "WeightedBlendables", "WeightedBlendable"):
         setattr(u, n, _Named(n))
-    for n in ("CollisionEnabled", "LightUnits", "SkyLightSourceType", "AutoExposureMethod"):
+    for n in ("CollisionEnabled", "LightUnits", "SkyLightSourceType", "AutoExposureMethod", "NSZoneKind"):
         setattr(u, n, _Named(n))
     u.load_class = lambda outer, path: path.split(".")[-1]
     u.load_object = lambda outer, path: Thing("asset", path)
@@ -229,17 +231,36 @@ def srgb_hex_from_key(name):
     return "#" + name.split("_")[2]
 
 
-def export_level():
-    sys.modules["unreal"] = make_unreal()
-    sys.path.insert(0, TOOLS)
+def record(script, build):
+    """Runs a level-building script against the stand-in `unreal` (a fresh actor list each time) and returns what it
+    placed. build_bank.py imports build_plant.py for its helpers; NS_BUILD tells build_plant not to build itself."""
+    if getattr(sys.modules.get("unreal"), "__stand_in__", False) is not True:
+        sys.modules["unreal"] = make_unreal()
+        sys.modules["unreal"].__stand_in__ = True
+    if TOOLS not in sys.path:
+        sys.path.insert(0, TOOLS)
     os.environ["NS_OUTLINE"] = "0"
-    src = open(os.path.join(TOOLS, "build_plant.py"), encoding="utf-8").read()
-    g = {"__name__": "build_plant", "__file__": os.path.join(TOOLS, "build_plant.py")}
-    exec(compile(src, "build_plant.py", "exec"), g)
+    was = os.environ.get("NS_BUILD")
+    os.environ["NS_BUILD"] = build
+    del ACTORS[:]
+    path = os.path.join(TOOLS, script)
+    src = open(path, encoding="utf-8").read()
+    g = {"__name__": os.path.splitext(script)[0], "__file__": path}
+    try:
+        exec(compile(src, script, "exec"), g)
+    finally:
+        if was is None:
+            os.environ.pop("NS_BUILD", None)
+        else:
+            os.environ["NS_BUILD"] = was
+    return list(ACTORS)
 
+
+def export_level(script="build_plant.py", build="plant", out_name="level.json"):
+    placed = record(script, build)
     out = {"units": "Unreal cm, Z up, left-handed; rot = [pitch, yaw, roll] degrees",
            "boxes": [], "meshes": [], "images": [], "decals": [], "lights": [], "actors": [], "start": None}
-    for a in ACTORS:
+    for a in placed:
         c = a.name
         base = {"label": a.label, "folder": a.folder, "loc": a.loc.j(), "rot": a.rot.j()}
         if c == "StaticMeshActor":
@@ -250,7 +271,8 @@ def export_level():
             shadow = bool(comp.props.get("cast_shadow", True))
             collide = "collision_enabled" not in comp.props
             base["scale"] = a.scale.j()
-            if mesh.name in ("Cube", "Cylinder", "Sphere"):
+            flat_plane = mesh.name == "Plane" and mat is not None and mat.name.startswith("MI_Flat_")
+            if mesh.name in ("Cube", "Cylinder", "Sphere") or flat_plane:
                 p = mat.params
                 base.update(shape=mesh.name, color=srgb_hex_from_key(mat.name), rough=p.get("Roughness", 0.75),
                             glow=p.get("Glow", 0.0), shadow=shadow, collide=collide)
@@ -282,10 +304,10 @@ def export_level():
             base.update(cls=c, props={k: jval(v) for k, v in a.props.items()})
             out["actors"].append(base)
     os.makedirs(WEB, exist_ok=True)
-    with open(os.path.join(WEB, "level.json"), "w") as fh:
+    with open(os.path.join(WEB, out_name), "w") as fh:
         json.dump(out, fh, separators=(",", ":"))
-    print("level.json: %d boxes, %d meshes, %d images, %d decals, %d lights, %d gameplay actors" % (
-        len(out["boxes"]), len(out["meshes"]), len(out["images"]), len(out["decals"]), len(out["lights"]), len(out["actors"])))
+    print("%s: %d boxes, %d meshes, %d images, %d decals, %d lights, %d gameplay actors" % (
+        out_name, len(out["boxes"]), len(out["meshes"]), len(out["images"]), len(out["decals"]), len(out["lights"]), len(out["actors"])))
     return out
 
 
@@ -296,7 +318,9 @@ RUNTIME_MESHES = ["SM_CowBody", "SM_CowHead", "SM_CowLeg", "SM_CowTail", "SM_Pen
                   "SM_Poop", "SM_PoopSplat", "SM_Laptop", "SM_Mop", "SM_Glove", "SM_DuctTape", "SM_Screwdriver",
                   "SM_PolaroidBusted", "SM_Vent", "SM_VentCover", "SM_Flashlight", "SM_Memo", "SM_TapeLight"]
 PEOPLE = ["Plimpton", "Plimpton_Alien", "Gus", "WorkerA", "WorkerA_Alien", "WorkerB", "WorkerB_Alien",
-          "ExecA", "ExecA_Alien", "ExecB", "ExecB_Alien"]
+          "ExecA", "ExecA_Alien", "ExecB", "ExecB_Alien",
+          # night two, the bank: the guards and the Chairman (docs/BANK.md)
+          "GuardA", "GuardA_Alien", "GuardB", "GuardB_Alien", "Chairman", "Chairman_Alien"]
 
 
 def pack_person(src, dst):
@@ -359,11 +383,11 @@ def pack_person(src, dst):
         fh.write(b"NSW1" + struct.pack("<I", len(js)) + js + b"".join(blobs))
 
 
-def copy_assets(level):
+def copy_assets(*levels):
     A = os.path.join(WEB, "assets")
     for sub in ("meshes", "rig", "sounds", "textures"):
         os.makedirs(os.path.join(A, sub), exist_ok=True)
-    meshes = sorted(set(RUNTIME_MESHES) | set(m["mesh"] for m in level["meshes"]))
+    meshes = sorted(set(RUNTIME_MESHES).union(*(set(m["mesh"] for m in lv["meshes"]) for lv in levels)))
     for n in meshes:
         shutil.copyfile(os.path.join(ROOT, "Art", "meshes", n + ".glb"), os.path.join(A, "meshes", n + ".glb"))
     for n in PEOPLE:
@@ -375,11 +399,25 @@ def copy_assets(level):
         for f in os.listdir(src):
             if f.endswith((".wav", ".png")):
                 shutil.copyfile(os.path.join(src, f), os.path.join(A, sub, f))
+    sounds = sorted(f[:-4] for f in os.listdir(os.path.join(A, "sounds")) if f.endswith(".wav"))
+    textures = sorted(f[:-4] for f in os.listdir(os.path.join(A, "textures")) if f.endswith(".png"))
+    used = set(im["tex"] for lv in levels for im in lv["images"]) | set(d["tex"] for lv in levels for d in lv["decals"])
+    missing = sorted(t for t in used if t not in textures)
+    if missing:
+        print("  missing textures:", missing)
+    # the questlines, conversations and contacts (Data/quests, docs/QUESTS.md) are read as-is
+    QD = os.path.join(WEB, "data", "quests")
+    os.makedirs(QD, exist_ok=True)
+    quests = sorted(f for f in os.listdir(os.path.join(ROOT, "Data", "quests")) if f.endswith(".json"))
+    for f in quests:
+        shutil.copyfile(os.path.join(ROOT, "Data", "quests", f), os.path.join(QD, f))
     with open(os.path.join(A, "manifest.json"), "w") as fh:
-        json.dump({"meshes": meshes, "people": PEOPLE}, fh)
+        json.dump({"meshes": meshes, "people": PEOPLE, "sounds": sounds, "textures": textures,
+                   "quests": ["data/quests/" + f for f in quests]}, fh)
     print("assets: %d meshes, %d people" % (len(meshes), len(PEOPLE)))
 
 
 if __name__ == "__main__":
-    lvl = export_level()
-    copy_assets(lvl)
+    plant = export_level("build_plant.py", "plant", "level.json")
+    bank = export_level("build_bank.py", "bank", "bank.json")
+    copy_assets(plant, bank)

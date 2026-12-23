@@ -36,7 +36,7 @@ export function buildLevel(G, L) {
   // ---------------------------------------------------------------- shell boxes, merged per material
   const groups = new Map();
   for (const b of L.boxes) {
-    const isShell = b.label === 'Ceiling' || b.label === 'Floor' || b.label === 'ClosetFloor';
+    const isShell = b.label === 'Ceiling' || b.label === 'Floor' || b.label === 'ClosetFloor' || b.label === 'FloorTop' || b.shape === 'Plane';
     const cast = b.shadow && !isShell && b.label !== 'Beam' && b.label !== 'Seam' && b.label !== 'Line' && b.label !== 'Hazard';
     const key = [b.color, b.grid || 0, b.line || 0, b.grout ? b.grout.join(',') : '', b.glow, b.grime || 0, cast ? 1 : 0, b.shape === 'Sphere' ? 's' : ''].join('|');
     if (!groups.has(key)) groups.set(key, { b, cast, list: [] });
@@ -44,11 +44,15 @@ export function buildLevel(G, L) {
     ueMat(_m, b.loc[0], b.loc[1], b.loc[2], b.rot[0], b.rot[1], b.rot[2], b.scale[0], b.scale[1], b.scale[2]);
     g.applyMatrix4(_m);
     groups.get(key).list.push(g);
-    // collision: upright boxes that stand in the way of a walking person
-    if (b.collide && !isShell && b.rot[0] === 0 && b.rot[2] === 0 && b.rot[1] === 0) {
-      const hx = b.scale[0] * 50, hy = b.scale[1] * 50, hz = b.scale[2] * 50;
-      const z0 = b.loc[2] - hz, z1 = b.loc[2] + hz;
-      if (z0 < 150 && z1 > 25 && (z1 - z0) > 20) col.boxes.push({ x0: b.loc[0] - hx, x1: b.loc[0] + hx, y0: b.loc[1] - hy, y1: b.loc[1] + hy });
+    // collision: upright boxes (any quarter turn). Walls stop a walking person where they overlap the capsule's
+    // height (G.collide); every solid box also blocks sight lines, photos and the Tape Light (G.raycast)
+    const quarter = b.rot[0] === 0 && b.rot[2] === 0 && Math.abs(b.rot[1] / 90 - Math.round(b.rot[1] / 90)) < 1e-3;
+    if (b.collide && quarter) {
+      const turned = Math.abs(Math.round(b.rot[1] / 90)) % 2 === 1;
+      const hx = b.scale[turned ? 1 : 0] * 50, hy = b.scale[turned ? 0 : 1] * 50, hz = b.scale[2] * 50;
+      const box = { x0: b.loc[0] - hx, x1: b.loc[0] + hx, y0: b.loc[1] - hy, y1: b.loc[1] + hy, z0: b.loc[2] - hz, z1: b.loc[2] + hz };
+      G.solids.push(box);
+      if (!isShell && (box.z1 - box.z0) > 20 && b.label !== 'Seam') col.boxes.push(box);
     }
   }
   for (const { b, cast, list } of groups.values()) {
@@ -74,8 +78,8 @@ export function buildLevel(G, L) {
         if (Array.isArray(solid)) {
           const q = Math.round(m.rot[1] / 90) % 2 !== 0;
           const hx = q ? solid[1] : solid[0], hy = q ? solid[0] : solid[1];
-          col.boxes.push({ x0: m.loc[0] - hx, x1: m.loc[0] + hx, y0: m.loc[1] - hy, y1: m.loc[1] + hy });
-        } else col.circles.push({ x: m.loc[0], y: m.loc[1], r: solid });
+          col.boxes.push({ x0: m.loc[0] - hx, x1: m.loc[0] + hx, y0: m.loc[1] - hy, y1: m.loc[1] + hy, z0: m.loc[2], z1: m.loc[2] + 110 });
+        } else col.circles.push({ x: m.loc[0], y: m.loc[1], r: solid, z0: m.loc[2], z1: m.loc[2] + 110 });
       }
     });
     im.name = name;
@@ -155,22 +159,41 @@ export function buildLevel(G, L) {
     } else if (l.type === 'SpotLight') {
       const sl = new THREE.SpotLight(c, l.intensity * K * 0.6, l.attenuation_radius * CM, l.outer_cone_angle * D2R, 0.5, 2);
       v3(l.loc[0], l.loc[1], l.loc[2], sl.position);
-      v3(l.loc[0], l.loc[1], 0, sl.target.position);
+      // aimed along its rotation (the plant's spots all point straight down; the bank's office wash doesn't)
+      const sp = l.rot[0] * D2R, sy = l.rot[1] * D2R;
+      v3(l.loc[0] + Math.cos(sp) * Math.cos(sy) * 100, l.loc[1] + Math.cos(sp) * Math.sin(sy) * 100, l.loc[2] + Math.sin(sp) * 100, sl.target.position);
       scene.add(sl, sl.target);
       G.lights[l.label] = sl;
     }
   }
+  // the soft overhead light's shadow box fits the level's floor slabs (the plant: about 48 x 38 m round (22, -2);
+  // the bank: its marble and its carpet)
+  let fx0 = 1e9, fx1 = -1e9, fy0 = 1e9, fy1 = -1e9, floorM2 = 0;
+  for (const b of L.boxes) {
+    const hx = b.scale[0] * 50, hy = b.scale[1] * 50, hz = b.scale[2] * 50;
+    if (b.shape !== 'Cube' || b.rot[0] || b.rot[1] || b.rot[2] || b.loc[2] + hz > 0.5 || b.loc[2] - hz > -5) continue;
+    fx0 = Math.min(fx0, b.loc[0] - hx); fx1 = Math.max(fx1, b.loc[0] + hx); fy0 = Math.min(fy0, b.loc[1] - hy); fy1 = Math.max(fy1, b.loc[1] + hy);
+    floorM2 += b.scale[0] * b.scale[1];
+  }
+  // the fill below (sky bounce, soft overhead) is tuned on the plant: about 2.8 cd of lamps per square metre of floor.
+  // A level lit more dimly (the bank: about 0.8) gets proportionally less, so its lamps make pools in the dark
+  const lampCd = L.lights.reduce((s, l) => s + (l.type === 'PointLight' || l.type === 'SpotLight' ? l.intensity : 0), 0);
+  const fill = floorM2 > 0 ? Math.min(1, Math.max(0.1, lampCd / floorM2 / 2.8)) : 1;
+  G.lights.fill = fill;
   // the moonlit night outside + bounce: a cool sky / warm floor ambient
-  const hemi = new THREE.HemisphereLight(new THREE.Color(0.62, 0.60, 0.80), new THREE.Color(0.55, 0.47, 0.38), 0.75);
+  const hemi = new THREE.HemisphereLight(new THREE.Color(0.62, 0.60, 0.80), new THREE.Color(0.55, 0.47, 0.38), 0.75 * fill);
   scene.add(hemi);
   G.lights.hemi = hemi;
-  const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.86, 0.68), 1.35);
-  sun.position.set(22 + 3, 30, -2 - 4);
-  sun.target.position.set(22, 0, -2);
+  if (fx0 > fx1) { fx0 = -2000; fx1 = 2000; fy0 = -2000; fy1 = 2000; }
+  const cx = (fx0 + fx1) * 0.5 * CM, cz = (fy0 + fy1) * 0.5 * CM, ex = (fx1 - fx0) * 0.5 * CM + 1, ez = (fy1 - fy0) * 0.5 * CM + 1;
+  G.bounds = { x0: fx0, x1: fx1, y0: fy0, y1: fy1 };
+  const sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.86, 0.68), 1.35 * fill);
+  sun.position.set(cx + 3, 30, cz - 4);
+  sun.target.position.set(cx, 0, cz);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera;
-  sc.left = -24; sc.right = 24; sc.top = 19; sc.bottom = -19; sc.near = 5; sc.far = 40;
+  sc.left = -ex; sc.right = ex; sc.top = ez; sc.bottom = -ez; sc.near = 5; sc.far = 40;
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 5;
   scene.add(sun, sun.target);
   G.lights.sun = sun;

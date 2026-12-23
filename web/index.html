@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Shift</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="game"></div>
+
+<!-- HUD (a port of the Unreal HUD, NSUI.cpp SNSHud) -->
+<div id="hud" hidden>
+  <div id="viewfinder" hidden></div>
+  <div id="topleft">
+    <div id="objective"><div class="obj-head"><span class="dot"></span>NIGHT SHIFT &nbsp;·&nbsp; OBJECTIVE</div><div id="objective-text"></div></div>
+    <div id="questnote" hidden><div class="qn-head">QUEST BOARD</div><div id="questnote-text" class="hand"></div></div>
+  </div>
+  <div id="sneak">
+    <div id="restricted" class="pill red" hidden>RESTRICTED AREA</div>
+    <div id="hiddenpill" class="pill teal" hidden>HIDDEN</div>
+    <div id="eye" hidden><span id="eye-mark">?</span><div class="bar"><div id="eye-fill"></div></div></div>
+  </div>
+  <div id="subtitle" hidden><span id="sub-who"></span><span id="sub-line"></span></div>
+  <div id="crosshair"></div>
+  <div id="under">
+    <div id="prompt" hidden><span id="prompt-key" class="key dark">E</span><span id="prompt-text"></span></div>
+    <div id="meter" hidden><div id="meter-label"></div><div class="bar"><div id="meter-fill"></div></div></div>
+  </div>
+  <div id="toasts"></div>
+  <div id="hotbar"></div>
+  <div id="photopop" hidden><img id="photopop-img" alt=""><div id="photopop-cap"></div></div>
+  <div id="flash"></div>
+  <div id="black"><div id="black-text" class="hand"></div></div>
+  <div id="jobend" class="endcard"><div class="end-title" id="jobend-title"></div><div class="end-line" id="jobend-line"></div><div class="end-sub" id="jobend-f"></div><div class="end-foot">They're watching. So are we. &nbsp;-&nbsp; Night Shift demo</div></div>
+  <div id="nightend" class="endcard"><div class="end-title">END OF NIGHT ONE</div><div class="end-line" id="nightend-f"></div><div class="end-foot">They're watching. So are we. &nbsp;—&nbsp; Night Shift demo</div><div class="end-next hand" id="nightend-next">Night two: Unity Savings &amp; Loan...</div></div>
+</div>
+
+<!-- overlays -->
+<div id="laptop" class="modal" hidden></div>
+<div id="rps" class="modal" hidden></div>
+<div id="board" hidden></div>
+<div id="grate" hidden></div>
+
+<div id="loading">
+  <div class="title">NIGHT SHIFT</div>
+  <div class="sub">a demo</div>
+  <div id="load-bar"><div id="load-fill"></div></div>
+  <div id="load-text">Loading the plant...</div>
+</div>
+<div id="start" hidden>
+  <div class="title">NIGHT SHIFT</div>
+  <div class="sub">The aliens took over politely. You're the night janitor.</div>
+  <button id="start-btn" type="button">Clock in</button>
+  <div class="keys">
+    <div><b>WASD</b> move &nbsp; <b>Mouse</b> look &nbsp; <b>Shift</b> run &nbsp; <b>Space</b> jump &nbsp; <b>C</b> crouch</div>
+    <div><b>E</b> use / talk / take &nbsp; <b>Left click</b> mop, snap a photo, stick a light</div>
+    <div><b>1</b> mop &nbsp; <b>2</b> Polaroid &nbsp; <b>3</b> Tape Light &nbsp; <b>4</b> empty hands &nbsp; <b>Esc</b> pause</div>
+  </div>
+  <div class="note">Desktop with a mouse and keyboard. Sound on.</div>
+</div>
+<div id="paused" hidden>
+  <div class="title">PAUSED</div>
+  <div class="sub">Click anywhere to keep working.</div>
+  <div class="settings" id="settings">
+    <label>Mouse speed <input id="set-sens" type="range" min="0.03" max="0.3" step="0.005"></label>
+    <label><input id="set-outline" type="checkbox"> Ink outlines</label>
+  </div>
+</div>
+<div id="touch" hidden>
+  <div class="title">NIGHT SHIFT</div>
+  <div class="sub">This demo needs a keyboard and a mouse. Try it on a computer.</div>
+</div>
+<div id="error" hidden></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

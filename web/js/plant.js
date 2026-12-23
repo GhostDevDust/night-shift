@@ -1,10 +1,31 @@
 // The plant's machinery and animals: a port of NSPlant.cpp (cows, pens, claw, grinder, mixer, vats, can line, messes).
 import { THREE, CM, D2R, clamp, lerp, smooth, back, finterp, angInterp, yawOf, rand, randInt, randInCircle, setUE, ueMat, ueQuat, v3,
-  mesh, instanced, flatMat, hexLin, SHAPES, audio } from './core.js';
+  mesh, model, instanced, flatMat, hexLin, SHAPES, audio } from './core.js';
 
-const _a = new THREE.Matrix4(), _b = new THREE.Matrix4(), _c = new THREE.Matrix4(), _d = new THREE.Matrix4();
+const _a = new THREE.Matrix4(), _b = new THREE.Matrix4(), _c = new THREE.Matrix4(), _d = new THREE.Matrix4(), _h = new THREE.Matrix4();
 const LEG_SOCK = [[55, -28, 65], [55, 28, 65], [-55, -28, 65], [-55, 28, 65]];
 const MOOS = ['S_Moo0', 'S_Moo1', 'S_Moo2'];
+/** Things only the Polaroid sees (cow 221's transmitter) live on this layer: G.photoCam renders it, the eye doesn't. */
+export const LENS_LAYER = 5;
+
+// ear tags: the numbers are drawn into one atlas (8 x 8 slots of 128 x 64 px), one slot per living cow
+const TAG_COLS = 8, TAG_ROWS = 8;
+function tagNumberGeometry() {
+  // a 10 x 5 cm card facing the cow's +X (the number reads from in front of her), like the UTextRenderComponent
+  const g = new THREE.BufferGeometry(), hw = 5 * CM, hh = 2.5 * CM;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, hh, hw, 0, -hh, hw, 0, -hh, -hw, 0, hh, -hw], 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 1, 1], 2));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  return g;
+}
+
+/** FRandomStream: the pens hand out ear tags from a seeded stream (2210), so the numbers match the Unreal build. */
+class RandomStream {
+  constructor(seed) { this.seed = seed >>> 0; }
+  frac() { this.seed = (Math.imul(this.seed, 196314165) + 907633515) >>> 0; return Math.fround((this.seed >>> 9) / 8388608); }
+  randRange(min, max) { const r = max - min + 1; return min + (r > 0 ? Math.min(Math.trunc(Math.fround(this.frac() * r)), r - 1) : 0); }
+}
 
 // ================================================================================================ cows
 /** All cows are drawn as instances of the four cow parts (one draw call per part and material). */
@@ -15,6 +36,32 @@ export class Herd {
     this.head = instanced('SM_CowHead', cap, false);
     this.tail = instanced('SM_CowTail', cap, false);
     this.leg = instanced('SM_CowLeg', cap * 4, false);
+    // a yellow ear tag hanging off each cow's right ear, her number facing forward (NSPlant.cpp ANSCow::OnConstruction)
+    this.tag = new THREE.InstancedMesh(SHAPES.Cube, flatMat({ color: 'FFD23F' }), cap);
+    this.tag.frustumCulled = false; this.tag.castShadow = false; this.tag.receiveShadow = true;
+    this.tag.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.tagCanvas = document.createElement('canvas'); this.tagCanvas.width = 128 * TAG_COLS; this.tagCanvas.height = 64 * TAG_ROWS;
+    this.tagTex = new THREE.CanvasTexture(this.tagCanvas); this.tagTex.colorSpace = THREE.SRGBColorSpace; this.tagTex.anisotropy = 4;
+    const tg = tagNumberGeometry();
+    this.tagSlot = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+    this.tagSlot.setUsage(THREE.DynamicDrawUsage);
+    tg.setAttribute('aSlot', this.tagSlot);
+    const tm = new THREE.MeshLambertMaterial({ map: this.tagTex, alphaTest: 0.35 });
+    tm.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSlot;')
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+          #ifdef USE_MAP
+          vMapUv = (vMapUv + vec2(mod(aSlot, ${TAG_COLS}.0), ${TAG_ROWS - 1}.0 - floor(aSlot / ${TAG_COLS}.0))) / vec2(${TAG_COLS}.0, ${TAG_ROWS}.0);
+          #endif`);
+    };
+    tm.customProgramCacheKey = () => 'nscowtag';
+    this.tagText = new THREE.InstancedMesh(tg, tm, cap);
+    this.tagText.frustumCulled = false; this.tagText.castShadow = false;
+    this.tagText.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.slots = new Array(TAG_COLS * TAG_ROWS).fill(null);
+    this.wire = null; this.wiredCow = null;
+    if (G.photoCam) G.photoCam.layers.enable(LENS_LAYER);
+    G.scene.add(this.tag, this.tagText);
     // soft blob shadows (42 cows in real shadow maps would cost more than they are worth)
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 4, 32, 32, 31);
@@ -30,15 +77,51 @@ export class Herd {
   spawn(loc, yaw, opts = {}) {
     const cow = new Cow(this.G, loc, yaw, opts);
     this.cows.push(cow);
+    // her number goes in a free slot of the tag atlas
+    cow.slot = this.slots.indexOf(null);
+    if (cow.slot >= 0) { this.slots[cow.slot] = cow; this.drawTag(cow.slot, cow.tag); }
+    if (cow.wired && !this.wire) this.buildWire();
+    if (cow.wired) this.wiredCow = cow;
     return cow;
+  }
+  drawTag(slot, n) {
+    const c = this.tagCanvas.getContext('2d'), x = (slot % TAG_COLS) * 128, y = Math.floor(slot / TAG_COLS) * 64;
+    c.clearRect(x, y, 128, 64);
+    c.save();
+    c.beginPath(); c.rect(x, y, 128, 64); c.clip();
+    c.font = 'bold 66px "Segoe UI", Roboto, Arial, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = 'rgb(40, 34, 30)';
+    c.fillText(String(n), x + 64, y + 35, 124);
+    c.restore();
+    this.tagTex.needsUpdate = true;
+  }
+  /** A transmitter strapped behind her horns: the lens sees it, nobody else does (bVisibleInSceneCaptureOnly). */
+  buildWire() {
+    const g = this.wire = new THREE.Group();
+    g.matrixAutoUpdate = false;
+    const lit = (c, glow) => new THREE.MeshLambertMaterial({ color: c, emissive: glow ? c : 0x000000, emissiveIntensity: glow || 0 });
+    const part = (shape, x, y, z, sx, sy, sz, mat) => {
+      const m = new THREE.Mesh(SHAPES[shape], mat); setUE(m, x, y, z, 0, 0, 0, sx, sy, sz);
+      m.layers.set(LENS_LAYER); m.castShadow = false; g.add(m); return m;
+    };
+    part('Cube', 24, 0, 45, 0.22, 0.18, 0.11, lit(hexLin('3A3A48')));
+    part('Sphere', 35.5, -4, 46, 0.035, 0.035, 0.035, lit(new THREE.Color(0.1, 1, 0.3), 4));
+    part('Sphere', 35.5, 4, 46, 0.035, 0.035, 0.035, lit(new THREE.Color(1, 0.7, 0.1), 4));
+    part('Cylinder', 20, -5, 78, 0.035, 0.035, 0.58, lit(hexLin('2B2B35')));
+    part('Sphere', 20, -5, 109, 0.12, 0.12, 0.12, lit(new THREE.Color(1, 0.05, 0.05), 0.9));
+    part('Cylinder', 22, 8, 58, 0.16, 0.16, 0.025, lit(hexLin('C8CCD4')));
+    g.visible = false;
+    this.G.scene.add(g);
   }
   tick(dt) {
     let n = 0;
     for (let i = this.cows.length - 1; i >= 0; i--) {
       const c = this.cows[i];
       c.tick(dt);
-      if (c.dead) this.cows.splice(i, 1);
+      if (c.dead) { this.cows.splice(i, 1); if (c.slot >= 0 && this.slots[c.slot] === c) this.slots[c.slot] = null; }
     }
+    if (this.wire) this.wire.visible = false;
     for (const c of this.cows) {
       if (n >= this.cap) break;
       const s = c.scale;
@@ -46,7 +129,12 @@ export class Herd {
       ueMat(_b, 0, 0, c.bodyLift, 0, 0, c.bodyRoll, 1, 1 + c.breath * 0.008, 1 + c.breath * 0.014);
       _c.multiplyMatrices(_a, _b);
       this.body.setMatrixAt(n, _c);
-      this.head.setMatrixAt(n, _d.multiplyMatrices(_c, ueMat(_b, 80, 0, 115, c.headPitch, c.headYaw, c.headRoll)));
+      _h.multiplyMatrices(_c, ueMat(_b, 80, 0, 115, c.headPitch, c.headYaw, c.headRoll));
+      this.head.setMatrixAt(n, _h);
+      this.tag.setMatrixAt(n, _d.multiplyMatrices(_h, ueMat(_b, 38, 40, 9, 0, 0, -10, 0.012, 0.1, 0.08)));
+      this.tagText.setMatrixAt(n, _d.multiplyMatrices(_h, ueMat(_b, 38.9, 40, 9, 0, 0, -10)));
+      this.tagSlot.array[n] = c.slot >= 0 ? c.slot : 0;
+      if (c.wired && this.wire) { this.wire.matrix.copy(_h); this.wire.matrixWorldNeedsUpdate = true; this.wire.visible = true; }
       this.tail.setMatrixAt(n, _d.multiplyMatrices(_c, ueMat(_b, -88, 0, 118, c.tailPitch, c.tailYaw, 0)));
       for (let k = 0; k < 4; k++) {
         const L = LEG_SOCK[k];
@@ -57,14 +145,27 @@ export class Herd {
       this.blob.setMatrixAt(n, _b);
       n++;
     }
-    for (const m of [this.body, this.head, this.tail, this.blob]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+    for (const m of [this.body, this.head, this.tail, this.blob, this.tag, this.tagText]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+    this.tagSlot.needsUpdate = true;
     this.leg.count = n * 4; this.leg.instanceMatrix.needsUpdate = true;
   }
+}
+
+let _bodyBox = null;
+/** SM_CowBody's box in Unreal units (cm, X forward, Z up). */
+function cowBodyBox() {
+  if (_bodyBox) return _bodyBox;
+  const b = model('SM_CowBody').geometry.boundingBox;
+  _bodyBox = { min: [b.min.x / CM, b.min.z / CM, b.min.y / CM], max: [b.max.x / CM, b.max.z / CM, b.max.y / CM] };
+  return _bodyBox;
 }
 
 export class Cow {
   constructor(G, loc, yaw, o) {
     this.G = G; this.loc = loc.slice(); this.yaw = yaw; this.roll = 0; this.scale = o.pop ? 0.01 : 1;
+    // the number on her ear tag (0: pick one); quests ask for her as "cow:<n>". Kept: never goes on the line.
+    this.tag = o.tag > 0 ? o.tag : randInt(100, 399);
+    this.keep = !!o.keep; this.wired = !!o.wired; this.slot = -1;
     this.state = o.loose ? 'Loose' : 'Penned';
     this.wanderRadius = o.wanderRadius || 350;
     this.phase = rand(0, 20); this.T = this.phase; this.eatT = rand(0, 8);
@@ -77,6 +178,18 @@ export class Cow {
     this.legPitch = [0, 0, 0, 0]; this.legRoll = [0, 0, 0, 0];
   }
   setHome(h) { this.home = h.slice(); this.wanderTarget = h.slice(); }
+  /** Actor tags, like the Unreal cow's "cow:<n>" (quest photo leads look these up). */
+  get tags() { return ['cow:' + this.tag]; }
+  /** GetActorBounds(true): only the body collides, so it's the body's box (turned with her, as an axis-aligned box). */
+  bounds() {
+    const B = cowBodyBox(), s = this.scale, c = Math.cos(this.yaw * D2R), sn = Math.sin(this.yaw * D2R);
+    const lx = (B.min[0] + B.max[0]) * 0.5, ly = (B.min[1] + B.max[1]) * 0.5, lz = (B.min[2] + B.max[2]) * 0.5;
+    const ex = (B.max[0] - B.min[0]) * 0.5, ey = (B.max[1] - B.min[1]) * 0.5, ez = (B.max[2] - B.min[2]) * 0.5;
+    return {
+      origin: [this.loc[0] + (lx * c - ly * sn) * s, this.loc[1] + (lx * sn + ly * c) * s, this.loc[2] + (lz + this.bodyLift) * s],
+      ext: [(Math.abs(c) * ex + Math.abs(sn) * ey) * s, (Math.abs(sn) * ex + Math.abs(c) * ey) * s, ez * s],
+    };
+  }
   poseLegs(swing, flail) {
     for (let i = 0; i < 4; i++) {
       const side = (i === 0 || i === 3) ? 1 : -1;
@@ -191,14 +304,34 @@ export class Pens {
     }
     rails.instanceMatrix.setUsage(THREE.StaticDrawUsage); troughs.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     G.scene.add(rails, troughs);
+    // the one head office wants kept off the line (data/quests/cow221.json): her ear tag and stall
+    const P = def.props;
+    this.keepTag = P.keep_tag === undefined ? 221 : P.keep_tag;
+    this.keepRow = P.keep_row === undefined ? 2 : P.keep_row;
+    this.keepCol = P.keep_col === undefined ? 10 : P.keep_col;
+    this.keepWired = P.keep_wired === undefined ? true : !!P.keep_wired;
+    this.usedTags = new Set(); this.tagRng = new RandomStream(2210);
     this.stalls = [];
     for (let R = 0; R < this.rows; R++) for (let C = 0; C < this.cols; C++) {
       const loc = this.stallLoc(R, C);
-      this.stalls.push({ loc, cow: this.spawnCow(loc, false), empty: 0, reserved: false });
+      const keep = this.keepTag > 0 && R === clamp(this.keepRow, 0, this.rows - 1) && C === clamp(this.keepCol, 0, this.cols - 1);
+      this.stalls.push({ loc, cow: this.spawnCow(loc, false, keep ? this.keepTag : 0, keep), empty: 0, reserved: false });
     }
   }
   stallLoc(R, C) { return [this.loc[0] + C * this.stallWidth + this.stallWidth * 0.5, this.loc[1] - (R * this.rowPitch + 190), 0]; }
-  spawnCow(loc, pop) { return this.G.herd.spawn(loc, 90 + rand(-4, 4), { pop }); }
+  /** Three digits, never the kept cow's, no repeats while there are numbers left. */
+  nextTag() {
+    for (let i = 0; i < 500; i++) {
+      const n = this.tagRng.randRange(100, 399);
+      if (n === this.keepTag || this.usedTags.has(n)) continue;
+      this.usedTags.add(n);
+      return n;
+    }
+    return this.tagRng.randRange(400, 999);
+  }
+  spawnCow(loc, pop, tag = 0, keep = false) {
+    return this.G.herd.spawn(loc, 90 + rand(-4, 4), { pop, tag: tag > 0 ? tag : this.nextTag(), keep, wired: keep && this.keepWired });
+  }
   tick(dt) {
     for (const s of this.stalls) {
       const gone = !s.cow || s.cow.dead || s.cow.state !== 'Penned';
@@ -209,12 +342,13 @@ export class Pens {
   }
   reserveStall(row, col) {
     const s = this.stalls[clamp(row, 0, this.rows - 1) * this.cols + clamp(col, 0, this.cols - 1)];
+    if (s.cow && !s.cow.dead && s.cow.keep) return s.loc.slice();
     if (s.cow && !s.cow.dead && s.cow.state === 'Penned') s.cow.destroy();
     s.reserved = true;
     return s.loc.slice();
   }
   pickCow() {
-    const ok = this.stalls.filter((s) => s.cow && !s.cow.dead && s.cow.state === 'Penned' && s.cow.scale > 0.99);
+    const ok = this.stalls.filter((s) => s.cow && !s.cow.dead && !s.cow.keep && s.cow.state === 'Penned' && s.cow.scale > 0.99);
     return ok.length ? ok[randInt(0, ok.length - 1)].cow : null;
   }
 }
@@ -531,6 +665,8 @@ export class Poop {
     G.scene.add(this.root);
   }
   isClean() { return this.dirt <= 0; }
+  /** Cleaned on an earlier visit: no pile, no prize, nothing counted. */
+  cleanQuietly() { this.dirt = 0; this.sparkle = 99; this.hasPrize = false; }
   scrub(dt) {
     if (this.dirt <= 0) return;
     this.dirt = Math.max(0, this.dirt - dt / 2.4);
@@ -540,6 +676,7 @@ export class Poop {
     this.sudsAmt = Math.min(1, this.sudsAmt + dt * 4);
     if (this.dirt <= 0) {
       this.sparkle = 0;
+      this.G.carry.markGone(this.G, this);
       audio.play2D('S_Sparkle', 0.8);
       this.G.story.onMessCleaned();
       this.G.story.toast('Sparkling!', '#b3f2ff', 2);

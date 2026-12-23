@@ -1,4 +1,6 @@
-// The demo's story state (a port of UNSStory): objective stage, inventory, crafting, mail, photos, The Underground.
+// The story state (a port of UNSStory, NSStory.cpp): objective stage, inventory, gear, mail, photos, the Underground
+// feed, and the fields stealth jobs write for the HUD. One Story lives for the whole session and carries between
+// buildings (the plant, the bank). Toast colours are Unreal linear colours [r, g, b]; the HUD converts them.
 import { audio } from './core.js';
 
 export const Stage = { CheckLaptop: 0, RockPaper: 1, GrabMop: 2, CleanMess: 3, BackToCloset: 4, CraftCamera: 5, EquipCamera: 6, PhotoBoss: 7, PostIt: 8, Done: 9 };
@@ -10,23 +12,28 @@ const ITEM_NAMES = {
   MopDriver: 'Mop-Driver', TapeLight: 'Tape Light',
 };
 const TOOL_NAMES = { Mop: 'Mop', MopDriver: 'Mop-Driver', Polaroid: 'Polaroid', TapeLight: 'Tape Light', None: 'Empty hands' };
-const YELLOW = '#ffd94d', GREEN = '#b3ff99', BLUE = '#99e6ff';
+const YELLOW = [1, 0.85, 0.3], GREEN = [0.7, 1, 0.6], BLUE = [0.6, 0.9, 1];
 
 export class Story {
-  constructor() {
+  constructor(G) {
+    this.G = G;
     this.stage = Stage.CheckLaptop;
     this.messTotal = 3; this.messCleaned = 0;
-    this.toasts = [];
+    this.toasts = []; this.pauseToasts = false;
     this.items = {};
     this.owned = new Set();
     this.equipped = Tool.None;
     this.inbox = [];
-    this.photos = [];      // { url, alien, posted }
+    this.photos = [];      // { url, alien, posted, caption }
     this.posts = [];       // { photo, caption, age, likes }
     this.followers = 0; this.followerAccum = 0;
     this.flashT = 0; this.showPhoto = -1; this.showPhotoT = 0;
     this.gusGone = false;
-    this.doneT = 0;
+    this.doneT = 0; this.travelled = false; this.endSeen = false;
+    // stealth jobs (the mission writes these every frame for the HUD)
+    this.missionObjective = ''; this.detect = 0; this.trespass = false; this.hiddenNow = false; this.caughtNow = false;
+    this.blackout = 0; this.travelBlack = 0;
+    this.endTitle = ''; this.endLine = ''; this.endT = -1;
     this.changed = 1;      // bumped whenever the laptop should redraw
     this.recipes = [
       { out: 'Polaroid', tool: Tool.Polaroid, in: ['BustedPolaroid', 'DuctTape'], blurb: 'Tape the cracked case shut. The lens still works... and it sees more than it should.', needTool: Tool.None, replaces: false },
@@ -50,9 +57,10 @@ export class Story {
   }
 
   tick(dt) {
-    for (let i = this.toasts.length - 1; i >= 0; i--) { this.toasts[i].time -= dt; if (this.toasts[i].time <= 0) this.toasts.splice(i, 1); }
+    if (!this.pauseToasts) for (let i = this.toasts.length - 1; i >= 0; i--) { this.toasts[i].time -= dt; if (this.toasts[i].time <= 0) this.toasts.splice(i, 1); }
     this.flashT = Math.max(0, this.flashT - dt);
     if (this.showPhotoT > 0) { this.showPhotoT -= dt; if (this.showPhotoT <= 0) this.showPhoto = -1; }
+    // the underground grows while there are posts out there
     for (const p of this.posts) {
       p.age += dt;
       const rate = this.photos[p.photo] && this.photos[p.photo].alien ? 2.2 : 0.3;
@@ -60,7 +68,15 @@ export class Story {
       this.followerAccum += rate * dt * Math.max(0.2, 1.5 - p.age / 60);
     }
     while (this.followerAccum >= 1) { this.followerAccum -= 1; this.followers++; }
-    if (this.stage === Stage.Done) this.doneT += dt;
+    if (this.stage === Stage.Done && !this.endSeen) {
+      this.doneT += dt;
+      // night one's over: on to night two, the bank
+      if (this.doneT > 13 && !this.travelled && this.G && this.G.hasLevel('bank')) {
+        this.travelled = true;
+        this.G.travel('bank');
+      }
+    }
+    if (this.endT >= 0) this.endT += dt;
   }
 
   setStage(s) {
@@ -88,6 +104,7 @@ export class Story {
   }
 
   objectiveText() {
+    if (this.missionObjective) return this.missionObjective;
     switch (this.stage) {
       case Stage.CheckLaptop: return 'Check your laptop';
       case Stage.RockPaper: return 'Settle who mops: talk to Gus';
@@ -107,7 +124,7 @@ export class Story {
     if (this.messCleaned >= this.messTotal && this.stage === Stage.CleanMess) this.setStage(Stage.BackToCloset);
   }
 
-  toast(text, color = '#ffffff', seconds = 4) {
+  toast(text, color = [1, 1, 1], seconds = 4) {
     this.toasts.push({ text, time: seconds, color });
     if (this.toasts.length > 4) this.toasts.shift();
   }
@@ -116,7 +133,7 @@ export class Story {
     this.items[id] = (this.items[id] || 0) + n;
     this.changed++;
     audio.play2D('S_Pickup', 0.7);
-    this.toast('+ ' + Story.itemName(id), '#ccffcc', 3);
+    this.toast('+ ' + Story.itemName(id), [0.8, 1, 0.8], 3);
     if (id === 'Memo') {
       this.mail('(found in a vent)', 'PERSONNEL - LINE 3 - DO NOT CIRCULATE',
         'Monthly intake:\n  Product: 11,940 head\n  Personnel transfers to Line 3: 6\n\n' +
@@ -146,7 +163,7 @@ export class Story {
     const r = this.recipes[i];
     if (!r) return false;
     if (r.needTool !== Tool.None && !this.owned.has(r.needTool)) return false;
-    if (r.tool !== Tool.None && this.owned.has(r.tool)) return false;
+    if (r.tool !== Tool.None && this.owned.has(r.tool)) return false;   // already have it
     return r.in.every((k) => (this.items[k] || 0) > 0);
   }
 
@@ -163,7 +180,7 @@ export class Story {
       }
     }
     this.changed++;
-    this.toast('Crafted: ' + Story.itemName(r.out), '#ccffcc', 3);
+    this.toast('Crafted: ' + Story.itemName(r.out), [0.8, 1, 0.8], 3);
     audio.play2D('S_Pickup', 0.7, 1.3);
     if (r.tool === Tool.Polaroid && this.stage <= Stage.CraftCamera) this.setStage(Stage.EquipCamera);
     return true;
@@ -182,7 +199,7 @@ export class Story {
       this.followerAccum += 3;
       if (this.stage === Stage.PostIt) this.setStage(Stage.Done);
     }
-    this.toast('Posted to The Underground', '#99ff99');
+    this.toast('Posted to The Underground', [0.6, 1, 0.6]);
     audio.play2D('S_Sparkle', 0.6, 1.2);
   }
 }
