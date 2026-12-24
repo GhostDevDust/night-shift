@@ -101,4 +101,4 @@ The level is code: `Tools/build_street.py` (run `Tools/street.ps1`). Meshes: `To
 `gen_meshes.py`). Signs and posters: `Tools/make_street_art.py`.
 
 Test commands: `ns.Street`, `ns.Tail <beat id or index>|evidence|state`, `ns.Blend`, `ns.Ladder [up|down]`,
-`ns.Aim 1|0`, plus `ns.Blind 1|0` (nobody sees you, Sterling included), `ns.Job brief`, `ns.Who <name> [dist]`.
+`ns.Aim 1|0`, `ns.Follow <cm>|0` (an autopilot that tails him at that distance and freezes when he looks back: for end-to-end runs), plus `ns.Blind 1|0` (nobody sees you, Sterling included), `ns.Job brief`, `ns.Who <name> [dist]`.

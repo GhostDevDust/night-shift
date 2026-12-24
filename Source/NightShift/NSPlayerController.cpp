@@ -595,6 +595,11 @@ static FAutoConsoleCommandWithWorldAndArgs GNsTail(TEXT("ns.Tail"), TEXT("ns.Tai
 		T->JumpTo(B);
 	}));
 
+static FAutoConsoleCommandWithWorldAndArgs GNsFollow(TEXT("ns.Follow"), TEXT("ns.Follow <cm>|0: walk behind whoever you're tailing at this distance, freezing when he looks back (testing)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (ANSTailJob* T = ANSTailJob::GetTail(W ? W->GetFirstPlayerController() : nullptr)) T->AutoFollow = Args.Num() > 0 ? FCString::Atof(*Args[0]) : 1500.f;
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs GNsBlend(TEXT("ns.Blend"), TEXT("ns.Blend: use the nearest blend-in spot (phone booth, bench, window), or stop"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		ANSPlayerController* PC = FirstPC(W);

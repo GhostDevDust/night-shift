@@ -12,6 +12,8 @@
 #include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -822,6 +824,41 @@ void ANSTailJob::UpdateHud(ANSCharacter* J)
 	if (Step == ENSMissionStep::GetIn) S->Detect = FMath::Max(S->Detect, Suspicion);
 }
 
+void ANSTailJob::TickAutoFollow(float Dt, ANSCharacter* J)
+{
+	ANSSupervisor* T = Tgt.Get();
+	if (AutoFollow <= 0.f || !J || !T || J->bInputLocked || FailT >= 0.f || IsCaughtNow() || !bOnStreet) return;
+	if (J->IsBlending()) J->StopBlending();
+	// where to be: in the stakeout, at the end of the alley; otherwise AutoFollow behind him
+	FVector Goal = T->GetActorLocation();
+	float Keep = AutoFollow;
+	if (bStakeout) { Goal = FVector(7300.f, 2850.f, 0.f); Keep = 40.f; }
+	Goal.Z = J->GetActorLocation().Z - 90.f;
+	const float D = FVector::Dist2D(J->GetActorLocation(), Goal);
+	// look at him (so the screenshots see what you'd see)
+	if (AController* C = J->GetController())
+	{
+		const FVector Eye = J->GetActorLocation() + FVector(0, 0, 66.f);
+		const FVector At = T->GetActorLocation() + FVector(0, 0, T->HeadTop() * 0.75f);
+		C->SetControlRotation(FMath::RInterpTo(C->GetControlRotation(), (At - Eye).Rotation(), Dt, 4.f));
+	}
+	if (IsLookingBack() || D < Keep) return;          // freeze while he looks round
+	AutoPathT -= Dt;
+	if (AutoPathT <= 0.f || AutoPath.Num() == 0)
+	{
+		AutoPathT = 0.5f;
+		AutoPath.Reset();
+		if (UNavigationPath* P = UNavigationSystemV1::FindPathToLocationSynchronously(this, J->GetActorLocation() - FVector(0, 0, 88.f), Goal))
+		{
+			for (int32 i = 1; i < P->PathPoints.Num(); ++i) AutoPath.Add(P->PathPoints[i]);
+		}
+		if (AutoPath.Num() == 0) AutoPath.Add(Goal);
+	}
+	while (AutoPath.Num() > 1 && FVector::Dist2D(AutoPath[0], J->GetActorLocation()) < 60.f) AutoPath.RemoveAt(0);
+	const FVector Dir = (AutoPath[0] - J->GetActorLocation()).GetSafeNormal2D();
+	J->AddMovementInput(Dir, FMath::Clamp((D - Keep) / 400.f, 0.25f, 0.6f));
+}
+
 void ANSTailJob::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -870,5 +907,6 @@ void ANSTailJob::Tick(float Dt)
 		if (S) { S->Blackout = Black; S->BlackoutText = FailWhy; S->bCaughtNow = true; }
 		if (FailT > 2.1f) { FailT = -1.f; if (S) { S->Blackout = 0.f; S->bCaughtNow = false; } }
 	}
+	TickAutoFollow(Dt, J);
 	UpdateHud(J);
 }

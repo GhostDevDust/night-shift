@@ -160,6 +160,9 @@ public:
 	bool IsLookingBack() const { return (Stage == EBeatStage::Checking && StageT < CheckTurnAt) || LoopCheckT > 0.f || IsMirror(); }
 	bool IsMirror() const { return Stage == EBeatStage::Holding && Beats.IsValidIndex(Beat) && Beats[Beat].bMirror; }
 	bool HasEvidence() const;
+	/** Testing (ns.Follow): walk the janitor along behind him at about this distance, standing still whenever he
+	 *  looks back; in the stakeout, wait at the end of the alley. 0 = off. */
+	float AutoFollow = 0.f;
 	/** Testing: start the route from this beat (index or id). */
 	void JumpTo(int32 B);
 	int32 FindBeat(const FString& Id) const;
@@ -200,4 +203,7 @@ private:
 	int32 RestartBeat() const;
 	void ClearTags(bool bAll);
 	void UpdateHud(ANSCharacter* J);
+	void TickAutoFollow(float Dt, ANSCharacter* J);
+	float AutoPathT = 0.f;
+	TArray<FVector> AutoPath;
 };
