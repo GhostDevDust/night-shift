@@ -148,6 +148,10 @@ void ANSCharacter::BuildInput()
 	IMC->MapKey(IA_Tool2, EKeys::Two);
 	IMC->MapKey(IA_Tool3, EKeys::Three);
 	IMC->MapKey(IA_Holster, EKeys::Four);
+	IMC->MapKey(IA_Tool1, EKeys::Gamepad_DPad_Left);	// the d-pad picks tools on a controller (same as the web build)
+	IMC->MapKey(IA_Tool2, EKeys::Gamepad_DPad_Up);
+	IMC->MapKey(IA_Tool3, EKeys::Gamepad_DPad_Right);
+	IMC->MapKey(IA_Holster, EKeys::Gamepad_DPad_Down);
 	IMC->MapKey(IA_Crouch, EKeys::C);
 	IMC->MapKey(IA_Crouch, EKeys::LeftControl);
 	IMC->MapKey(IA_Crouch, EKeys::Gamepad_RightThumbstick);

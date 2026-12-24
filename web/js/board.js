@@ -715,8 +715,8 @@ class BoardScreen {
       <div class="blank hand" hidden>Nothing up here yet.<br>Keep your ears open out on the floor.</div>
       <div class="detail" hidden><div class="d-top"><div class="d-text hand"></div><div class="d-quest"></div></div>
         <div class="d-detail"></div><div class="d-passed" hidden>Passed down the grate to the Underground.</div></div>
-      <div class="status" hidden><span class="s hand"></span><span class="kp"><span class="key light">Space</span>hurry up</span></div>
-      <div class="keys"><span class="kp"><span class="key light">Click / A D</span>look closer</span><span class="kp"><span class="key light">Esc</span>hang the painting back</span></div>`;
+      <div class="status" hidden><span class="s hand"></span><span class="kp"><span class="key light"><span class="kb-only">Space</span><span class="pad-only">A</span></span>hurry up</span></div>
+      <div class="keys"><span class="kp"><span class="key light"><span class="kb-only">Click / A D</span><span class="pad-only">&larr; &rarr;</span></span>look closer</span><span class="kp"><span class="key light"><span class="kb-only">Esc</span><span class="pad-only">B</span></span>hang the painting back</span></div>`;
     const q = (s) => R.querySelector(s);
     this.e = { items: q('.q-items'), banner: q('.banner'), blank: q('.blank'), detail: q('.detail'), dText: q('.d-text'), dQuest: q('.d-quest'),
       dDetail: q('.d-detail'), dPassed: q('.d-passed'), status: q('.status'), statusText: q('.status .s') };

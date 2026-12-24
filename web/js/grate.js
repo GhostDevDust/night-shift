@@ -343,7 +343,7 @@ class GrateScreen {
       h = `<div class="g-who">${esc(Q ? Q.speakerName(C, 0) : 'Mole')}</div>
         <div class="g-say small g-where">Where to? Down here it's all one place. Stay close and mind the drop.</div>
         <div class="g-cards">${btns}</div>
-        <div class="g-btns"><button class="btn grey" data-back>Never mind.&nbsp;&nbsp; [Esc]</button></div>`;
+        <div class="g-btns"><button class="btn grey" data-back>Never mind.&nbsp;&nbsp; <span class="kb-only">[Esc]</span><span class="pad-only">[B]</span></button></div>`;
     } else {
       if (this.note) h += `<div class="g-note hand">${esc(this.note)}</div>`;
       if (this.menuCards.length === 0) {
@@ -359,8 +359,8 @@ class GrateScreen {
         h += '</div>';
       }
       // the tunnels, once there's somewhere else to go
-      h += `<div class="g-btns">${this.elsewhere() ? '<button class="btn sewer" data-tunnels>Take the tunnels...&nbsp;&nbsp; [T]</button>' : ''}
-        <button class="btn grey" data-close>That's all. Back to work.&nbsp;&nbsp; [Esc]</button></div>`;
+      h += `<div class="g-btns">${this.elsewhere() ? '<button class="btn sewer" data-tunnels>Take the tunnels...&nbsp;&nbsp; <span class="kb-only">[T]</span></button>' : ''}
+        <button class="btn grey" data-close>That's all. Back to work.&nbsp;&nbsp; <span class="kb-only">[Esc]</span><span class="pad-only">[B]</span></button></div>`;
     }
     this.body.innerHTML = h;
     const on = (sel, fn) => this.body.querySelectorAll(sel).forEach((b) => { b.onclick = (e) => { e.stopPropagation(); fn(b); }; });

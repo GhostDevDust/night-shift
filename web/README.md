@@ -36,7 +36,12 @@ Play it locally: `python Tools/export_web.py` (once, and after the level or the 
 | `js/registry.js` | how features plug in: actor types by Unreal class name, hooks |
 
 Not ported: the `ns.*` console commands (the test hooks are `window.ns` in `main.js`), the studio/lineup levels,
-gamepad input, phones (it says so and stops).
+phones (it says so and stops).
+
+Controller: `js/gamepad.js` (the `ANSCharacter::BuildInput` bindings: left stick move, right stick look, A jump, X use,
+RT mop/snap, L3 run, R3 crouch, d-pad tools, Menu pause). On the laptop, grate and rock-paper-scissors screens the d-pad
+moves a highlight between the buttons, A presses, B backs out; the board takes the arrow keys. A controller plays
+without pointer lock; moving the mouse or pressing a key hands control back.
 
 ## Keeping it in step
 

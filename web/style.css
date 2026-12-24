@@ -225,3 +225,10 @@ b { font-weight: 800; }
 /* ---------------------------------------------------------------- quests / grate additions (board.js, grate.js) */
 #grate .g-where { margin-bottom: .83rem; }
 #board, #grate { cursor: default; }
+
+/* controller (gamepad.js): the highlighted button, and labels for whichever you're playing with */
+.btn.pad-sel { outline: .33rem solid var(--sun); outline-offset: .25rem; filter: brightness(1.06); }
+body:not(.pad) .pad-only { display: none; }
+body.pad .kb-only { display: none; }
+#hotbar .k i { font-style: normal; }
+.keys .padkeys { font-size: 1.3rem; opacity: .8; }

@@ -3,6 +3,7 @@ import { audio, clamp, lerp } from './core.js';
 import { Story, Stage, Tool } from './story.js';
 
 const $ = (id) => document.getElementById(id);
+const PADK = { 1: '◀', 2: '▲', 3: '▶', 4: '▼' };   // the d-pad picks tools on a controller (gamepad.js)
 const lin2s = (c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055));
 /** An Unreal linear colour [r, g, b] (or a CSS string) as CSS. */
 export const css = (c) => (typeof c === 'string' ? c : `rgb(${lin2s(c[0])}, ${lin2s(c[1])}, ${lin2s(c[2])})`);
@@ -26,7 +27,7 @@ export class Hud {
     this.toastEls = [];
     for (let i = 0; i < 4; i++) { const t = el('div', 'toast'); t.hidden = true; this.e.toasts.appendChild(t); this.toastEls.push(t); }
     this.slots = [[Tool.Mop, '1', 'Mop'], [Tool.MopDriver, '1', 'Mop-Driver'], [Tool.Polaroid, '2', 'Polaroid'], [Tool.TapeLight, '3', 'Tape Light'], [Tool.None, '4', 'Hands']]
-      .map(([tool, k, n]) => { const s = el('div', 'slot', `<span class="k">${k}</span><span class="n">${n}</span>`); this.e.hotbar.appendChild(s); return { tool, s }; });
+      .map(([tool, k, n]) => { const s = el('div', 'slot', `<span class="k"><i class="kb-only">${k}</i><i class="pad-only">${PADK[k]}</i></span><span class="n">${n}</span>`); this.e.hotbar.appendChild(s); return { tool, s }; });
     this.visible = true;
   }
   setVisible(on) { this.visible = on; }
@@ -62,7 +63,7 @@ export class Hud {
     if (hasPrompt) { setText(E['prompt-text'], J.focusPrompt); show(E['prompt-key'], !!J.focus); }
     const meter = playing && J && J.actionProgress >= 0;
     show(E.meter, meter);
-    if (meter) { setText(E['meter-label'], J.actionLabel); style(E['meter-fill'], 'width', (clamp(J.actionProgress, 0, 1) * 100).toFixed(1) + '%'); }
+    if (meter) { setText(E['meter-label'], this.G.pad && this.G.pad.active ? J.actionLabel.replace('LMB', 'RT') : J.actionLabel); style(E['meter-fill'], 'width', (clamp(J.actionProgress, 0, 1) * 100).toFixed(1) + '%'); }
     // toasts
     for (let i = 0; i < 4; i++) {
       const t = S.toasts[i], e = this.toastEls[i];
@@ -146,7 +147,7 @@ export class LaptopUI {
     const names = ['Inbox', 'Post', 'Craft', 'Gear'];
     const u = S.unread();
     let side = names.map((n, i) => `<button class="btn ${this.tab === i ? 'sun' : ''}" data-tab="${i}">${n}${i === 0 && u > 0 ? `  (${u})` : ''}</button>`).join('');
-    side += `<div class="spacer"></div><button class="btn close" data-close>Close  [Esc]</button>`;
+    side += `<div class="spacer"></div><button class="btn close" data-close>Close  <span class="kb-only">[Esc]</span><span class="pad-only">[B]</span></button>`;
     let main = '';
     if (this.tab === 0) main = this.inbox();
     else if (this.tab === 1) main = this.post();

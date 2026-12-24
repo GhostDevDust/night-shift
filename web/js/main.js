@@ -12,6 +12,7 @@ import { OpeningScene } from './scene.js';
 import { Hud, LaptopUI, RpsUI } from './ui.js';
 import { Post } from './post.js';
 import { ACTORS, HOOKS, hook } from './registry.js';
+import { Pad } from './gamepad.js';
 
 const LEVELS = {
   plant: { file: 'level.json', title: 'Happy Acres Meat Co.', loading: 'Clocking in at Happy Acres...' },
@@ -73,6 +74,7 @@ class Game {
     this.uis = {};                       // feature screens (board, grate) register here: { open, close, key, tick, isOpen }
     window.addEventListener('resize', () => this.resize());
     this.bindInput();
+    this.pad = new Pad(this);            // controller (gamepad.js)
   }
 
   hasLevel(name) { return !!(LEVELS[name] && LEVELS[name].available); }
@@ -311,6 +313,7 @@ class Game {
     this.relock();
   }
   relock() {
+    if (this.pad && this.pad.active) { this.showPaused(false); return; }   // a controller doesn't need the mouse
     const c = this.renderer.domElement;
     try {
       const p = c.requestPointerLock({ unadjustedMovement: false });
@@ -370,7 +373,8 @@ class Game {
       const k = this.keys;
       P.move = [(k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0),
         (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0)];
-      P.sprint = k.has('ShiftLeft') || k.has('ShiftRight');
+      P.sprint = k.has('ShiftLeft') || k.has('ShiftRight') || this.pad.sprinting();
+      const pm = this.pad.move(); P.move[0] += pm[0]; P.move[1] += pm[1];
     }
     if (P) P.tick(dt);
     this.story.tick(dt);
@@ -402,6 +406,7 @@ class Game {
       requestAnimationFrame(frame);
       const dt = clamp((now - last) / 1000, 0, 0.05); last = Math.max(last, now);
       if (this.hold) return;
+      this.pad.frame(dt);
       if (!this.travelling && this.scene && !this.paused) this.update(dt);
       if (!this.travelling) this.render();
     };
