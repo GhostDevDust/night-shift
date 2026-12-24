@@ -300,7 +300,9 @@ void ANSTailJob::BeginPlay()
 	Load();         // (the contact id comes from the script: before the mission looks it up)
 	Super::BeginPlay();
 	Tgt = Person(Target);
-	if (!Tgt.IsValid()) UE_LOG(LogNightShift, Warning, TEXT("tail: nobody called %s here"), *Target);
+	// the route moves him, nothing else: no patrol (a person placed without one walks back to where he started)
+	if (Tgt.IsValid()) { Tgt->Waypoints.Reset(); }
+	else { UE_LOG(LogNightShift, Warning, TEXT("tail: nobody called %s here"), *Target); }
 	if (Step >= ENSMissionStep::Escape)
 	{
 		// been here and got it all (through the tunnels): the set's still going, nobody's following anybody
@@ -393,7 +395,7 @@ void ANSTailJob::StartBeat(int32 B)
 	{
 		ANSSupervisor* P = Person(O.Who);
 		if (!P) continue;
-		if (O.Go.Num() > 0) P->ScriptGo(O.Go, O.Speed);
+		if (O.Go.Num() > 0) { P->Waypoints.Reset(); P->ScriptGo(O.Go, O.Speed); }     // (and stays there after)
 		else if (!O.Face.IsNearlyZero()) P->Hold(5.f, O.Face);
 	}
 	ANSSupervisor* T = Tgt.Get();

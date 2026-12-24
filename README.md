@@ -21,6 +21,7 @@ http://localhost:8093. See `web/README.md`.
 | Esc, Tab or E | close the laptop / hang the painting back |
 | Click, A / D, Space | on the quest board: look closer at a card, hurry the writing along |
 | C or Ctrl | crouch (night two: quieter, harder to see, fits through vents) |
+| Right mouse (hold) | with the Polaroid: look through the lens (zoomed in, no flash, nobody notices) |
 
 ## The demo, beat by beat
 1. You start in your broom closet (your base) with Gus, the other janitor. Check the laptop: Mr. Plimpton wants
@@ -57,6 +58,15 @@ board; the second questline (*Eyes in the Grate*) ends when you hand them cow 22
 STAFF ONLY wing, photograph the Chairman, get back to the janitor's closet with the picture. Hide in the janitor's
 lockers, crawl the air ducts (one has grilles that look into his office), crouch to stay low. **`docs/BANK.md`**
 has the layout, the rules of being seen, and the building blocks for the next mission.
+
+## Night three: the tail
+`Play-Street.cmd` (or finish the bank). Come up a manhole onto Main Street at 3 AM and tail Chet Sterling, Channel 6's
+anchor, without him making you: hang back, and when he looks round (or checks the street in a shop window's
+reflection) be somewhere else or blend in (a phone booth, the bus stop, a bench, a shop window). He leads you past
+the newsstand (tomorrow's paper, tonight) to a closed set behind the diner where a fibreglass "meteor" waits to be
+dropped in a crater at four. Get the three photos in the case file through the lens, then back down the alley's
+manhole. **`docs/STREET.md`** has the rules, the case file and the building blocks (the route is data:
+`Data/jobs/tail.json`).
 
 ## The tunnels
 Every sewer grate is a stop on the Underground's tunnels: crouch at one, **Take the tunnels... [T]**, and come up at
@@ -101,6 +111,7 @@ The duct tape roll in the closet has 3 uses. Recipes live in `UNSStory::OnWorldB
 | `NSQuests`, `NSQuestBoard` | questlines, overheard conversations, photo leads; the painting that turns into the board |
 | `NSGrate` | sewer grates and the Underground's eyes; crouch and pass things down |
 | `NSStealth` | stealth jobs: restricted/duct zones, hiding lockers, vents, the mission (caught, objectives, end card) |
+| `NSTail` | tailing someone (night three): the route from Data/jobs, being made or losing him, blend-in spots, manhole ladders |
 
 ## Test commands (console or `-ExecCmds`)
 `ns.Stage n`, `ns.Give Item`, `ns.Equip 0|1|2`, `ns.Laptop 0-3|close`, `ns.Photo`, `ns.Post`, `ns.Boss [dist]`,
