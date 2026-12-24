@@ -7,6 +7,7 @@
 #include "NSQuestBoard.h"
 #include "NSGrate.h"
 #include "NSStealth.h"
+#include "NSTail.h"
 #include "NSCarry.h"
 #include "Containers/Ticker.h"
 #include "Kismet/GameplayStatics.h"
@@ -561,6 +562,74 @@ static FAutoConsoleCommandWithWorldAndArgs GNsSkipOpening(TEXT("ns.SkipOpening")
 static FAutoConsoleCommandWithWorldAndArgs GNsBank(TEXT("ns.Bank"), TEXT("ns.Bank: go to night two, the bank"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		if (UNSCarry* C = UNSCarry::Get(W ? W->GetFirstPlayerController() : nullptr)) C->Go(W, TEXT("/Game/NightShift/Maps/Lvl_Bank"));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsStreet(TEXT("ns.Street"), TEXT("ns.Street: go to night three, Main Street (the tail)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (UNSCarry* C = UNSCarry::Get(W ? W->GetFirstPlayerController() : nullptr)) C->Go(W, TEXT("/Game/NightShift/Maps/Lvl_Street"));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsTail(TEXT("ns.Tail"), TEXT("ns.Tail <beat index|id>|evidence|state: skip the tail ahead (testing)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSTailJob* T = ANSTailJob::GetTail(W ? W->GetFirstPlayerController() : nullptr);
+		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
+		if (!T || Args.Num() < 1) return;
+		if (Args[0] == TEXT("evidence") && Q)
+		{
+			for (const FString& Id : T->Evidence) { const int32 C = Q->FindCard(Id); if (Q->Cards.IsValidIndex(C) && Q->Cards[C].State == ENSCardState::Hidden) Q->Learn(C, -1, true); }
+			return;
+		}
+		if (Args[0] == TEXT("state"))
+		{
+			const APawn* P = W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
+			const ANSSupervisor* A = nullptr;
+			for (TActorIterator<ANSSupervisor> It(W); It; ++It) if (It->Body == T->Target) A = *It;
+			UE_LOG(LogNightShift, Display, TEXT("tail: step %d beat %d (%s) suspicion %.2f made %d lost %d evidence %d  you %s  him %s"), (int32)T->Step, T->Beat,
+				T->Beats.IsValidIndex(T->Beat) ? *T->Beats[T->Beat].Id : TEXT("-"), T->Suspicion, T->TimesMade, T->TimesLost, T->HasEvidence() ? 1 : 0,
+				P ? *P->GetActorLocation().ToCompactString() : TEXT("-"), A ? *A->GetActorLocation().ToCompactString() : TEXT("-"));
+			return;
+		}
+		int32 B = T->FindBeat(Args[0]);
+		if (B == INDEX_NONE && Args[0].IsNumeric()) B = FCString::Atoi(*Args[0]);
+		if (Q && T->Step == ENSMissionStep::Briefing) Q->OnTalked(Q->FindContact(T->Contact));
+		T->JumpTo(B);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsBlend(TEXT("ns.Blend"), TEXT("ns.Blend: use the nearest blend-in spot (phone booth, bench, window), or stop"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr;
+		if (!J) return;
+		if (J->IsBlending()) { J->StopBlending(); return; }
+		ANSBlendSpot* Best = nullptr;
+		for (TActorIterator<ANSBlendSpot> It(W); It; ++It)
+		{
+			if (!Best || FVector::Dist(It->GetActorLocation(), J->GetActorLocation()) < FVector::Dist(Best->GetActorLocation(), J->GetActorLocation())) Best = *It;
+		}
+		if (Best) J->BlendIn(Best);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsLadder(TEXT("ns.Ladder"), TEXT("ns.Ladder [up|down]: climb the nearest ladder"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr;
+		if (!J) return;
+		ANSLadder* Best = nullptr;
+		float BestD = 1e9f;
+		for (TActorIterator<ANSLadder> It(W); It; ++It)
+		{
+			const float D = FMath::Min(FVector::Dist(It->FootPoint(), J->GetActorLocation()), FVector::Dist(It->Top, J->GetActorLocation()));
+			if (D < BestD) { BestD = D; Best = *It; }
+		}
+		if (!Best) return;
+		const bool bUp = Args.Num() > 0 ? Args[0] == TEXT("up") : !Best->IsUp(J);
+		Best->Climb(J, bUp);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsAim(TEXT("ns.Aim"), TEXT("ns.Aim 1|0: hold the Polaroid's lens up (zoomed, no flash)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		if (ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr) J->SetAimHeld(Args.Num() == 0 || Args[0] != TEXT("0"));
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GNsPlant(TEXT("ns.Plant"), TEXT("ns.Plant: back to the meat plant"),

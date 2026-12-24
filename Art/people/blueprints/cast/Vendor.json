@@ -1,0 +1,29 @@
+{
+  "_about": "Sal, the night newsstand man: old and stooped, a tweed flat cap, a big grey walrus moustache, a mustard cardigan. True form (who knew): a chartreuse squid.",
+  "extends": "base/person",
+  "name": "Vendor",
+  "skin": "#e6b294",
+  "build": { "leg": 0.32, "spine": 0.58, "neck": 0.3, "shoulder": 0.68, "belly": 1.22, "hips": 1.05, "height_cm": 156, "arm_spread": 6 },
+  "head": {
+    "shape": "pear",
+    "w": 30.0,
+    "h": 37.0,
+    "d": 27.5,
+    "jowls": 0.7,
+    "hair": { "style": "balding", "color": "#c4c4ca" },
+    "hat": { "style": "cap", "color": "#6e5c48", "sit": 2.4 },
+    "brows": { "color": "#dadade", "angle": -6, "thick": 1.9, "droop": 0.8 },
+    "facial": { "style": "walrus", "color": "#d6d6da", "size": 1.45 },
+    "nose": { "type": "potato", "size": 5.4 },
+    "mouth": { "smile": 0.1 },
+    "eyes": { "lid": 0.74 },
+    "bags": true,
+    "blush": 0.4
+  },
+  "outfit": {
+    "top": { "type": "jacket", "color": "#c99a3e", "sleeves": "long", "shirt": "#efe4cc", "drop": 5.0 },
+    "bottoms": { "type": "pants", "color": "#5b5246" },
+    "shoes": { "type": "shoe", "color": "#4a2e1e", "sole": "#2a1c14" }
+  },
+  "alien": { "species": "squid", "skin": "#c4ef3a", "belly": "#2f7a3a", "glow": "#ff4dd2", "iris": "#ff5050" }
+}

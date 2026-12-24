@@ -1736,7 +1736,9 @@ void ANSSupervisor::Tick(float Dt)
 		const FVector To = Cam->GetCameraLocation() - Bark->GetComponentLocation();
 		Bark->SetWorldRotation(FRotator(0, To.Rotation().Yaw, 0));
 		// keep it readable from across the floor
-		Bark->SetWorldSize(FMath::Clamp(To.Size() / 50.f, 10.f, 48.f));
+		// (through a zoomed lens everything's bigger on screen: keep the words the same size)
+		const float Zoom = FMath::Clamp(Cam->GetFOVAngle() / 88.f, 0.15f, 1.f);
+		Bark->SetWorldSize(FMath::Clamp(To.Size() / 50.f * Zoom, 6.f, 48.f));
 	}
 }
 
@@ -1758,6 +1760,15 @@ void ANSSupervisor::Notice(const FVector& At, float Amount)
 	Suspicion = FMath::Clamp(Suspicion + Amount, 0.f, 1.f);
 	LastSeen = At;
 	SinceSeen = 0.f;
+}
+
+void ANSSupervisor::PlaceAt(const FVector& P, float Yaw)
+{
+	ScriptStop();
+	HoldT = 0.f;
+	Pause = 0.f;
+	Speed = 0.f;
+	SetActorLocationAndRotation(FVector(P.X, P.Y, GetActorLocation().Z), FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void ANSSupervisor::CalmDown()

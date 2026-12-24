@@ -4,7 +4,7 @@
 
 The levels are NOT read from the .umaps: build_plant.py and build_bank.py (the scripts that build them inside Unreal)
 are run here against a small stand-in for the `unreal` module that records every actor they place. The results are
-web/level.json (the plant, night one) and web/bank.json (the bank, night two), with the same numbers as the real
+web/level.json (the plant, night one), web/bank.json (the bank, night two) and web/street.json (Main Street, night three), with the same numbers as the real
 levels: Unreal cm, Z up, yaw in degrees. Assets are copied to web/assets.
 """
 import json
@@ -288,6 +288,8 @@ def export_level(script="build_plant.py", build="plant", out_name="level.json"):
                 out["images"].append(base)
             else:
                 base.update(mesh=mesh.name, shadow=shadow, collide=collide)
+                if a.props.get("tags"):
+                    base["tags"] = [str(t) for t in a.props["tags"]]
                 out["meshes"].append(base)
         elif c == "DecalActor":
             d = a.decal
@@ -321,7 +323,10 @@ RUNTIME_MESHES = ["SM_CowBody", "SM_CowHead", "SM_CowLeg", "SM_CowTail", "SM_Pen
 PEOPLE = ["Plimpton", "Plimpton_Alien", "Gus", "WorkerA", "WorkerA_Alien", "WorkerB", "WorkerB_Alien",
           "ExecA", "ExecA_Alien", "ExecB", "ExecB_Alien",
           # night two, the bank: the guards and the Chairman (docs/BANK.md)
-          "GuardA", "GuardA_Alien", "GuardB", "GuardB_Alien", "Chairman", "Chairman_Alien"]
+          "GuardA", "GuardA_Alien", "GuardB", "GuardB_Alien", "Chairman", "Chairman_Alien",
+          # night three, the street: the anchor, the set, the passers-by (docs/STREET.md)
+          "Anchor", "Anchor_Alien", "Director", "Director_Alien", "Vendor", "Vendor_Alien", "WitnessA", "WitnessB", "WitnessB_Alien",
+          "NightOwl", "Drunk"]
 
 
 def pack_person(src, dst):
@@ -412,13 +417,20 @@ def copy_assets(*levels):
     quests = sorted(f for f in os.listdir(os.path.join(ROOT, "Data", "quests")) if f.endswith(".json"))
     for f in quests:
         shutil.copyfile(os.path.join(ROOT, "Data", "quests", f), os.path.join(QD, f))
+    # the tail's route (Data/jobs, docs/STREET.md), also as-is
+    JD = os.path.join(WEB, "data", "jobs")
+    os.makedirs(JD, exist_ok=True)
+    jobs = sorted(f for f in os.listdir(os.path.join(ROOT, "Data", "jobs")) if f.endswith(".json"))
+    for f in jobs:
+        shutil.copyfile(os.path.join(ROOT, "Data", "jobs", f), os.path.join(JD, f))
     with open(os.path.join(A, "manifest.json"), "w") as fh:
         json.dump({"meshes": meshes, "people": PEOPLE, "sounds": sounds, "textures": textures,
-                   "quests": ["data/quests/" + f for f in quests]}, fh)
+                   "quests": ["data/quests/" + f for f in quests], "jobs": ["data/jobs/" + f for f in jobs]}, fh)
     print("assets: %d meshes, %d people" % (len(meshes), len(PEOPLE)))
 
 
 if __name__ == "__main__":
     plant = export_level("build_plant.py", "plant", "level.json")
     bank = export_level("build_bank.py", "bank", "bank.json")
-    copy_assets(plant, bank)
+    street = export_level("build_street.py", "street", "street.json")
+    copy_assets(plant, bank, street)

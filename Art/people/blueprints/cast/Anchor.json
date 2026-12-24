@@ -1,0 +1,27 @@
+{
+  "_about": "Chet Sterling, Channel 6's evening news anchor: tall and handsome, a helmet of perfect dark hair, a square jaw, a huge toothy smile, a powder-blue suit with a red tie, shiny shoes. True form: a crimson stalker, still grinning.",
+  "extends": "base/exec",
+  "name": "Anchor",
+  "skin": "#e8b48c",
+  "build": { "height_cm": 196, "shoulder": 0.76, "belly": 0.98, "arm_spread": 4 },
+  "head": {
+    "shape": "block",
+    "w": 30.0,
+    "h": 42.0,
+    "d": 26.5,
+    "chin": 1.15,
+    "hair": { "style": "quiff", "color": "#1d1a24", "volume": 1.5 },
+    "brows": { "color": "#1d1a24", "angle": -3, "thick": 1.5, "lift": 1.6, "arch": 1.0 },
+    "nose": { "type": "snub", "size": 4.2 },
+    "mouth": { "smile": 1.3, "w": 7.0, "open": 1.0, "teeth": "grin" },
+    "eyes": { "lid": 1.0 },
+    "blush": 0.2
+  },
+  "outfit": {
+    "top": { "type": "jacket", "color": "#9cc8ee", "sleeves": "long", "shirt": "#fbfaf6" },
+    "bottoms": { "type": "pants", "color": "#8dbbe3" },
+    "shoes": { "type": "shoe", "color": "#121216", "sole": "#1e1e22", "shiny": true },
+    "extras": { "tie": "#e0283a" }
+  },
+  "alien": { "species": "stalker", "skin": "#ff3b55", "belly": "#5a1a8a", "glow": "#fff35c", "iris": "#39e6ff", "head": { "smile": 1.1 } }
+}

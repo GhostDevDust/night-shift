@@ -259,7 +259,11 @@ def _simple_count(geom):
     return sum(len(geom.get_editor_property(k) or []) for k in ("box_elems", "convex_elems", "sphyl_elems", "sphere_elems"))
 
 
-EXACT_COLLISION = {"SM_Toilet", "SM_Sink"}
+EXACT_COLLISION = {"SM_Toilet", "SM_Sink",
+                   # the street (night three): a lamp's or a film light's hull would be a wedge of air you can't walk or see through,
+                   # and you step into the phone booth and stand behind the kiosk's counter
+                   "SM_StreetLamp", "SM_TrafficLight", "SM_FilmLight", "SM_TVCamera", "SM_PhoneBooth", "SM_Kiosk", "SM_Bench",
+                   "SM_ParkingMeter", "SM_Ladder", "SM_Meteor", "SM_NewsVan"}
 
 
 def ensure_collision(names=None):

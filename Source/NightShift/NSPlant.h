@@ -430,8 +430,13 @@ private:
 	float SinceSeen = 99.f, PathT = 0.f;
 	int32 Wary = 0;                                       // 0 calm, 1 looking, 2 coming to look
 	void TickGuard(float Dt);
+public:
+	/** Where their eyes are, and the way they're looking (body turned by the head). */
 	FVector EyePoint() const;
 	FVector GazeDir() const;
+	bool IsHolding() const { return HoldT > 0.f; }
+	/** Put them somewhere at once, forgetting where they were going (a tail starting over). */
+	void PlaceAt(const FVector& P, float Yaw);
 };
 
 // ============================================================================================ the opening scene

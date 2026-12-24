@@ -1,0 +1,82 @@
+{
+  "id": "tail",
+  "title": "The Tail",
+  "solved": "Tomorrow's meteor is a fibreglass prop, and the man who'll tell the city about it wrote the headline himself.",
+  "objectives": [
+    { "until": "tail_meeting", "text": "Tail Chet Sterling and get what he's up to on film" }
+  ],
+  "contacts": [
+    {
+      "id": "tailjob",
+      "names": ["Mole", "Pip"],
+      "requires": [],
+      "intro": [
+        { "who": 0, "say": "Psst. Down here. Mind the water." },
+        { "who": 1, "say": "Welcome to the sewers under Main Street! It smells like NEWS." },
+        { "who": 0, "say": "Chet Sterling. Channel 6. The face that tells this whole city what happened today." },
+        { "who": 0, "say": "Every night at three he walks out of that station. No car. No driver. Where does a man like that walk at 3 AM?" },
+        { "who": 1, "say": "Follow him! Like a real private eye! Hang back. Don't let him see you." },
+        { "who": 0, "say": "He looks behind him. When he does, be somewhere else. Phone booth. Bench. Newsstand. Stand still. Look bored." },
+        { "who": 1, "say": "And the camera: hold RIGHT MOUSE to look through the lens. Zoomed in, no flash. Nobody knows you took it." },
+        { "who": 0, "say": "Whatever he's up to, we want it on film. Then come back down. Ladder's behind you." }
+      ],
+      "psst": ["Psst. Sterling, custodian.", "Up the ladder. Go.", "Hang back. Don't let him see you."],
+      "hello": ["Still down here? Sterling's walking.", "Got him on film yet?", "Up the ladder, custodian."],
+      "empty": ["Bring us what he's up to."],
+      "shrug": ["Not now. Sterling."],
+      "company": [{ "who": 1, "say": "Someone's coming!" }]
+    }
+  ],
+  "cards": [
+    {
+      "id": "tail_phone",
+      "kind": "note",
+      "text": "the meteor's at FOUR??",
+      "found": "...what meteor? It's 3 AM.",
+      "detail": "Chet Sterling, on the phone outside Channel 6 at 3 AM: 'The meteor's at four. Tell the witnesses: pyjamas.' Nobody books a meteor."
+    },
+    {
+      "id": "tail_tomorrow",
+      "kind": "note",
+      "text": "he reads TOMORROW's paper. tonight.",
+      "found": "Tomorrow's paper says a meteor hit Main Street. It hasn't. Yet.",
+      "detail": "Sal at the newsstand hands Sterling tomorrow's paper at 3 AM: METEOR STRIKES MAIN ST, 'a miracle no one was hurt'. Sterling wrote it himself.",
+      "links": ["tail_phone"]
+    },
+    {
+      "id": "tail_handoff",
+      "kind": "photo",
+      "text": "Sterling + tomorrow's paper",
+      "found": "Got him. Tomorrow's front page, at 3 AM today.",
+      "detail": "Chet Sterling at the Main Street newsstand, picking up tomorrow's paper before tomorrow's happened.",
+      "learn": { "photo": "photo:handoff", "range": 1100 },
+      "links": ["tail_tomorrow"]
+    },
+    {
+      "id": "tail_meteor",
+      "kind": "photo",
+      "text": "the 'meteor'. fibreglass.",
+      "found": "The meteor's got a PRICE TAG on it.",
+      "detail": "In the lot behind Main Street: a crater dug in the asphalt, film lights, and a meteor that's hollow fibreglass on a plywood brace. With a price tag.",
+      "learn": { "photo": "photo:meteor", "range": 1300 },
+      "links": ["tail_phone"]
+    },
+    {
+      "id": "tail_plan",
+      "kind": "note",
+      "text": "drop it at 4. LIVE at 5.",
+      "found": "Four o'clock they drop it in the hole. Five o'clock he's live.",
+      "detail": "The man running the set: 'Four o'clock we drop her in the hole, five o'clock you're live.' The witnesses are rehearsing their lines.",
+      "links": ["tail_meteor"]
+    },
+    {
+      "id": "tail_meeting",
+      "kind": "photo",
+      "text": "Sterling + the director",
+      "found": "The man who makes the news... and the man who reads it.",
+      "detail": "Chet Sterling on the set with the man running it. Through the lens, neither of them is a man.",
+      "learn": { "photo": "photo:meeting", "range": 1300 },
+      "links": ["tail_meteor", "tail_handoff"]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "_about": "Night three, The Tail (Lvl_Street, docs/STREET.md): the route Chet Sterling walks and what everyone says. Read by ANSTailJob (Source/NightShift/NSTail.cpp) and web/js/tail.js. Points are [x, y] cm on Main Street (X east, Y north), [x, y, yaw] for start/checkpoint. A beat: walk 'go', turn to 'face', wait for you ('wait_near'), look back ('check' seconds, at 'look' or back the way he came), say 'lines', stand 'hold' seconds. 'start' = where he starts the beat over if he makes you or you lose him, 'checkpoint' = where you start over (the latest one at or before the beat counts). 'tag' = [who, actor tag] while the beat lasts (a quest card's photo target). 'stakeout' = from here on he stays put: no losing him; get the evidence.",
+  "target": "Anchor",
+  "target_name": "Chet Sterling",
+  "contact": "tailjob",
+  "sight": 2600,
+  "angle": 55,
+  "close": 600,
+  "lose": 4200,
+  "lose_secs": 14,
+  "hear": 1700,
+  "evidence": [
+    { "card": "tail_handoff", "text": "Sterling, buying TOMORROW's paper" },
+    { "card": "tail_meteor", "text": "Their \"meteor\" (up close: a prop)" },
+    { "card": "tail_meeting", "text": "Sterling with the man running it" }
+  ],
+  "beats": [
+    {
+      "id": "phone",
+      "start": [1900, 820, -90],
+      "checkpoint": [300, -620, 90],
+      "face": [1900, 0],
+      "wait_near": 3600,
+      "lines": [
+        { "who": "Anchor", "say": "Yes. Yes, I KNOW what time it is." },
+        { "who": "Anchor", "say": "The meteor's at four. Tell the witnesses: pyjamas. REAL pyjamas. Not costumes." },
+        { "who": "Anchor", "say": "No, I'll pick up tomorrow's paper myself. I like to read it first." },
+        { "who": "Anchor", "say": "Ha! Of course nobody gets hurt. It's the NEWS." }
+      ],
+      "card": "tail_phone",
+      "hold": 1.0
+    },
+    { "id": "walk1", "start": [2300, 760, 0], "checkpoint": [1300, -660, 20], "go": [[2300, 760], [3150, 760]], "speed": 118 },
+    { "id": "check1", "check": 2.8 },
+    { "id": "walk2", "start": [3150, 760, 0], "checkpoint": [2100, -660, 20], "go": [[3950, 760]], "speed": 118 },
+    { "id": "curb", "check": 2.0, "look": [2500, 250] },
+    {
+      "id": "cross_elm", "start": [3950, 760, 0], "checkpoint": [2900, -660, 20],
+      "go": [[4700, 760], [5650, 760], [6300, 640]], "speed": 112, "face": [6300, 1000]
+    },
+    {
+      "id": "newsstand",
+      "start": [6300, 640, 90],
+      "checkpoint": [4700, -700, 20],
+      "face": [6300, 1000],
+      "tag": ["Anchor", "photo:handoff"],
+      "others": [{ "who": "Vendor", "face": [6300, 640] }],
+      "lines": [
+        { "who": "Vendor", "say": "Evening, Mr. Sterling. Tomorrow's edition. Hot off the press." },
+        { "who": "Anchor", "say": "Sal, you're a saint." },
+        { "who": "Anchor", "say": "'METEOR STRIKES MAIN ST.' Ha! 'A miracle no one was hurt.' I wrote that one myself." },
+        { "who": "Vendor", "say": "Reads real nice, Mr. Sterling. Very believable." },
+        { "who": "Anchor", "say": "Believable is the whole job, Sal." }
+      ],
+      "card": "tail_tomorrow",
+      "hold": 1.5
+    },
+    { "id": "reads", "check": 3.2, "look": [5000, 300], "tag": ["Anchor", "photo:handoff"], "hold": 0.5 },
+    {
+      "id": "jaywalk", "start": [6300, 640, -60], "checkpoint": [5600, 860, -20],
+      "go": [[6500, 400], [6700, -420], [6950, -650]], "speed": 115, "face": [6950, -1100]
+    },
+    {
+      "id": "window",
+      "start": [6950, -650, -90],
+      "checkpoint": [5900, 760, -30],
+      "face": [6950, -1100],
+      "mirror": true,
+      "lines": [
+        { "who": "Anchor", "say": "Look at that face. Trustworthy. Handsome." },
+        { "who": "Anchor", "say": "Ha! I'd believe me." }
+      ],
+      "hold": 4.0
+    },
+    { "id": "walk3", "go": [[7300, -700]], "speed": 118 },
+    { "id": "check3", "check": 2.6 },
+    {
+      "id": "alley", "start": [7300, -700, 90], "checkpoint": [6300, -700, 10],
+      "go": [[7350, -200], [7350, 600], [7350, 1300]], "speed": 125
+    },
+    { "id": "alleycheck", "check": 2.4, "look": [7350, -300] },
+    {
+      "id": "toset", "start": [7350, 1300, 90], "checkpoint": [7250, 760, 90],
+      "go": [[7350, 2300], [7350, 3100], [7550, 3650]], "speed": 115, "face": [7800, 3900],
+      "others": [{ "who": "Director", "go": [[7780, 3880]], "speed": 120 }]
+    },
+    {
+      "id": "meet",
+      "stakeout": true,
+      "start": [7550, 3650, 45],
+      "checkpoint": [7300, 2000, 90],
+      "face": [7800, 3900],
+      "tag": ["Director", "photo:meeting"],
+      "keep_tag": true,
+      "others": [{ "who": "Director", "face": [7550, 3650] }],
+      "lines": [
+        { "who": "Director", "say": "Chet! You're late. She's ready. Look at her. Fibreglass. Beautiful." },
+        { "who": "Anchor", "say": "Does it smoke?" },
+        { "who": "Director", "say": "It SMOKES, Chet. Four o'clock we drop her in the hole, five o'clock you're live." },
+        { "who": "Anchor", "say": "And the witnesses?" },
+        { "who": "Director", "say": "Doreen! Earl! From the top!" }
+      ],
+      "card": "tail_plan",
+      "hold": 2.0
+    },
+    {
+      "id": "rehearse",
+      "stakeout": true,
+      "loop": true,
+      "face": [7800, 3900],
+      "check_every": 13,
+      "look": [7350, 2700],
+      "lines": [
+        { "who": "WitnessA", "say": "It came out of the SKY! A big ball of FIRE!" },
+        { "who": "Director", "say": "Bigger, Doreen! You're TERRIFIED!" },
+        { "who": "WitnessB", "say": "Ain't never seen nothin' like it. Shook the whole street." },
+        { "who": "Anchor", "say": "...and miraculously, no one was hurt. Back to you, Brenda." },
+        { "who": "Director", "say": "Beautiful. Again!" }
+      ],
+      "hold": 6.0
+    }
+  ]
+}

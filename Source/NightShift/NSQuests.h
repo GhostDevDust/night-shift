@@ -121,7 +121,7 @@ public:
 	/** On the board now (the board calls this as the pin goes in). Cards it makes you think of become Known. */
 	void Pin(int32 Card);
 	/** The Polaroid just took photo N from Eye looking along Fwd: is anything a quest wants in it? */
-	void OnPhoto(int32 Photo, const FVector& Eye, const FVector& Fwd);
+	void OnPhoto(int32 Photo, const FVector& Eye, const FVector& Fwd, float HalfAngle = 31.f, float RangeScale = 1.f);
 
 	/** HUD: what the quest board wants you to do next (empty: nothing). */
 	FString HudObjective() const;

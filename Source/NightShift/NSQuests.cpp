@@ -267,13 +267,13 @@ void UNSQuests::UpdateQuests()
 	}
 }
 
-void UNSQuests::OnPhoto(int32 Photo, const FVector& Eye, const FVector& Fwd)
+void UNSQuests::OnPhoto(int32 Photo, const FVector& Eye, const FVector& Fwd, float HalfAngle, float RangeScale)
 {
 	UWorld* W = GetWorld();
 	UNSStory* S = UNSStory::Get(this);
 	if (!W) return;
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	const float Cone = FMath::Cos(FMath::DegreesToRadians(31.f));
+	const float Cone = FMath::Cos(FMath::DegreesToRadians(HalfAngle));
 	for (int32 i = 0; i < Cards.Num(); ++i)
 	{
 		const FNSCard& C = Cards[i];
@@ -290,7 +290,7 @@ void UNSQuests::OnPhoto(int32 Photo, const FVector& Eye, const FVector& Fwd)
 			{
 				const FVector To = P - Eye;
 				const float D = To.Size();
-				if (D > C.PhotoRange || D < 1.f || FVector::DotProduct(To / D, Fwd) < Cone) continue;
+				if (D > C.PhotoRange * RangeScale || D < 1.f || FVector::DotProduct(To / D, Fwd) < Cone) continue;
 				FHitResult H;
 				FCollisionQueryParams Q(TEXT("NSQuestPhoto"), true);
 				if (Player) Q.AddIgnoredActor(Player);

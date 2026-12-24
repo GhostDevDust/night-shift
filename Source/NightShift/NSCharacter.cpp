@@ -6,6 +6,7 @@
 #include "NSPlayerController.h"
 #include "NSQuests.h"
 #include "NSStealth.h"
+#include "NSTail.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -120,6 +121,7 @@ void ANSCharacter::BuildInput()
 	IA_Holster = MakeAction(this, TEXT("IA_Holster"), EInputActionValueType::Boolean);
 	IA_Tool3 = MakeAction(this, TEXT("IA_Tool3"), EInputActionValueType::Boolean);
 	IA_Crouch = MakeAction(this, TEXT("IA_Crouch"), EInputActionValueType::Boolean);
+	IA_Aim = MakeAction(this, TEXT("IA_Aim"), EInputActionValueType::Boolean);
 
 	auto Swz = [this](FEnhancedActionKeyMapping& M) {
 		UInputModifierSwizzleAxis* S = NewObject<UInputModifierSwizzleAxis>(IMC);
@@ -155,6 +157,8 @@ void ANSCharacter::BuildInput()
 	IMC->MapKey(IA_Crouch, EKeys::C);
 	IMC->MapKey(IA_Crouch, EKeys::LeftControl);
 	IMC->MapKey(IA_Crouch, EKeys::Gamepad_RightThumbstick);
+	IMC->MapKey(IA_Aim, EKeys::RightMouseButton);
+	IMC->MapKey(IA_Aim, EKeys::Gamepad_LeftTrigger);
 }
 
 void ANSCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
@@ -177,11 +181,13 @@ void ANSCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
 	EIC->BindAction(IA_Holster, ETriggerEvent::Started, this, &ANSCharacter::Holster);
 	EIC->BindAction(IA_Tool3, ETriggerEvent::Started, this, &ANSCharacter::Tool3);
 	EIC->BindAction(IA_Crouch, ETriggerEvent::Started, this, &ANSCharacter::ToggleCrouch);
+	EIC->BindAction(IA_Aim, ETriggerEvent::Started, this, &ANSCharacter::AimOn);
+	EIC->BindAction(IA_Aim, ETriggerEvent::Completed, this, &ANSCharacter::AimOff);
 }
 
 void ANSCharacter::Move(const FInputActionValue& V)
 {
-	if (bInputLocked || CineT > 0.f || !Controller || HideSpot.IsValid()) return;
+	if (bInputLocked || CineT > 0.f || !Controller || HideSpot.IsValid() || Blend.IsValid()) return;
 	const FVector2D In = V.Get<FVector2D>();
 	const FRotator Yaw(0, Controller->GetControlRotation().Yaw, 0);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.Y);
@@ -192,8 +198,10 @@ void ANSCharacter::Look(const FInputActionValue& V)
 {
 	if (bInputLocked || CineT > 0.f) return;
 	const FVector2D In = V.Get<FVector2D>();
-	AddControllerYawInput(In.X * 0.5f);
-	AddControllerPitchInput(-In.Y * 0.5f);
+	// through the lens the view turns slower (the same sweep on screen)
+	const float K = 0.5f * FMath::Lerp(1.f, PhotoFov() / 70.f, ZoomAmt) ;
+	AddControllerYawInput(In.X * K);
+	AddControllerPitchInput(-In.Y * K);
 	LookSway += In * 0.05f;
 }
 
@@ -202,6 +210,7 @@ void ANSCharacter::InteractPressed()
 	if (bInputLocked) return;
 	// in a locker, E always means "step out", whatever you're looking at
 	if (ANSHideCloset* Spot = HideSpot.Get()) { Spot->Leave(this); return; }
+	if (Blend.IsValid()) { StopBlending(); return; }
 	if (Focus)
 	{
 		if (INSInteractable* I = Cast<INSInteractable>(Focus))
@@ -269,9 +278,32 @@ void ANSCharacter::LeaveHide()
 	HideSpot.Reset();
 }
 
+void ANSCharacter::BlendIn(ANSBlendSpot* Spot)
+{
+	if (!Spot) return;
+	if (bIsCrouched) UnCrouch();
+	Blend = Spot;
+	SetActorLocation(Spot->StandPoint(), false, nullptr, ETeleportType::TeleportPhysics);
+	GetCharacterMovement()->StopMovementImmediately();
+	if (Controller) Controller->SetControlRotation(FRotator(Spot->LookPitch, Spot->GetActorRotation().Yaw, 0));
+	if (UNSStory* S = UNSStory::Get(this)) S->Toast(Spot->Doing + TEXT(". Look around all you like. E to stop."), FLinearColor(.6f, 1.f, .8f), 2.5f);
+}
+
+void ANSCharacter::StopBlending()
+{
+	ANSBlendSpot* Spot = Blend.Get();
+	Blend.Reset();
+	if (Spot) SetActorLocation(Spot->LeavePoint(), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+float ANSCharacter::PhotoFov() const
+{
+	return FMath::Lerp(70.f, 16.f, ZoomAmt);
+}
+
 void ANSCharacter::ToggleCrouch()
 {
-	if (bInputLocked || HideSpot.IsValid()) return;
+	if (bInputLocked || HideSpot.IsValid() || Blend.IsValid()) return;
 	if (bIsCrouched || GetCharacterMovement()->bWantsToCrouch) UnCrouch();     // stands once there's headroom
 	else Crouch();
 }
@@ -373,7 +405,7 @@ void ANSCharacter::UpdateViewModel(float Dt)
 	const bool bUp = LowerAmt < 0.95f;
 	MopRoot->SetVisibility(bMopShown && bUp, true);
 	if (DriverPart) DriverPart->SetVisibility(ShownTool == ENSTool::MopDriver && bUp, true);
-	CamRoot->SetVisibility(ShownTool == ENSTool::Polaroid && bUp, true);
+	CamRoot->SetVisibility(ShownTool == ENSTool::Polaroid && bUp && ZoomAmt < 0.35f, true);
 	LightRoot->SetVisibility(ShownTool == ENSTool::TapeLight && bUp, true);
 	HeldLight->SetVisibility(ShownTool == ENSTool::TapeLight && bUp);
 
@@ -420,6 +452,17 @@ void ANSCharacter::UpdateFocus()
 			if (I && I->CanInteract(this)) { Focus = A; FocusPrompt = I->GetPrompt(this); }
 		}
 	}
+	// things you use by standing at them (a phone booth, a bench, a ladder): the nearest one you're facing
+	if (!Focus)
+	{
+		float Best = 0.f;
+		for (TActorIterator<ANSProxSpot> It(GetWorld()); It; ++It)
+		{
+			const float Sc = It->FocusScore(this, From, Dir);
+			if (Sc > Best && It->CanInteract(this)) { Best = Sc; Focus = *It; }
+		}
+		if (Focus) FocusPrompt = Cast<INSInteractable>(Focus)->GetPrompt(this);
+	}
 	// high things: vents are out of arm's reach, but not out of Mop-Driver reach
 	const UNSStory* S = UNSStory::Get(this);
 	ReachVent = nullptr;
@@ -460,6 +503,16 @@ void ANSCharacter::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	GetCharacterMovement()->MaxWalkSpeed = bSprint ? 580.f : 360.f;
+	{
+		// the lens: only with the Polaroid in hand, not while talking at a grate or in a cutscene
+		const UNSStory* St = UNSStory::Get(this);
+		const bool bWant = bAimHeld && St && St->Equipped == ENSTool::Polaroid && !bInputLocked && CineT <= 0.f && !bKneel;
+		ZoomAmt = FMath::FInterpTo(ZoomAmt, bWant ? 1.f : 0.f, Dt, bWant ? 7.f : 10.f);
+		if (ZoomAmt < 0.002f) ZoomAmt = 0.f;
+		Camera->SetFieldOfView(FMath::Lerp(88.f, 20.f, NS::Smooth(ZoomAmt)));
+		if (ZoomAmt > 0.f) { GetCharacterMovement()->MaxWalkSpeed = 150.f; bSprint = false; }
+		if (UNSStory* Sw = UNSStory::Get(this)) Sw->ZoomAmt = ZoomAmt;
+	}
 	UpdateFocus();
 	if (CineT > 0.f)
 	{
@@ -483,7 +536,7 @@ void ANSCharacter::Tick(float Dt)
 	// ...and leans in until the grate is about a metre off
 	const float Lean = bKneel ? FMath::Clamp(FVector::Dist2D(GetActorLocation(), KneelLook) - 105.f, 0.f, 95.f) : KneelLean;
 	KneelLean = Lean;
-	CamZ = FMath::FInterpTo(CamZ, bIsCrouched ? 20.f : 66.f, Dt, 9.f);
+	CamZ = FMath::FInterpTo(CamZ, bIsCrouched ? 20.f : (Blend.IsValid() ? 66.f - Blend->EyeDrop : 66.f), Dt, 9.f);
 	Camera->SetRelativeLocation(FVector(Lean * NS::Smooth(KneelAmt), 0, CamZ - (bIsCrouched ? 20.f : 74.f) * NS::Smooth(KneelAmt)));
 	if (bKneel && Controller)
 	{
@@ -514,12 +567,17 @@ void ANSCharacter::TakePhoto()
 
 	UTextureRenderTarget2D* RT = UKismetRenderingLibrary::CreateRenderTarget2D(this, 512, 512, RTF_RGBA8);
 	PhotoCapture->TextureTarget = RT;
+	// through the lens: zoomed in, and no flash (it wouldn't reach that far anyway, and nobody sees it go off)
+	const bool bLens = IsLensUp();
+	const float Fov = PhotoFov();
+	const float Reach = 70.f / Fov;           // how much bigger things are in the frame than in a normal photo
+	PhotoCapture->FOVAngle = Fov;
 	PhotoCapture->SetWorldLocationAndRotation(Camera->GetComponentLocation(), Camera->GetComponentRotation());
 	// the flash: light the scene for the capture. From cover (a duct, a locker) nobody sees it, and it's a soft fill
 	// that starts past the bars in front of you, so the grille doesn't flare white and whoever's beyond it is lit
 	const bool bFromCover = IsHiddenFromGuards();
 	FlashLight->SetRelativeLocation(FVector(bFromCover ? 130.f : 30.f, 0, 0));
-	FlashLight->SetIntensity(bFromCover ? 9000.f : 22000.f);
+	FlashLight->SetIntensity(bLens ? 0.f : bFromCover ? 9000.f : 22000.f);
 	for (TActorIterator<ANSSupervisor> It(GetWorld()); It; ++It) It->PrepareForPhoto();
 	PhotoCapture->CaptureScene();
 
@@ -531,29 +589,29 @@ void ANSCharacter::TakePhoto()
 	{
 		const FVector Chest = It->Capsule ? It->Capsule->GetComponentLocation() : It->GetActorLocation() + FVector(0, 0, 90.f);
 		const FVector To = Chest - Eye;
-		if (To.Size() > 3200.f) continue;
-		if (FVector::DotProduct(To.GetSafeNormal(), Fwd) < FMath::Cos(FMath::DegreesToRadians(34.f))) continue;
+		if (To.Size() > 3200.f * Reach) continue;
+		if (FVector::DotProduct(To.GetSafeNormal(), Fwd) < FMath::Cos(FMath::DegreesToRadians(Fov * 0.486f))) continue;
 		FHitResult H;
 		FCollisionQueryParams Q(TEXT("NSPhoto"), false, this);
 		if (GetWorld()->LineTraceSingleByChannel(H, Eye, Chest, ECC_Visibility, Q) && H.GetActor() != *It) continue;
-		bAlien = true;
+		bAlien |= !It->bHuman;      // (people who really are people are just people)
 		bBoss |= It->bBoss;
-		It->OnPhotographed(this);
+		if (!bLens) It->OnPhotographed(this);     // no flash through the lens: they never know
 	}
 	FNSPhoto P; P.Image = RT; P.bAlien = bAlien;
 	S->Photos.Add(P);
-	S->FlashT = bFromCover ? 0.2f : 1.f;
+	S->FlashT = bLens ? 0.f : bFromCover ? 0.2f : 1.f;
 	S->ShowPhoto = S->Photos.Num() - 1;
 	S->ShowPhotoT = bAlien ? 4.5f : 2.5f;
 	// anything a quest is after in this one? (it goes on the quest board)
 	UNSQuests* Q = UNSQuests::Get(this);
 	const int32 Before = Q ? Q->NumPending() : 0;
-	if (Q) Q->OnPhoto(S->ShowPhoto, Eye, Fwd);
+	if (Q) Q->OnPhoto(S->ShowPhoto, Eye, Fwd, Fov * 0.44f, Reach);
 	const bool bEvidence = Q && Q->NumPending() > Before;
 	if (ANSMission* M = ANSMission::Get(this))
 	{
 		if (bBoss) M->OnBossPhoto();
-		if (!bFromCover) M->OnFlash(Eye, this);
+		if (!bFromCover && !bLens) M->OnFlash(Eye, this);
 	}
 	if (bBoss && S->Stage == ENSStage::PhotoBoss) S->SetStage(ENSStage::PostIt);
 	else if (bAlien && !bBoss) S->Toast(TEXT("...them TOO?!"), FLinearColor(.7f, 1.f, .6f), 3.f);

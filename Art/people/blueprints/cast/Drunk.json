@@ -1,0 +1,29 @@
+{
+  "_about": "A rumpled pedestrian on his way home: messy mop of hair, half-shut eyes, rosy cheeks, an untucked white shirt with a loosened blue tie, grey slacks. Human.",
+  "extends": "base/person",
+  "name": "Drunk",
+  "skin": "#eab496",
+  "build": { "belly": 1.3, "hips": 1.05, "height_cm": 170, "arm_spread": 6, "leg_spread": 8 },
+  "head": {
+    "shape": "bean",
+    "w": 29.5,
+    "h": 39.0,
+    "d": 27.0,
+    "hair": { "style": "curls", "color": "#6a4a30", "volume": 0.85, "seed": 11 },
+    "brows": { "color": "#5a3c26", "angle": -10, "thick": 1.4, "droop": 0.7 },
+    "nose": { "type": "bulb", "size": 5.4, "tone": 0.9 },
+    "mouth": { "smile": 0.45, "w": 4.6, "open": 0.3 },
+    "eyes": { "lid": 0.6 },
+    "blush": 0.95,
+    "blush_color": "#e8484a",
+    "bags": true,
+    "stubble": 0.45
+  },
+  "outfit": {
+    "top": { "type": "polo", "color": "#eeeae0", "sleeves": "long", "drop": 7.0 },
+    "bottoms": { "type": "pants", "color": "#5a5e68" },
+    "shoes": { "type": "shoe", "color": "#3a2a22", "sole": "#241a14" },
+    "extras": { "tie": "#3d6fb8" }
+  },
+  "alien": null
+}

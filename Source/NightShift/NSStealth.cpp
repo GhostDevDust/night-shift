@@ -11,6 +11,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 
 static void NoCollide(UPrimitiveComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 
@@ -293,6 +294,15 @@ void ANSMission::BeginPlay()
 			return;
 		}
 	}
+	StartJob();
+	UNSQuests* Q = UNSQuests::Get(this);
+	// night two starts after night one: the Underground's first call (Gus, the closet drain) has been and gone
+	if (Q) for (FNSContact& K : Q->Contacts) if (K.Call.Num() > 0) K.bCalled = true;
+	SetStep(Q && Q->FindContact(Contact) != INDEX_NONE ? ENSMissionStep::Briefing : ENSMissionStep::GetIn);
+}
+
+void ANSMission::StartJob()
+{
 	if (UNSStory* S = UNSStory::Get(this))
 	{
 		// night two: you've got your mop and the Polaroid already
@@ -302,10 +312,12 @@ void ANSMission::BeginPlay()
 		S->bGusGone = true;
 		S->Toast(TEXT("Night two. Unity Savings & Loan."), FLinearColor(1.f, .85f, .3f), 5.f);
 	}
-	UNSQuests* Q = UNSQuests::Get(this);
-	// night two starts after night one: the Underground's first call (Gus, the closet drain) has been and gone
-	if (Q) for (FNSContact& K : Q->Contacts) if (K.Call.Num() > 0) K.bCalled = true;
-	SetStep(Q && Q->FindContact(Contact) != INDEX_NONE ? ENSMissionStep::Briefing : ENSMissionStep::GetIn);
+}
+
+const TCHAR* ANSMission::CaughtLine() const
+{
+	static const TCHAR* Lines[] = { TEXT("HEY! You! Restricted area!"), TEXT("Gotcha. Custodian, this area is OFF LIMITS."), TEXT("Freeze! ...oh. The janitor.") };
+	return Lines[FMath::RandRange(0, 2)];
 }
 
 bool ANSMission::IsTrespassing(const FVector& P) const
@@ -376,11 +388,7 @@ void ANSMission::Caught(ANSSupervisor* By)
 	CaughtT = 0.f;
 	CaughtBy = By;
 	++TimesCaught;
-	if (By)
-	{
-		static const TCHAR* Lines[] = { TEXT("HEY! You! Restricted area!"), TEXT("Gotcha. Custodian, this area is OFF LIMITS."), TEXT("Freeze! ...oh. The janitor.") };
-		By->Say(Lines[FMath::RandRange(0, 2)], 3.f);
-	}
+	if (By) By->Say(CaughtLine(), 3.f);
 	NS::Play2D(this, TEXT("S_Boop"), 0.8f, 0.6f);
 	if (ANSCharacter* J = Cast<ANSCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) J->bInputLocked = true;
 }
@@ -459,9 +467,20 @@ void ANSMission::Tick(float Dt)
 		const int32 C = Q ? Q->FindContact(Contact) : INDEX_NONE;
 		if (Q && Q->Contacts.IsValidIndex(C) && Q->Contacts[C].bMet) SetStep(ENSMissionStep::GetIn);
 	}
-	if (Step == ENSMissionStep::Escape && J && FVector::Dist2D(J->GetActorLocation(), Checkpoint) < ExitRadius && CaughtT < 0.f)
+	if (Step == ENSMissionStep::Escape && J && FVector::Dist2D(J->GetActorLocation(), Checkpoint) < ExitRadius && FMath::Abs(J->GetActorLocation().Z - 92.f - Checkpoint.Z) < 200.f && CaughtT < 0.f)
 	{
 		SetStep(ENSMissionStep::Done);
+	}
+	// the end card's been up a while: on to the next night
+	if (Step == ENSMissionStep::Done && !NextMap.IsEmpty() && !bLeft)
+	{
+		DoneT += Dt;
+		if (DoneT > 14.f && FPackageName::DoesPackageExist(NextMap))
+		{
+			bLeft = true;
+			if (UNSCarry* C = UNSCarry::Get(this)) C->Go(GetWorld(), NextMap);
+			else UGameplayStatics::OpenLevel(this, FName(*NextMap));
+		}
 	}
 
 	// caught: fade out, walked back, fade in
@@ -484,7 +503,9 @@ void ANSMission::Tick(float Dt)
 		S->Detect = CaughtT >= 0.f ? 1.f : Detect;
 		S->bTrespass = J && IsTrespassing(J->GetActorLocation()) && !bTucked && Step != ENSMissionStep::Done;
 		S->bHiddenNow = bTucked && Step != ENSMissionStep::Done;
-		if (CaughtT >= 0.f || S->Blackout > 0.f) S->Blackout = Black;
+		// (only while it's ours: a ladder or a tail starting over fades the screen too)
+		if (CaughtT >= 0.f) { S->Blackout = Black; S->BlackoutText = TEXT("CAUGHT"); bOwnBlack = true; }
+		else if (bOwnBlack) { S->Blackout = 0.f; bOwnBlack = false; }
 		S->bCaughtNow = CaughtT >= 0.f;
 	}
 }

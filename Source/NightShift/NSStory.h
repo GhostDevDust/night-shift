@@ -128,5 +128,12 @@ public:
 	float Blackout = 0.f;             // caught: the screen fades out and back in
 	float TravelBlack = 0.f;          // going through the tunnels: the same, with words
 	FString EndTitle, EndLine;        // a job's end card
+	FString BlackoutText = TEXT("CAUGHT");   // what the fade says
+	// --- tailing someone (ANSTailJob writes these every frame for the HUD)
+	FString TailText;                 // "TAILING  14 m", "TOO CLOSE", "LOSING HIM" (empty: no tail)
+	FLinearColor TailColor = FLinearColor::White;
+	FString WatchText;                // "HE'S LOOKING BACK" while he checks behind him (empty: he isn't)
+	TArray<FString> CaseFile;         // the evidence the job wants: "[x] the handoff" lines
+	float ZoomAmt = 0.f;              // looking through the lens (ANSCharacter)
 	float EndT = -1.f;
 };

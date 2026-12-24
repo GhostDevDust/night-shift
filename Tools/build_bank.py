@@ -310,7 +310,8 @@ def build():
     bp.nav_bounds(-15, BX1 + 15, -15, BY1 + 15)
 
     # ------------------------------------------------------------------------------------------- the job
-    spawn("NSMission", (350, 600, 0), 0, "BankJob", "Gameplay", {"checkpoint": V(350, 560, 0), "checkpoint_yaw": 90.0})
+    spawn("NSMission", (350, 600, 0), 0, "BankJob", "Gameplay", {"checkpoint": V(350, 560, 0), "checkpoint_yaw": 90.0,
+                                                     "next_map": "/Game/NightShift/Maps/Lvl_Street"})
 
     # ------------------------------------------------------------------------------------------- air and grade
     sky = bp.actors.spawn_actor_from_class(unreal.SkyLight, V(1600, 1200, 300))

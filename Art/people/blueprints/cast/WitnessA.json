@@ -1,0 +1,25 @@
+{
+  "_about": "Doreen, a crisis actor playing a meteor 'witness': a fluffy pink bathrobe, a big ginger bun, painted lips, pink slippers. Human.",
+  "extends": "base/person",
+  "name": "WitnessA",
+  "skin": "#f2c4a4",
+  "build": { "leg": 0.34, "belly": 1.18, "hips": 1.18, "chest": 1.08, "height_cm": 160, "arm_spread": 5 },
+  "head": {
+    "shape": "round",
+    "w": 30.0,
+    "h": 37.0,
+    "d": 27.5,
+    "hair": { "style": "bun", "color": "#b8622c", "volume": 1.45 },
+    "brows": { "color": "#8a4a22", "angle": -8, "thick": 1.1, "arch": 1.2 },
+    "nose": { "type": "button", "size": 4.0 },
+    "mouth": { "smile": 0.6, "lips": "#c8385e", "w": 4.6, "open": 0.4 },
+    "eyes": { "lid": 1.0 },
+    "blush": 0.55
+  },
+  "outfit": {
+    "top": { "type": "dress", "color": "#f7a6cc", "sleeves": "long", "length": -9.0 },
+    "bottoms": null,
+    "shoes": { "type": "slipper", "color": "#ffc8de", "sole": "#f4ece4", "shiny": false }
+  },
+  "alien": null
+}

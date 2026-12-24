@@ -244,6 +244,24 @@ void SNSHud::Construct(const FArguments& Args)
 			.BorderImage(Outline(FLinearColor(1, 1, 1, .55f), 24.f, 3.f))
 		]
 
+		// through the lens: a viewfinder (darker edges, brackets, no flash)
+		+ SOverlay::Slot().Padding(FMargin(220, 120))
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->ZoomAmt > 0.25f && !Ending(S)); })
+			.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FLinearColor(1, 1, 1, S ? FMath::Clamp((S->ZoomAmt - 0.25f) * 2.f, 0.f, 1.f) : 0.f); })
+			.BorderImage(Outline(FLinearColor(1, 1, 1, .8f), 6.f, 4.f))
+			.HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0, 0, 0, 14))
+			[ Text(Str(TEXT("LENS  ·  NO FLASH  ·  LMB to snap")), 12, true, FLinearColor(1, 1, 1, .85f)) ]
+		]
+		+ SOverlay::Slot()
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->ZoomAmt > 0.05f && !Ending(S)); })
+			.BorderImage(Outline(FLinearColor(0, 0, 0, 1), 0.f, 120.f))
+			.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FLinearColor(0.02f, 0.02f, 0.03f, S ? 0.55f * S->ZoomAmt : 0.f); })
+		]
+
 		// objective card, and under it a sticky note from the quest board
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(FMargin(28, 24))
 		[
@@ -267,10 +285,27 @@ void SNSHud::Construct(const FArguments& Args)
 				]
 			]
 			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(6, 10, 0, 0)
+			[
+				// a PI's case file: the photos the job wants
+				SNew(SBorder)
+				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->CaseFile.Num() > 0 && !Ending(S)); })
+				.BorderImage(Round(FLinearColor::FromSRGBColor(FColor(222, 196, 140, 235)), 3.f)).Padding(FMargin(14, 8, 18, 10))
+				.RenderTransform(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(1.f))))
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()[ Text(Str(TEXT("CASE FILE  ·  EVIDENCE")), 9, true, FLinearColor(0.25f, 0.16f, 0.08f, 0.75f)) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 3, 0, 0)
+					[
+						SNew(STextBlock).Font(HandFont(18)).ColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(40, 30, 24))))
+						.Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(FString::Join(S->CaseFile, TEXT("\n"))) : FText::GetEmpty(); })
+					]
+				]
+			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(6, 12, 0, 0)
 			[
 				SNew(SBorder)
-				.Visibility_Lambda([this, Vis] { const UNSQuests* Q = PC.IsValid() ? UNSQuests::Get(PC.Get()) : nullptr; return Vis(Q && !Q->HudObjective().IsEmpty()); })
+				.Visibility_Lambda([this, Vis] { const UNSQuests* Q = PC.IsValid() ? UNSQuests::Get(PC.Get()) : nullptr; UNSStory* S = Story(); return Vis(Q && !Q->HudObjective().IsEmpty() && !(S && S->CaseFile.Num() > 0)); })
 				.BorderImage(Round(FLinearColor::FromSRGBColor(FColor(255, 236, 140, 240)), 3.f)).Padding(FMargin(16, 8, 18, 10))
 				.RenderTransform(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(-1.5f))))
 				[
@@ -466,6 +501,32 @@ void SNSHud::Construct(const FArguments& Args)
 			]
 		]
 
+		// tailing: how far behind him you are, and a warning when he looks round
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Top).Padding(FMargin(0, 84, 0, 0))
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(SBorder)
+				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && !S->TailText.IsEmpty() && !Ending(S)); })
+				.BorderImage(Round(FLinearColor(0.05f, 0.05f, 0.07f, 0.72f), 10.f)).Padding(FMargin(14, 4))
+				[
+					SNew(STextBlock).Font(Font(13, true))
+					.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FSlateColor(S ? S->TailColor : FLinearColor::White); })
+					.Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(S->TailText) : FText::GetEmpty(); })
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 8, 0, 0)
+			[
+				SNew(SBorder)
+				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && !S->WatchText.IsEmpty() && !Ending(S)); })
+				.BorderImage(Round(FLinearColor::FromSRGBColor(FColor(255, 196, 60, 235)), 10.f)).Padding(FMargin(16, 5))
+				.RenderTransform_Lambda([this] { const float T = (float)FPlatformTime::Seconds(); return FSlateRenderTransform(1.f + 0.04f * FMath::Sin(T * 9.f)); })
+				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+				[ SNew(STextBlock).Font(Font(16, true)).ColorAndOpacity(FSlateColor(FLinearColor(0.12f, 0.08f, 0.04f))).Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(S->WatchText) : FText::GetEmpty(); }) ]
+			]
+		]
+
 		// caught: out, walked back, in
 		+ SOverlay::Slot()
 		[
@@ -481,7 +542,7 @@ void SNSHud::Construct(const FArguments& Args)
 					if (S && S->TravelBlack > S->Blackout) return FLinearColor(0.6f, 0.9f, 0.55f, S->TravelBlack);
 					return FLinearColor(1.f, .35f, .35f, S ? S->Blackout : 0.f);
 				})
-				.Text_Lambda([this] { UNSStory* S = Story(); return Str(S && S->TravelBlack > S->Blackout ? TEXT("...through the tunnels...") : TEXT("CAUGHT")); })
+				.Text_Lambda([this] { UNSStory* S = Story(); return Str(S && S->TravelBlack > S->Blackout ? FString(TEXT("...through the tunnels...")) : S ? S->BlackoutText : FString()); })
 			]
 		]
 

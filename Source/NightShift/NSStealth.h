@@ -109,6 +109,8 @@ public:
 	UPROPERTY(EditAnywhere) FVector Checkpoint = FVector::ZeroVector;   // where you're walked back to, and the way out
 	UPROPERTY(EditAnywhere) float CheckpointYaw = 0.f;
 	UPROPERTY(EditAnywhere) float ExitRadius = 220.f;
+	/** Once the end card has been up a while, on to the next night (empty: stay). */
+	UPROPERTY(EditAnywhere) FString NextMap;
 
 	ENSMissionStep Step = ENSMissionStep::Briefing;
 	int32 TimesCaught = 0;
@@ -119,18 +121,24 @@ public:
 	bool IsInDuct(const FVector& P) const;
 	/** Guards look for this: in a restricted zone, not in a locker or a duct. */
 	bool CanBeSeen(const ANSCharacter* J) const;
-	void Caught(ANSSupervisor* By);
+	virtual void Caught(ANSSupervisor* By);
 	/** The Polaroid went off at At: anyone who sees the flash gets very suspicious (unless you're out of sight). */
-	void OnFlash(const FVector& At, const ANSCharacter* By);
-	void OnBossPhoto();
-	FString Objective() const;
+	virtual void OnFlash(const FVector& At, const ANSCharacter* By);
+	virtual void OnBossPhoto();
+	virtual FString Objective() const;
 	bool HasPhoto() const { return bHavePhoto; }
-private:
+	bool IsCaughtNow() const { return CaughtT >= 0.f; }
+protected:
 	TArray<TWeakObjectPtr<ANSZone>> Zones;
-	float CaughtT = -1.f, NoticeT = 0.f;
-	bool bAimed = false;
+	float CaughtT = -1.f, NoticeT = 0.f, DoneT = 0.f;
+	bool bAimed = false, bLeft = false, bOwnBlack = false;
 	TWeakObjectPtr<ANSSupervisor> CaughtBy;
 	bool bHavePhoto = false;
-	void SetStep(ENSMissionStep S);
-	void SendBack();
+	/** A fresh start of this job (not carried on from an earlier visit): set up the tools and say where you are. */
+	virtual void StartJob();
+	virtual void SetStep(ENSMissionStep S);
+	/** Caught: put the janitor back (the fade is at its darkest). */
+	virtual void SendBack();
+	/** Lines a guard shouts when he catches you. */
+	virtual const TCHAR* CaughtLine() const;
 };

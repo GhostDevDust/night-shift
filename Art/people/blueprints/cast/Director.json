@@ -1,0 +1,28 @@
+{
+  "_about": "The director of the fake meteor strike: short and round, a black ball cap, a puffy orange jacket over a pale shirt, khaki cargo pants, white sneakers, stubble. True form: an aqua three-eyed tri.",
+  "extends": "base/boss",
+  "name": "Director",
+  "skin": "#d9a07c",
+  "build": { "height_cm": 150, "belly": 1.55, "chest": 1.12, "limb": 1.2, "arm_spread": 10, "leg_spread": 8 },
+  "head": {
+    "shape": "round",
+    "w": 32.0,
+    "h": 35.0,
+    "d": 29.0,
+    "jowls": 0.6,
+    "hair": { "style": "short", "color": "#3a2a22" },
+    "hat": { "style": "cap", "color": "#24262e" },
+    "brows": { "color": "#3a2a22", "angle": 12, "thick": 1.7 },
+    "nose": { "type": "potato", "size": 5.0 },
+    "mouth": { "smile": -0.1, "w": 5.4, "open": 0.35 },
+    "eyes": { "lid": 0.86 },
+    "stubble": 0.75
+  },
+  "outfit": {
+    "top": { "type": "jacket", "color": "#f2841e", "sleeves": "long", "shirt": "#e6eaf2", "drop": 3.0 },
+    "bottoms": { "type": "pants", "color": "#9a8c62", "pockets": true },
+    "shoes": { "type": "sneaker", "color": "#f4f1ea", "sole": "#d8323c", "shiny": false },
+    "extras": { "tie": null }
+  },
+  "alien": { "species": "tri", "skin": "#4fe3d2", "belly": "#1f4fa8", "glow": "#ffb03d", "iris": "#ff7a3d" }
+}

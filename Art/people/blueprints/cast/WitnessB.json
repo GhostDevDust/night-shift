@@ -1,0 +1,27 @@
+{
+  "_about": "Earl, the other 'witness': lanky, brown canvas overalls, a green trucker cap, a bushy red-brown beard. True form: an orange cyclops.",
+  "extends": "base/janitor",
+  "name": "WitnessB",
+  "skin": "#e2a882",
+  "build": { "leg": 0.48, "spine": 0.68, "neck": 0.55, "arm": 0.6, "shoulder": 0.66, "belly": 0.95, "hips": 0.95, "limb": 0.96, "height_cm": 192, "arm_spread": 3, "leg_spread": 5 },
+  "head": {
+    "shape": "egg",
+    "w": 26.5,
+    "h": 41.0,
+    "d": 26.0,
+    "hair": { "style": "short", "color": "#7a3e1e" },
+    "hat": { "style": "cap", "color": "#2f7a3a" },
+    "brows": { "color": "#7a3e1e", "angle": -4, "thick": 1.6 },
+    "facial": { "style": "beard", "color": "#8a4422", "size": 1.6 },
+    "nose": { "type": "hook", "size": 4.4 },
+    "mouth": { "smile": 0.3 },
+    "eyes": { "lid": 0.9 }
+  },
+  "outfit": {
+    "top": { "type": "coveralls", "color": "#9a6a3a", "sleeves": "long" },
+    "shoes": { "type": "shoe", "color": "#5a3a22", "sole": "#2a2018", "shiny": false },
+    "gloves": null,
+    "extras": { "patch": null }
+  },
+  "alien": { "species": "cyclops", "skin": "#ff8a2a", "belly": "#a82a5a", "glow": "#5fffe0", "iris": "#4d7aff" }
+}

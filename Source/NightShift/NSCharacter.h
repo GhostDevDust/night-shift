@@ -71,6 +71,19 @@ public:
 	void ToggleCrouch();
 	/** Testing: hold a walk direction (forward, right) for this long. */
 	void ScriptWalk(float Secs, float Fwd, float Right) { WalkT = Secs; WalkIn = FVector2D(Right, Fwd); }
+	// --- blending in (tailing someone): a phone booth, a bench, a shop window. You stay put and look around.
+	void BlendIn(class ANSBlendSpot* Spot);
+	void StopBlending();
+	bool IsBlending() const { return Blend.IsValid(); }
+	class ANSBlendSpot* BlendSpot() const { return Blend.Get(); }
+
+	// --- the lens: hold right mouse (left trigger) with the Polaroid to look through it, zoomed in, no flash
+	float ZoomAmt = 0.f;          // 0 = normal view .. 1 = all the way in
+	bool IsLensUp() const { return ZoomAmt > 0.5f; }
+	void SetAimHeld(bool b) { bAimHeld = b; }
+	/** The photo's field of view right now (degrees). */
+	float PhotoFov() const;
+
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
@@ -87,6 +100,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> IA_Holster;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Tool3;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Crouch;
+	UPROPERTY() TObjectPtr<UInputAction> IA_Aim;
 	void BuildInput();
 
 	void Move(const FInputActionValue& V);
@@ -115,6 +129,10 @@ private:
 	float WalkT = 0.f;
 	FVector2D WalkIn = FVector2D::ZeroVector;                       // eye height above the capsule's middle (crouching drops it)
 	TWeakObjectPtr<class ANSHideCloset> HideSpot;
+	TWeakObjectPtr<class ANSBlendSpot> Blend;
+	bool bAimHeld = false;
+	void AimOn() { bAimHeld = true; }
+	void AimOff() { bAimHeld = false; }
 	float CineT = 0.f;
 	bool bSprint = false;
 	float BobT = 0.f, BobAmt = 0.f, ScrubT = 0.f, ScrubAmt = 0.f, PickupDip = 0.f, Snap = 0.f, PhotoCooldown = 0.f;

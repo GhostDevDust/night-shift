@@ -1,0 +1,26 @@
+{
+  "_about": "A night pedestrian: a young woman in a long teal coat, a mustard bobble beanie over long dark hair, black trousers and boots. Human.",
+  "extends": "base/person",
+  "name": "NightOwl",
+  "skin": "#b57a55",
+  "build": { "leg": 0.44, "spine": 0.64, "neck": 0.55, "shoulder": 0.64, "belly": 0.94, "hips": 1.04, "limb": 0.98, "height_cm": 172, "arm_spread": 3, "leg_spread": 5 },
+  "head": {
+    "shape": "bean",
+    "w": 27.0,
+    "h": 39.0,
+    "d": 26.0,
+    "hair": { "style": "long", "color": "#241814", "volume": 0.6 },
+    "hat": { "style": "beanie", "color": "#e3a52a", "pom_color": "#f4ead2", "sit": 2.2 },
+    "brows": { "color": "#241814", "angle": 2, "thick": 1.0 },
+    "nose": { "type": "button", "size": 3.6 },
+    "mouth": { "smile": 0.35, "lips": "#8a3a46", "w": 4.0 },
+    "eyes": { "lid": 0.92 },
+    "blush": 0.35
+  },
+  "outfit": {
+    "top": { "type": "jacket", "color": "#2f6a6e", "sleeves": "long", "shirt": "#e9e0cf", "drop": 15.0 },
+    "bottoms": { "type": "pants", "color": "#24242a" },
+    "shoes": { "type": "boot", "color": "#3a2418", "sole": "#1c1410" }
+  },
+  "alien": null
+}
