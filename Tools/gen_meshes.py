@@ -1353,6 +1353,38 @@ def memo():
     return m.build(voxel=0.1, target_tris=1200, ao=False)
 
 
+def polaroid_held():
+    """Pivot: centre. The taped-up Polaroid in the janitor's hands (view model): X forward (lens), Y right, Z up,
+    about 14 x 22 x 15. The back faces the player: viewfinder, the red shutter button on top, the duct-tape wrap and
+    the crack it holds shut; the front has the lens, the rainbow stripe and the flash window."""
+    m = Model("SM_PolaroidHeld")
+    cream, ink = hexcol("#F3EBDD"), hexcol("#2B2B35")
+    rain = [hexcol("#FF5A5A"), hexcol("#FFC43D"), hexcol("#4CC9F0")]
+
+    def body_paint(p, c):
+        out = np.where((p[:, 2] < -1.8)[:, None], ink, cream)
+        front = (p[:, 0] > 6.2) & (np.abs(p[:, 2] - 3.8) < 2.4) & (p[:, 1] > -9.5) & (p[:, 1] < -3.5)
+        k = np.clip(((p[:, 1] + 9.5) / 2.0).astype(int), 0, 2)
+        return np.where(front[:, None], np.array(rain)[k], out)
+    m.add(rbox((0, 0, 0), (7, 11, 7.5), 2.6), cream, paint=body_paint)
+    m.add(cyl((8.0, 2.5, 1.0), 4.8, 1.6, round_=0.8, axis=0), "#2B2B35", k=0.8)                  # lens barrel
+    m.add(cyl((9.5, 2.5, 1.0), 3.3, 0.5, round_=0.3, axis=0), "#5AA7D6", mat=1, k=0.4)         # glass
+    m.add(rbox((7.3, -7.6, 5.4), (0.5, 2.4, 1.3), 0.4), "#FFFFFF", mat=2, k=0.4)                # flash window
+    m.add(rbox((6.9, 0, -6.0), (0.6, 8.5, 0.5), 0.3), "#111116", k=0.3)                         # film slot
+    m.add(rbox((-7.2, 6.0, 4.6), (0.9, 2.5, 1.7), 0.7), "#2B2B35", k=0.6)                      # viewfinder
+    m.sub(rbox((-8.2, 6.0, 4.6), (0.8, 1.6, 0.9), 0.3), k=0.3, col="#5AA7D6")
+    m.add(cyl((2.5, 7.4, 7.7), 1.7, 0.9, round_=0.5), "#E0413F", mat=1, k=0.5)                 # shutter button
+    # the duct tape round the cracked side, a little crooked
+    tape = inter(xform(rbox((0, -3.2, 0), (7.6, 2.6, 8.1), 2.7), 0, 0, 12, about=(0, -3.2, 0)),
+                 xform(rbox((0, -3.2, 0), (20, 2.3, 20)), 0, 0, 12, about=(0, -3.2, 0)))
+    m.add(tape, "#A9B0B8", k=0.3, paint=lambda p, c: c * (0.9 + 0.1 * noise(p, 2.0, 5))[:, None])
+    # the crack, peeking out from under the tape on the back
+    for a, b in (((-7.1, -9.5, 2.5), (-7.1, -7.4, 0.6)), ((-7.1, -7.4, 0.6), (-7.1, -8.6, -1.2)),
+                 ((-7.1, -8.6, -1.2), (-7.1, -6.0, -2.6))):
+        m.sub(capsule(a, b, 0.32), k=0.15, col="#5a4f45")
+    return m.build(voxel=0.22, target_tris=6000, ao_scale=0.15)
+
+
 def toilet():
     """Floor: pivot bottom centre of the bowl's footprint, ~72 (X) x 42 (Y) x 80. Faces +X (you sit facing +X); the
     tank backs onto the wall at about x = -34. Porcelain, a black seat, a chrome flush lever on the tank's left."""
@@ -1407,7 +1439,7 @@ BUILDERS = {
     "SM_WetFloorSign": wet_floor_sign, "SM_TrashBin": trash_bin, "SM_Pallet": pallet, "SM_EyeWash": eye_wash,
     "SM_Bulletin": bulletin,
     "SM_Screwdriver": screwdriver, "SM_Flashlight": flashlight, "SM_TapeLight": tape_light, "SM_DuctTape": duct_tape,
-    "SM_PolaroidBusted": polaroid_busted, "SM_Memo": memo, "SM_Toilet": toilet, "SM_Sink": sink,
+    "SM_PolaroidBusted": polaroid_busted, "SM_PolaroidHeld": polaroid_held, "SM_Memo": memo, "SM_Toilet": toilet, "SM_Sink": sink,
 }
 NEW_DETAIL = ["SM_Extinguisher", "SM_ElecBox", "SM_JunctionBox", "SM_Conduit", "SM_ConduitClamp", "SM_Vent",
               "SM_VentCover", "SM_Clock", "SM_FirstAid", "SM_Outlet", "SM_LightSwitch", "SM_HoseReel", "SM_WallFan",

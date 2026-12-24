@@ -105,7 +105,8 @@ export class Story {
       case Stage.CheckLaptop: return 'Check your laptop';
       case Stage.RockPaper: return 'Settle who mops: talk to Gus';
       case Stage.GrabMop: return 'You lost. Grab your mop';
-      case Stage.CleanMess: return `Clean up the mess by the Grinder  (${this.messCleaned}/${this.messTotal})`;
+      case Stage.CleanMess: return this.messCleaned >= this.messTotal && !this.gusGone ? "All clean. Go see what's keeping Gus"
+        : `Clean up the mess by the Grinder  (${this.messCleaned}/${this.messTotal})`;
       case Stage.BackToCloset: return 'Head back to your closet';
       case Stage.FindCamera: return "Look behind the toilet in the restroom's end stall";
       case Stage.CraftCamera: return 'Fix the Polaroid (laptop: Craft)';
@@ -118,7 +119,8 @@ export class Story {
 
   onMessCleaned() {
     this.messCleaned++;
-    if (this.messCleaned >= this.messTotal && this.stage === Stage.CleanMess) this.setStage(Stage.BackToCloset);
+    // done before the claw's got Gus: stay on the floor (the Underground call moves things on once he's gone)
+    if (this.messCleaned >= this.messTotal && this.stage === Stage.CleanMess && this.gusGone) this.setStage(Stage.BackToCloset);
   }
 
   toast(text, color = [1, 1, 1], seconds = 4) {

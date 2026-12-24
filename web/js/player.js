@@ -121,19 +121,8 @@ export class Player {
     // Tape Light: the taped flashlight in the right glove
     part(this.lightRoot, 'SM_TapeLight', 4, 0, 0, 0, 0, 0, 1.2);
     part(this.lightRoot, 'SM_Glove', -2, 0, 0, 0, 0, 90, 0.75);
-    // Polaroid: built from shapes, held in both hands at chest height
-    const box = (shape, x, y, z, sx, sy, sz, col, p = 0, yw = 0, r = 0, glow = 0) => {
-      const m = new THREE.Mesh(SHAPES[shape], flatMat({ color: col, glow })); setUE(m, x, y, z, p, yw, r, sx, sy, sz); this.camRoot.add(m); return m;
-    };
-    box('Cube', 0, 0, 0, 0.14, 0.22, 0.15, 'F3EBDD');
-    box('Cube', 0.5, 0, -3.5, 0.142, 0.222, 0.03, '2B2B35');
-    box('Cube', 7.1, -6, 4, 0.005, 0.03, 0.06, 'FF5A5A');
-    box('Cube', 7.1, -3, 4, 0.005, 0.03, 0.06, 'FFC43D');
-    box('Cube', 7.1, 0, 4, 0.005, 0.03, 0.06, '4CC9F0');
-    box('Cylinder', 8, 2, 0, 0.09, 0.09, 0.05, '2B2B35', 90);
-    box('Cylinder', 10.6, 2, 0, 0.06, 0.06, 0.01, '5AA7D6', 90, 0, 0, 0.4);
-    box('Cube', 7.2, 7.5, 5, 0.01, 0.05, 0.03, 'FFFFFF', 0, 0, 0, 0.6);
-    box('Cube', 0, -6, 0, 0.145, 0.035, 0.155, 'A9B0B8', 0, 0, 12);
+    // Polaroid: the taped-up camera (SM_PolaroidHeld), held in both hands at chest height
+    part(this.camRoot, 'SM_PolaroidHeld', 0, 0, 0, 0, 0, 0, 1);
     part(this.camRoot, 'SM_Glove', -2, 12, -2, 0, 0, 0, 0.6);
     part(this.camRoot, 'SM_Glove', -2, -12, -2, 0, 0, 0, 0.6, -0.6, 0.6);
     this.mopRoot.visible = this.camRoot.visible = this.lightRoot.visible = false;
@@ -159,7 +148,9 @@ export class Player {
       if (this.swapDown > 0.93 || this.shownTool === Tool.None) this.shownTool = tool;
     } else this.swapDown = finterp(this.swapDown, 0, dt, 10);
     const mopShown = this.shownTool === Tool.Mop || this.shownTool === Tool.MopDriver;
-    this.lowerAmt = finterp(this.lowerAmt, this.shownTool === Tool.None || this.kneelAmt > 0.1 ? 1 : 0, dt, 9);
+    // (in a locker the mop would poke out through the slats: down it goes; the Polaroid stays up for photos from cover)
+    const mopInLocker = !!this.hideSpot && mopShown;
+    this.lowerAmt = finterp(this.lowerAmt, this.shownTool === Tool.None || this.kneelAmt > 0.1 || mopInLocker ? 1 : 0, dt, 9);
     const up = this.lowerAmt < 0.95;
     this.mopRoot.visible = mopShown && up;
     this.driver.visible = this.shownTool === Tool.MopDriver;
@@ -177,7 +168,7 @@ export class Player {
     setUE(this.mopRoot, lerp(42 + 8 * this.scrubAmt, 30, R), lerp(24 + sx * 6, 18, R), lerp(-16, -34, R),
       lerp(79 - this.scrubAmt * 2, 122, R), lerp(-8 + sx * 12, -6, R), lerp(sx * 8, twist, R));
     setUE(this.lightRoot, 40, 20, -22, 2, -4, 0);
-    setUE(this.camRoot, 58 - this.snap * 5, 14, -34 + this.snap * 2, this.snap * 6, 0, 0);
+    setUE(this.camRoot, 52 - this.snap * 5, 15, -25 + this.snap * 2, -8 + this.snap * 6, 0, 0);
 
     // the vm root follows the eye; the held light shines along the view from the flashlight
     setUE(this.vmRoot, this.eye[0], this.eye[1], this.eye[2], this.pitch, this.yaw, 0);

@@ -40,6 +40,7 @@ public:
 private:
 	TWeakObjectPtr<APlayerController> PC;
 	UNSStory* Story() const;
+	static bool Ending(const UNSStory* S);
 	ANSCharacter* Janitor() const;
 };
 

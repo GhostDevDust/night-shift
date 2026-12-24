@@ -389,6 +389,7 @@ public:
 	virtual void Interact(ANSCharacter* By) override;
 private:
 	bool bScripted = false, bScriptStraight = false, bGrabbed = false, bFalling = false, bInvestigating = false;
+	float BlockedT = 0.f, ExcuseT = 0.f;      // waiting on the janitor in the way, and when they last said so
 	FVector InvestigateAt = FVector::ZeroVector;
 	TArray<FVector> ScriptPath;
 	// the way to wherever they're headed: points on the navmesh (or just the goal, walking straight)
@@ -435,7 +436,7 @@ private:
 
 // ============================================================================================ the opening scene
 UENUM()
-enum class ENSSceneStep : uint8 { Idle, GusToCow, LeadCow, IntoStall, WaitClaw, Grabbed, Watch, Resume, Done };
+enum class ENSSceneStep : uint8 { Idle, GusToCow, LeadCow, IntoStall, WaitWatch, WaitClaw, Grabbed, Watch, Resume, Done };
 
 /** Directs the opening: after rock-paper-scissors Gus fetches the loose cow and leads it back to an empty stall,
  *  the claw takes Gus instead, the execs stop to watch the grinder, then carry on and send you back to work. */
@@ -460,4 +461,7 @@ private:
 	float StepT = 0.f;
 	FVector Stall;
 	void Go(ENSSceneStep S) { Step = S; StepT = 0.f; }
+	int32 Coax = 0;
+	/** Out on the plant floor (not the closet or the restroom past the +Y wall) and near enough to see Gus. */
+	bool Watching(const AActor* J) const;
 };

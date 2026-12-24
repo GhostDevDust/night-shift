@@ -302,7 +302,9 @@ void ANSMission::BeginPlay()
 		S->bGusGone = true;
 		S->Toast(TEXT("Night two. Unity Savings & Loan."), FLinearColor(1.f, .85f, .3f), 5.f);
 	}
-	const UNSQuests* Q = UNSQuests::Get(this);
+	UNSQuests* Q = UNSQuests::Get(this);
+	// night two starts after night one: the Underground's first call (Gus, the closet drain) has been and gone
+	if (Q) for (FNSContact& K : Q->Contacts) if (K.Call.Num() > 0) K.bCalled = true;
 	SetStep(Q && Q->FindContact(Contact) != INDEX_NONE ? ENSMissionStep::Briefing : ENSMissionStep::GetIn);
 }
 

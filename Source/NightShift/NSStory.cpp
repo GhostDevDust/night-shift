@@ -99,7 +99,9 @@ FText UNSStory::ObjectiveText() const
 	case ENSStage::CheckLaptop: return FText::FromString(TEXT("Check your laptop"));
 	case ENSStage::RockPaper: return FText::FromString(TEXT("Settle who mops: talk to Gus"));
 	case ENSStage::GrabMop: return FText::FromString(TEXT("You lost. Grab your mop"));
-	case ENSStage::CleanMess: return FText::FromString(FString::Printf(TEXT("Clean up the mess by the Grinder  (%d/%d)"), MessCleaned, MessTotal));
+	case ENSStage::CleanMess:
+		if (MessCleaned >= MessTotal && !bGusGone) return FText::FromString(TEXT("All clean. Go see what's keeping Gus"));
+		return FText::FromString(FString::Printf(TEXT("Clean up the mess by the Grinder  (%d/%d)"), MessCleaned, MessTotal));
 	case ENSStage::BackToCloset: return FText::FromString(TEXT("Head back to your closet"));
 	case ENSStage::FindCamera: return FText::FromString(TEXT("Look behind the toilet in the restroom's end stall"));
 	case ENSStage::CraftCamera: return FText::FromString(TEXT("Fix the Polaroid (laptop: Craft)"));
@@ -113,7 +115,8 @@ FText UNSStory::ObjectiveText() const
 void UNSStory::OnMessCleaned()
 {
 	MessCleaned++;
-	if (MessCleaned >= MessTotal && Stage == ENSStage::CleanMess)
+	// done before the claw's got Gus: stay on the floor (the Underground call moves things on once he's gone)
+	if (MessCleaned >= MessTotal && Stage == ENSStage::CleanMess && bGusGone)
 	{
 		SetStage(ENSStage::BackToCloset);
 	}

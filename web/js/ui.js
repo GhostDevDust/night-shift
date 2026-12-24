@@ -34,7 +34,9 @@ export class Hud {
   update() {
     const G = this.G, S = G.story, J = G.player, Q = G.quests, E = this.e;
     show(this.root, true);
-    const playing = this.visible;
+    // an end card up (the bank job's, or night one's): the prompt and the viewfinder get out of its way
+    const ending = S.endT > 2 || (S.stage === Stage.Done && S.doneT > 4 && !S.endSeen);
+    const playing = this.visible && !ending;
     for (const id of ['topleft', 'crosshair', 'hotbar', 'viewfinder']) style(E[id], 'visibility', playing ? 'visible' : 'hidden');
     show(E.viewfinder, S.equipped === Tool.Polaroid);
     setText(E['objective-text'], S.objectiveText());
@@ -56,7 +58,7 @@ export class Hud {
     if (subOn) { setText(E['sub-who'], Q.subWho + ':'); setText(E['sub-line'], Q.subLine); style(E.subtitle, 'opacity', String(clamp(Q.subT * 3, 0, 1))); }
     // prompt + action meter
     const hasPrompt = playing && J && !!J.focusPrompt;
-    show(E.prompt, hasPrompt);
+    show(E.prompt, hasPrompt && !ending);
     if (hasPrompt) { setText(E['prompt-text'], J.focusPrompt); show(E['prompt-key'], !!J.focus); }
     const meter = playing && J && J.actionProgress >= 0;
     show(E.meter, meter);

@@ -317,7 +317,7 @@ RUNTIME_MESHES = ["SM_CowBody", "SM_CowHead", "SM_CowLeg", "SM_CowTail", "SM_Pen
                   "SM_MixerPaddle", "SM_GooSurface", "SM_VatStand", "SM_Vat", "SM_GooStream", "SM_ConveyorSeg", "SM_CanOpen",
                   "SM_CanLid", "SM_SeamerHead",
                   "SM_Poop", "SM_PoopSplat", "SM_Laptop", "SM_Mop", "SM_Glove", "SM_DuctTape", "SM_Screwdriver",
-                  "SM_PolaroidBusted", "SM_Vent", "SM_VentCover", "SM_Flashlight", "SM_Memo", "SM_TapeLight"]
+                  "SM_PolaroidBusted", "SM_PolaroidHeld", "SM_Vent", "SM_VentCover", "SM_Flashlight", "SM_Memo", "SM_TapeLight"]
 PEOPLE = ["Plimpton", "Plimpton_Alien", "Gus", "WorkerA", "WorkerA_Alien", "WorkerB", "WorkerB_Alien",
           "ExecA", "ExecA_Alien", "ExecB", "ExecB_Alien",
           # night two, the bank: the guards and the Chairman (docs/BANK.md)

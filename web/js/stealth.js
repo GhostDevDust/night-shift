@@ -325,6 +325,8 @@ export class Mission {
     this.begun = true;
     if (this.restored) return;
     const Q = this.G.quests;
+    // night two starts after night one: the Underground's first call (Gus, the closet drain) has been and gone
+    if (Q && Q.contacts) for (const K of Q.contacts) if (K.call && K.call.length) K.called = true;
     this.setStep(Q && Q.findContact && Q.findContact(this.contact) >= 0 ? Step.Briefing : Step.GetIn);
   }
 

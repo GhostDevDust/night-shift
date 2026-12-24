@@ -463,6 +463,12 @@ export class Person {
     this.barkCard.draw(line);
     this.bark.visible = true;
     this.barkT = secs;
+    // someone close by already talking: stack this line above theirs rather than over it
+    const busy = this.G.people.some((o) => o !== this && o.barkT > 0 && o.bark && o.bark.visible && Math.hypot(o.loc[0] - this.loc[0], o.loc[1] - this.loc[1]) < 260);
+    this.bark.position.y = (this.headTop() + 26 + (busy ? 34 : 0)) * CM;
+    // near enough to hear: a subtitle too, unless something you're overhearing has the subtitle
+    const J = this.G.player, Q = this.G.quests;
+    if (Q && J && Q.subT <= 0 && this.displayName && Math.hypot(J.loc[0] - this.loc[0], J.loc[1] - this.loc[1]) < 1500) Q.subtitle(this.displayName, line, secs);
   }
 
   onPhotographed(by) {
@@ -616,6 +622,17 @@ export class Person {
           this.next = (this.next + 1) % this.waypoints.length;
           this.pause = rand(this.pauseMin, this.pauseMax);
         }
+      }
+      // personal space: nobody walks through the janitor; they wait (and say so)
+      this.excuseT = Math.max(0, (this.excuseT || 0) - dt);
+      const Jp = this.G.player;
+      if (Jp && wantSpeed > 0 && !(this.scripted && this.scriptDirect)) {
+        const dx = Jp.loc[0] - this.loc[0], dy = Jp.loc[1] - this.loc[1], dj = Math.hypot(dx, dy);
+        if (dj < 140 && (Math.cos(this.yaw * D2R) * dx + Math.sin(this.yaw * D2R) * dy) / Math.max(dj, 1) > 0.35) {
+          this.blockedT = (this.blockedT || 0) + dt;
+          if (!(this.scripted && this.blockedT > 2.2)) wantSpeed = 0;     // someone on a job (Gus) squeezes past in the end
+          if (this.blockedT > 1.2 && this.excuseT <= 0 && !this.guard) { this.say(this.boss ? 'Out of my way, custodian.' : this.gus ? "'Scuse me, pal." : 'Excuse me.', 2.5); this.excuseT = 8; }
+        } else this.blockedT = 0;
       }
       // accelerate like a person, turn like one (faster when standing)
       this.speed = finterp(this.speed, wantSpeed, dt, wantSpeed > this.speed ? 2.5 : 4);

@@ -29,6 +29,8 @@
 void ANSPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	// the engine's own on-screen notices ("Preparing SoundWaves...") don't belong in the game
+	GAreScreenMessagesEnabled = false;
 	if (!IsLocalController() || !GEngine || !GEngine->GameViewport) return;
 	SAssignNew(HudWidget, SNSHud).PC(this);
 	GEngine->GameViewport->AddViewportWidgetContent(HudWidget.ToSharedRef(), 10);

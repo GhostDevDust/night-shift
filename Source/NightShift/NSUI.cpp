@@ -178,6 +178,12 @@ using namespace NSUI;
 
 // ============================================================================================ HUD
 UNSStory* SNSHud::Story() const { return PC.IsValid() ? UNSStory::Get(PC.Get()) : nullptr; }
+
+/** An end card is up (the bank job's, or night one's): the prompt and the viewfinder get out of its way. */
+bool SNSHud::Ending(const UNSStory* S)
+{
+	return S && (S->EndT > 2.f || (S->Stage == ENSStage::Done && S->DoneT > 4.f));
+}
 ANSCharacter* SNSHud::Janitor() const { return PC.IsValid() ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr; }
 
 void SNSHud::Construct(const FArguments& Args)
@@ -195,6 +201,8 @@ void SNSHud::Construct(const FArguments& Args)
 			.BorderImage(Round(FLinearColor(0.08f, 0.08f, 0.11f, 0.72f), 14.f))
 			.Padding(FMargin(18, 7))
 			.ColorAndOpacity_Lambda([this, i] { UNSStory* S = Story(); const float A = (S && S->Toasts.IsValidIndex(i)) ? FMath::Clamp(S->Toasts[i].Time * 2.f, 0.f, 1.f) : 0.f; return FLinearColor(1, 1, 1, A); })
+			// (ColorAndOpacity only fades the text: the pill fades with it or it lingers empty)
+			.BorderBackgroundColor_Lambda([this, i] { UNSStory* S = Story(); const float A = (S && S->Toasts.IsValidIndex(i)) ? FMath::Clamp(S->Toasts[i].Time * 2.f, 0.f, 1.f) : 0.f; return FSlateColor(FLinearColor(1, 1, 1, A)); })
 			[
 				SNew(STextBlock).Font(Font(15, true))
 				.Text_Lambda([this, i] { UNSStory* S = Story(); return (S && S->Toasts.IsValidIndex(i)) ? Str(S->Toasts[i].Text) : FText::GetEmpty(); })
@@ -232,7 +240,7 @@ void SNSHud::Construct(const FArguments& Args)
 		+ SOverlay::Slot().Padding(FMargin(140, 90))
 		[
 			SNew(SBorder)
-			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->Equipped == ENSTool::Polaroid); })
+			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->Equipped == ENSTool::Polaroid && !Ending(S)); })
 			.BorderImage(Outline(FLinearColor(1, 1, 1, .55f), 24.f, 3.f))
 		]
 
@@ -314,7 +322,7 @@ void SNSHud::Construct(const FArguments& Args)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
 				SNew(SBorder)
-				.Visibility_Lambda([this, Vis] { ANSCharacter* J = Janitor(); return Vis(J && !J->FocusPrompt.IsEmpty()); })
+				.Visibility_Lambda([this, Vis] { ANSCharacter* J = Janitor(); return Vis(J && !J->FocusPrompt.IsEmpty() && !Ending(Story())); })
 				.BorderImage(Round(FLinearColor(1, 1, 1, .92f), 14.f)).Padding(FMargin(14, 6))
 				[
 					SNew(SHorizontalBox)

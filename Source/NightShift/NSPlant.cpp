@@ -18,6 +18,7 @@
 #include "Components/SpotLightComponent.h"
 #include "NSStealth.h"
 #include "NSCarry.h"
+#include "NSQuests.h"
 #include "NightShift.h"
 #include "Components/BoxComponent.h"
 #include "NavigationSystem.h"
@@ -511,6 +512,15 @@ void ANSClaw::Tick(float Dt)
 		}
 		break;
 	case ENSClawStep::ToCow:
+		if (ScriptTarget.IsValid() && Held != ScriptTarget)
+		{
+			// someone to fetch (the opening scene): let the cow it was going for be and go for them instead
+			Held = ScriptTarget;
+			ScriptTarget = nullptr;
+			const FVector L = X.InverseTransformPosition(Held->GetActorLocation());
+			Go(ENSClawStep::ToCow, FVector(L.X, L.Y, TravelZ()));
+			break;
+		}
 		if (!Held.IsValid() || (Cast<ANSCow>(Held.Get()) && Cast<ANSCow>(Held.Get())->State != ENSCowState::Penned)) { Go(ENSClawStep::Wait, Pos); break; }
 		if (!Cast<ANSCow>(Held.Get()))
 		{
@@ -521,6 +531,14 @@ void ANSClaw::Tick(float Dt)
 		if (Travel(420.f)) Go(ENSClawStep::Lower, FVector(Pos.X, Pos.Y, X.InverseTransformPosition(Held->GetActorLocation()).Z + 300.f));
 		break;
 	case ENSClawStep::Lower:
+		if (ScriptTarget.IsValid() && Held != ScriptTarget)
+		{
+			Held = ScriptTarget;
+			ScriptTarget = nullptr;
+			const FVector L = X.InverseTransformPosition(Held->GetActorLocation());
+			Go(ENSClawStep::ToCow, FVector(L.X, L.Y, TravelZ()));
+			break;
+		}
 		if (Travel(260.f)) Go(ENSClawStep::Close, Pos);
 		break;
 	case ENSClawStep::Close:
@@ -1366,6 +1384,17 @@ void ANSSupervisor::Say(const FString& Line, float Secs)
 {
 	Bark->SetText(FText::FromString(Line));
 	BarkT = Secs;
+	// someone close by already talking: stack this line above theirs rather than over it
+	bool bBusy = false;
+	for (TActorIterator<ANSSupervisor> It(GetWorld()); It && !bBusy; ++It)
+		bBusy = *It != this && It->BarkT > 0.f && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < 260.f;
+	Bark->SetRelativeLocation(FVector(0, 0, HeadTop() + 22.f + (bBusy ? 34.f : 0.f)));
+	// near enough to hear: a subtitle too (the words over their head get small across the floor), unless something
+	// you're overhearing has the subtitle
+	UNSQuests* Q = UNSQuests::Get(this);
+	const APawn* J = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (Q && J && Q->SubT <= 0.f && !DisplayName.IsEmpty() && FVector::Dist2D(J->GetActorLocation(), GetActorLocation()) < 1500.f)
+		Q->Subtitle(DisplayName, Line, Secs);
 }
 
 void ANSSupervisor::OnPhotographed(AActor* By)
@@ -1647,6 +1676,20 @@ void ANSSupervisor::Tick(float Dt)
 				Pause = FMath::FRandRange(PauseMin, PauseMax);
 			}
 		}
+		// personal space: nobody walks through the janitor; they wait (and say so)
+		ExcuseT = FMath::Max(0.f, ExcuseT - Dt);
+		if (const APawn* Jp = UGameplayStatics::GetPlayerPawn(this, 0); Jp && WantSpeed > 0.f && !(bScripted && bScriptStraight))
+		{
+			const FVector D = (Jp->GetActorLocation() - GetActorLocation()) * FVector(1, 1, 0);
+			const float Dj = D.Size();
+			if (Dj < 140.f && FVector::DotProduct(GetActorForwardVector(), D) / FMath::Max(Dj, 1.f) > 0.35f)
+			{
+				BlockedT += Dt;
+				if (!(bScripted && BlockedT > 2.2f)) WantSpeed = 0.f;     // someone on a job (Gus) squeezes past in the end
+				if (BlockedT > 1.2f && ExcuseT <= 0.f && !bGuard) { Say(bBoss ? TEXT("Out of my way, custodian.") : bGus ? TEXT("'Scuse me, pal.") : TEXT("Excuse me."), 2.5f); ExcuseT = 8.f; }
+			}
+			else BlockedT = 0.f;
+		}
 		// accelerate like a person, turn like one (faster when standing)
 		Speed = FMath::FInterpTo(Speed, WantSpeed, Dt, WantSpeed > Speed ? 2.5f : 4.f);
 		const float TurnRate = Speed > 40.f ? 2.6f : 4.5f;
@@ -1693,7 +1736,7 @@ void ANSSupervisor::Tick(float Dt)
 		const FVector To = Cam->GetCameraLocation() - Bark->GetComponentLocation();
 		Bark->SetWorldRotation(FRotator(0, To.Rotation().Yaw, 0));
 		// keep it readable from across the floor
-		Bark->SetWorldSize(FMath::Clamp(To.Size() / 70.f, 9.f, 40.f));
+		Bark->SetWorldSize(FMath::Clamp(To.Size() / 50.f, 10.f, 48.f));
 	}
 }
 
@@ -1838,6 +1881,11 @@ void ANSScene::Start()
 	Go(ENSSceneStep::GusToCow);
 }
 
+bool ANSScene::Watching(const AActor* J) const
+{
+	return J && Gus && J->GetActorLocation().Y < 1390.f && FVector::Dist2D(J->GetActorLocation(), Gus->GetActorLocation()) < 2600.f;
+}
+
 void ANSScene::Tick(float Dt)
 {
 	Super::Tick(Dt);
@@ -1873,8 +1921,20 @@ void ANSScene::Tick(float Dt)
 		{
 			Gus->Hold(60.f, Cow ? Cow->GetActorLocation() : Stall + FVector(0, 300, 0));
 			Gus->Say(TEXT("In ya go. Easy... easy..."), 4.f);
+			Go(ENSSceneStep::WaitWatch);
+		}
+		break;
+	case ENSSceneStep::WaitWatch:
+		// the claw only comes for him once you're out on the floor to see it
+		if (StepT > 2.f && J && Watching(J))
+		{
 			if (Claw) Claw->GrabTarget(Gus);
 			Go(ENSSceneStep::WaitClaw);
+		}
+		else if (StepT > 1.f && FMath::Fmod(StepT, 7.f) < Dt)
+		{
+			Gus->Hold(60.f, Cow ? Cow->GetActorLocation() : Stall + FVector(0, 300, 0));
+			Gus->Say((Coax++ % 2) ? TEXT("Easy, girl... easy...") : TEXT("C'mon, Bessie. In ya go."), 3.f);
 		}
 		break;
 	case ENSSceneStep::WaitClaw:
@@ -1919,6 +1979,7 @@ void ANSScene::Tick(float Dt)
 			{
 				S->Toast(TEXT("Mr. Plimpton: \"Custodian! Back to work.\""), FLinearColor(1.f, .85f, .3f), 5.f);
 				S->bGusGone = true;
+				if (S->MessCleaned >= S->MessTotal && S->Stage == ENSStage::CleanMess) S->SetStage(ENSStage::BackToCloset);   // mopped up already
 			}
 			Go(ENSSceneStep::Done);
 		}

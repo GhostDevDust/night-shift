@@ -118,7 +118,7 @@ class Game {
     // the janitor
     this.player = new Player(this);
     const st = L.start || { loc: [0, 0, 100], rot: [0, 0, 0] };
-    this.player.place(st.loc[0], st.loc[1], 0, st.rot[1]);
+    this.player.place(st.loc[0], st.loc[1], 0, st.rot[1], st.rot[0] || 0);     // (the plant starts you looking at the laptop)
     this.restore();
     await Promise.all(this.people.map((p) => p.ready));
     hook('levelReady', this);

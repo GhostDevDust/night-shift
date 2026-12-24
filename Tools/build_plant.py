@@ -498,7 +498,7 @@ def build():
     for (label, body, off, scale) in (("ExecGrell", "ExecA", (-110, 95, 0), 1.03), ("ExecVonn", "ExecB", (-120, -95, 0), 0.94)):
         e = spawn("NSSupervisor", (1100 + off[0], 300 + off[1], 0), 0, label, "Gameplay",
                   {"body": body, "alien": body + "_Alien", "boss": False, "walk_speed": 115.0,
-                   "follow_offset": V(*off), "display_name": label})
+                   "follow_offset": V(*off), "display_name": label.replace("Exec", "Exec ")})
         e.set_editor_property("follow_leader", boss)
     # Gus, the other janitor, waiting in the closet
     gus = spawn("NSSupervisor", (920, 1690, 0), -125, "Gus", "Gameplay",
@@ -511,7 +511,7 @@ def build():
     # line workers: walk a stretch of the filling line, stop and watch the cans (A the empties, B the stations)
     for (label, body, x0, x1, scale) in (("WorkerA", "WorkerA", 1900, 2800, 1.0), ("WorkerB", "WorkerB", 3520, 4150, 0.93)):
         w = spawn("NSSupervisor", (x0, LINE_Y - 110, 0), 0, label, "Gameplay",
-                  {"body": body, "alien": body + "_Alien", "boss": False, "walk_speed": 105.0,
+                  {"body": body, "alien": body + "_Alien", "boss": False, "walk_speed": 105.0, "display_name": "Line worker",
                    "pause_min": 4.0, "pause_max": 8.0, "pause_face_dir": V(0, 1, 0)})
         w.set_editor_property("waypoints", [V(x0, LINE_Y - 110, 0), V(x1, LINE_Y - 110, 0)])
 
@@ -660,7 +660,8 @@ def build():
         s.set_editor_property("weighted_blendables", wb)
     pp.set_editor_property("settings", s)
 
-    start = actors.spawn_actor_from_class(unreal.PlayerStart, V(800, 1520, 100), unreal.Rotator(roll=0, pitch=0, yaw=90))
+    # looking down at the laptop on the desk: the first thing to do
+    start = actors.spawn_actor_from_class(unreal.PlayerStart, V(800, 1520, 100), unreal.Rotator(roll=0, pitch=-24, yaw=90))
     start.set_actor_label("Player Start")
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     world.get_world_settings().set_editor_property("default_game_mode", unreal.load_class(None, "/Script/NightShift.NSGameMode"))

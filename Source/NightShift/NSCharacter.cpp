@@ -325,22 +325,9 @@ void ANSCharacter::BuildViewModel()
 	UStaticMeshComponent* TG = NS::Part(this, LightRoot, TEXT("VM_TapeGlove"), NS::Mesh(TEXT("SM_Glove")),
 		FVector(-2, 0, 0), FRotator(0, 0, 90), FVector(.75f));
 	Hide(TG);
-	// Polaroid: built from shapes, held in both hands at chest height
-	auto Box = [&](FName N, const TCHAR* Shape, FVector L, FVector S, FLinearColor C, FRotator R = FRotator::ZeroRotator, float Glow = 0.f) {
-		UStaticMeshComponent* P = NS::Part(this, CamRoot, N, NS::Shape(Shape), L, R, S);
-		P->SetMaterial(0, NS::Flat(this, C, 0.45f, Glow));
-		Hide(P);
-		return P;
-	};
-	Box(TEXT("VM_CamBody"), TEXT("Cube"), FVector(0, 0, 0), FVector(.14f, .22f, .15f), NS::Hex(TEXT("F3EBDD")));
-	Box(TEXT("VM_CamBand"), TEXT("Cube"), FVector(0.5f, 0, -3.5f), FVector(.142f, .222f, .03f), NS::Hex(TEXT("2B2B35")));
-	Box(TEXT("VM_CamRainbow"), TEXT("Cube"), FVector(7.1f, -6.f, 4.f), FVector(.005f, .03f, .06f), NS::Hex(TEXT("FF5A5A")));
-	Box(TEXT("VM_CamRainbow2"), TEXT("Cube"), FVector(7.1f, -3.f, 4.f), FVector(.005f, .03f, .06f), NS::Hex(TEXT("FFC43D")));
-	Box(TEXT("VM_CamRainbow3"), TEXT("Cube"), FVector(7.1f, 0.f, 4.f), FVector(.005f, .03f, .06f), NS::Hex(TEXT("4CC9F0")));
-	Box(TEXT("VM_CamLens"), TEXT("Cylinder"), FVector(8.f, 2.f, 0.f), FVector(.09f, .09f, .05f), NS::Hex(TEXT("2B2B35")), FRotator(90, 0, 0));
-	Box(TEXT("VM_CamGlass"), TEXT("Cylinder"), FVector(10.6f, 2.f, 0.f), FVector(.06f, .06f, .01f), NS::Hex(TEXT("5AA7D6")), FRotator(90, 0, 0), 0.4f);
-	Box(TEXT("VM_CamFlash"), TEXT("Cube"), FVector(7.2f, 7.5f, 5.f), FVector(.01f, .05f, .03f), NS::Hex(TEXT("FFFFFF")), FRotator::ZeroRotator, 0.6f);
-	Box(TEXT("VM_CamTape"), TEXT("Cube"), FVector(0, -6.f, 0.f), FVector(.145f, .035f, .155f), NS::Hex(TEXT("A9B0B8")), FRotator(0, 0, 12));
+	// Polaroid: the taped-up camera (SM_PolaroidHeld), held in both hands at chest height
+	UStaticMeshComponent* Cam = NS::Part(this, CamRoot, TEXT("VM_Polaroid"), NS::Mesh(TEXT("SM_PolaroidHeld")), FVector::ZeroVector);
+	Hide(Cam);
 	UStaticMeshComponent* CR = NS::Part(this, CamRoot, TEXT("VM_CamGloveR"), NS::Mesh(TEXT("SM_Glove")),
 		FVector(-2, 12.f, -2.f), FRotator(0, 0, 0), FVector(.6f));
 	Hide(CR);
@@ -376,7 +363,9 @@ void ANSCharacter::UpdateViewModel(float Dt)
 	}
 	else SwapDown = FMath::FInterpTo(SwapDown, 0.f, Dt, 10.f);
 	const bool bMopShown = ShownTool == ENSTool::Mop || ShownTool == ENSTool::MopDriver;
-	LowerAmt = FMath::FInterpTo(LowerAmt, ShownTool == ENSTool::None || KneelAmt > 0.1f ? 1.f : 0.f, Dt, 9.f);
+	// (in a locker the mop would poke out through the slats: down it goes; the Polaroid stays up for photos from cover)
+	const bool bMopInLocker = IsInLocker() && (ShownTool == ENSTool::Mop || ShownTool == ENSTool::MopDriver);
+	LowerAmt = FMath::FInterpTo(LowerAmt, ShownTool == ENSTool::None || KneelAmt > 0.1f || bMopInLocker ? 1.f : 0.f, Dt, 9.f);
 	const bool bUp = LowerAmt < 0.95f;
 	MopRoot->SetVisibility(bMopShown && bUp, true);
 	if (DriverPart) DriverPart->SetVisibility(ShownTool == ENSTool::MopDriver && bUp, true);
@@ -404,8 +393,8 @@ void ANSCharacter::UpdateViewModel(float Dt)
 	LightRoot->SetRelativeLocation(FVector(40.f, 20.f, -22.f));
 	LightRoot->SetRelativeRotation(FRotator(2.f, -4.f, 0));
 	// camera: centred, lifted, with a kick on snap
-	CamRoot->SetRelativeLocation(FVector(58.f - Snap * 5.f, 14.f, -34.f + Snap * 2.f));
-	CamRoot->SetRelativeRotation(FRotator(Snap * 6.f, 0, 0));
+	CamRoot->SetRelativeLocation(FVector(52.f - Snap * 5.f, 15.f, -25.f + Snap * 2.f));
+	CamRoot->SetRelativeRotation(FRotator(-8.f + Snap * 6.f, 0, 0));
 }
 
 // --------------------------------------------------------------------------------------------- tick

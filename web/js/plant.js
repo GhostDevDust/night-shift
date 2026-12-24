@@ -433,12 +433,18 @@ export class Claw {
         }
         break;
       case 'ToCow':
+      case 'Lower':
+        // someone to fetch (the opening scene): let the cow it was going for be and go for them instead
+        if (this.scriptTarget && this.held !== this.scriptTarget) {
+          this.held = this.scriptTarget; this.scriptTarget = null; this.attached = false;
+          const L = this.local(this.held.loc);
+          this.go('ToCow', [L[0], L[1], this.travelZ()]);
+          break;
+        }
+        if (this.step === 'Lower') { if (travel(260)) this.go('Close', this.pos); break; }
         if (!this.held || this.held.dead || (isCow && this.held.state !== 'Penned')) { this.held = null; this.go('Wait', this.pos); break; }
         if (!isCow) { const L = this.local(this.held.loc); this.to = [L[0], L[1], this.travelZ()]; }
         if (travel(420)) this.go('Lower', [this.pos[0], this.pos[1], this.local(this.held.loc)[2] + 300]);
-        break;
-      case 'Lower':
-        if (travel(260)) this.go('Close', this.pos);
         break;
       case 'Close': {
         const h = this.hubWorld();
