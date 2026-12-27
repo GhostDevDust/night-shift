@@ -219,10 +219,47 @@ def psst():
     save("S_Psst", lp(hiss + tick + tail, 9000), 0.4)
 
 
+def alert():
+    """S_Boop: the moment someone notices you. A cartoon 'boop?!': a quick rising blip, a wobble, and a higher one."""
+    t = t_(0.5)
+    f = np.where(t < 0.16, 520 + 900 * t, np.where(t < 0.22, 0, 880 + 600 * (t - 0.22)))
+    f = f * (1 + 0.04 * np.sin(2 * np.pi * 18 * t))
+    tone = signal.square(2 * np.pi * np.cumsum(f) / SR, 0.35) * 0.35 + np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.6
+    gate = np.where(f > 0, 1.0, 0.0)
+    e = np.minimum(1, t / 0.008) * np.exp(-np.maximum(0, t - 0.22) * 7) * gate
+    save("S_Boop", lp(tone * e, 5000), 0.55)
+
+
+def breath():
+    """S_Breath: winded after a sprint. A quick in-breath and a longer huff out, through an open mouth (two formants)."""
+    t = t_(0.72)
+    n = rng.standard_normal(len(t))
+    def puff(t0, t1, peak):
+        u = np.clip((t - t0) / (t1 - t0), 0, 1)
+        return np.where((t >= t0) & (t <= t1), np.sin(np.pi * u) ** 1.6 * peak, 0)
+    e_in, e_out = puff(0.0, 0.22, 0.55), puff(0.26, 0.7, 1.0)
+    inh = bp(n, 1900, 2.2) * 0.8 + bp(n, 3200, 3) * 0.4
+    exh = bp(n, 700, 1.6) + bp(n, 1250, 2.5) * 0.7 + lp(n, 400) * 0.6
+    save("S_Breath", lp(inh * e_in + exh * e_out, 6000), 0.6)
+
+
+def alarm():
+    """S_Alarm: the bank's lockdown bell. A two-tone electric klaxon, 2 s, seamless (whole cycles of the warble)."""
+    t = t_(2.0)
+    hi = (np.floor(t * 2) % 2) == 0
+    f = np.where(hi, 760.0, 600.0)
+    ph = np.cumsum(f) / SR
+    tone = signal.square(2 * np.pi * ph, 0.5) * 0.45 + np.sin(2 * np.pi * ph * 2) * 0.3
+    trem = 0.75 + 0.25 * np.sin(2 * np.pi * 16 * t)
+    save("S_Alarm", lp(tone * trem, 3500), 0.5)
+
+
 moo("S_Moo0", 118)
 moo("S_Moo1", 96, 1.5)
 moo("S_Moo2", 140, 1.1)
 moo("S_MooPanic", 150, 1.0, panic=True)
-for fn in (shutter, scrub, sparkle, pickup, boop, grind, clank, whir, bubble, glug, hum, footstep, scribble, pin, flip, psst):
+for fn in (shutter, scrub, sparkle, pickup, boop, alert, grind, clank, whir, bubble, glug, hum, footstep, scribble, pin, flip, psst):
     fn()
+breath()
+alarm()
 print("sounds:", sorted(os.listdir(OUT)))

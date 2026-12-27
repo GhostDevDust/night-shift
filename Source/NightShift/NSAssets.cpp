@@ -102,6 +102,8 @@ namespace NS
 		if (USoundBase* S = Sound(Name)) UGameplayStatics::PlaySoundAtLocation(Ctx, S, At, Volume, Pitch, 0.f, Atten(Range));
 	}
 
+	USoundAttenuation* Attenuation(float Range) { return Atten(Range); }
+
 	void Play2D(const UObject* Ctx, const TCHAR* Name, float Volume, float Pitch)
 	{
 		if (USoundBase* S = Sound(Name)) UGameplayStatics::PlaySound2D(Ctx, S, Volume, Pitch);

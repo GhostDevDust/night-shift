@@ -2,18 +2,24 @@
 
 The job: photograph the Chairman without being caught in the STAFF ONLY wing (docs/BANK.md).
 
-Layout (cm, X east, Y north, the building is 32 x 24 m, ceilings at 3.6 m):
+Layout (cm, X east, Y north, the building is 48 x 24 m, ceilings at 3.6 m):
 
-    Y 2400 +----------+-----------+----------+--+-------------+
-           | Security |   VAULT   |  Supply  |dB| Chairman's  |
-           |  office  |           |  (vent)  |  |   office    |
-    Y 1500 +--door----+-(vault)---+--door----+--+---door------+
-           |mech| <-dA  corridor: lockers, guards, pools of light |
-    Y 1100 +-dA-+--------------------- STAFF ONLY door ---------+
-           |closet|                                             |
-           |(start)|  LOBBY: counter, columns, ropes (public)   |
-    Y 0    +-------+-------------------- entrance --------------+
-           X 0    700                                        3200
+    Y 2400 +----------+-----------+----------+--+-------------+------------+---------+
+           | Security |   VAULT   |  Supply  |dB| Chairman's  |  Counting  |  Break  |
+           |  office  |           |  (vent)  |  |   office    | room: press|  room   |
+    Y 1500 +--door----+-(vault)---+--door----+--+---door------+---door-----+--door---+
+           |mech| <-dA  corridor: lockers, guards, pools of light  ->  (east corridor)    |
+    Y 1100 +-dA-+--------------------- STAFF ONLY door ---------+--------door-----------+
+           |closet|                                             | LOADING DOCK: armored  |
+           |(start)|  LOBBY: counter, columns, ropes (public)   | truck, roll-up door,   |
+    Y 0    +-------+-------------------- entrance --------------+ the Underground's drain|
+           X 0    700                                        3200                     4800
+
+The east wing (Dec 27, Dustin: "build out the bank level a bit more"): the counting room (a money press: the lens shows
+what's printed on the bills; walking in starts a "HIDE!" moment: Hale comes in for the night count), the guards' break
+room (Hale), and the loading dock with a second drain. The photo sets off a LOCKDOWN (ANSChase "lockdown"): the alarm,
+red lights, the STAFF ONLY door locks, every guard sweeps the wing and runs at you on sight; get out through duct A to
+the closet, or down the dock's drain.
 
 dA = duct A (closet -> corridor, through the mechanical space), dB = duct B (supply room -> past two grilles that look
 into the Chairman's office -> a vent out into the office). Lockers are NSHideCloset; vents NSDuctVent.
@@ -34,6 +40,10 @@ span, box, mesh, image, spawn, point, spot = bp.span, bp.box, bp.mesh, bp.image,
 MAP = "/Game/NightShift/Maps/Lvl_Bank"
 
 BX1, BY1, BZ = 3200, 2400, 360
+BX2 = 4800              # the east wing (counting room, break room, loading dock)
+DOCK_GRATE = (4550, 950)
+CONCRETE, CONCRETE_L = "#8C8A85", "#77756F"
+CASH = "#5E8C5A"
 T = 30.0
 MARBLE, MARBLE_GROUT = "#EAE2D2", "#C9BCA4"
 CARPET = "#2E4A3C"
@@ -92,6 +102,154 @@ def plant_pot(x, y, folder="Props"):
         box((x + dx, y + dy, z), (r, r, r), "#3E8A4A", folder, "Leaves", shape="Sphere", rough=0.8, collide=False)
 
 
+def east_wing():
+    """The counting room, the break room, the loading dock, the east corridor, and the alarm."""
+    F = "EastWing"
+    # --- the east corridor: lamps, a locker, a plant
+    for x in (3600, 4350):
+        mesh("SM_Lamp", (x, 1300, BZ), (0, 0, 0), (0.7, 0.7, 0.7), folder=F, collide=False)
+        spot((x, 1300, BZ - 25), (-90, 0), 55, (1.0, 0.86, 0.66), radius=700, outer=58, inner=26, shadows=False, folder=F, label="CorridorLight", scatter=0.25)
+    spawn("NSHideCloset", (3780, 1100 + T / 2 + 48, 0), 90, "Locker", "Hide", {"width": 110.0, "depth": 95.0})
+    plant_pot(4720, 1180, F)
+    image("T_PosterTrust", (BX2 - T / 2 - 2, 1300, 175), 180, 90, 126, glow=0.03, folder=F)
+    span(BX1 - T / 2 - 4, BX1 + T / 2 + 4, 1140, 1160, 0, 255, WOOD_D, F, "DoorFrame", rough=0.4)
+    span(BX1 - T / 2 - 4, BX1 + T / 2 + 4, 1440, 1460, 0, 255, WOOD_D, F, "DoorFrame", rough=0.4)
+    span(BX1 - T / 2 - 4, BX1 + T / 2 + 4, 1140, 1460, 245, 262, WOOD_D, F, "DoorFrame", rough=0.4)
+
+    # --- the counting room (X 3215..4085, Y 1515..2385): tables of cash, counting machines, carts, and the press
+    C = "CountingRoom"
+    span(3330, 3770, 1860, 2040, 0, 82, WOOD_D, C, "CountTable", rough=0.4)
+    span(3320, 3780, 1850, 2050, 82, 88, "#D9D2BF", C, "CountTableTop", rough=0.5)
+    for x in (3420, 3680):
+        box((x, 1950, 104), (44, 34, 30), STEEL, C, "CountingMachine", rough=0.35)
+        box((x, 1932, 112), (30, 2, 10), "#7CFFB0", C, "CountDisplay", glow=1.2, collide=False)
+        for k in range(4):
+            box((x + 40 + (k % 2) * 18, 1990 - (k // 2) * 24, 92 + 4 * (k % 3)), (16, 7, 8 + 4 * (k % 3)), CASH, C, "Cash", rough=0.8, collide=False)
+    for (cx, cy) in ((3310, 2280), (3960, 1640)):
+        span(cx - 55, cx + 55, cy - 35, cy + 35, 35, 40, STEEL, C, "Cart", rough=0.4)
+        for dx in (-45, 45):
+            for dy in (-25, 25):
+                cyl((cx + dx, cy + dy, 18), 4, 36, INK, C, "CartLeg", rough=0.4)
+        for i in range(12):
+            box((cx - 36 + (i % 4) * 24, cy - 18 + ((i // 4) % 2) * 36, 46 + (i // 8) * 10), (22, 32, 10), CASH, C, "CashBrick", rough=0.8)
+    # the press: rollers, a glowing slot, sheets of fresh bills feeding out. The lens sees what's printed on them.
+    px, py = 3880, 2230
+    press = span(px - 110, px + 110, py - 70, py + 70, 0, 150, "#3A4048", C, "MoneyPress", rough=0.35)
+    press.set_editor_property("tags", ["photo:press"])
+    parts = [cyl((px, py, dz), d, 200, STEEL, C, "PressRoller", rot=(90, 0, 0), rough=0.3) for (dz, d) in ((158, 40), (196, 34))]
+    parts.append(box((px, py - 72, 120), (150, 3, 14), "#9CFFB8", C, "PressSlot", glow=0.8, collide=False))
+    parts.append(span(px - 70, px + 70, py - 160, py - 72, 96, 98, "#CFE8C8", C, "FreshSheets", rough=0.6, collide=False))
+    # what the lens sees on the fresh bills: their writing in a ring and a face with too many eyes (scene captures only)
+    lens = [span(px - 66, px + 66, py - 156, py - 76, 98.5, 99.5, "#7A2BD6", C, "LensBills", glow=1.2, collide=False)]
+    for (ex, ey, r) in ((0, -116, 14), (-22, -104, 8), (22, -104, 8), (-14, -132, 6), (14, -132, 6), (-40, -118, 5), (40, -118, 5)):
+        lens.append(box((px + ex, py + ey, 101), (r * 2, r * 2, r), "#F4F0FF", C, "LensEye", shape="Sphere", glow=0.4, collide=False))
+        lens.append(box((px + ex, py + ey - r * 0.2, 101 + r * 0.45), (r * 0.9, r * 0.9, r * 0.5), "#16101E", C, "LensPupil", shape="Sphere", collide=False))
+    for a in lens:
+        a.static_mesh_component.set_editor_property("visible_in_scene_capture_only", True)
+        a.static_mesh_component.set_cast_shadow(False)
+    parts += lens
+    for a in parts:    # (any of it in the picture counts: the slot and the sheets stand in front of the body)
+        a.set_editor_property("tags", ["photo:press"])
+    point((px, py - 130, 130), 1.5, (0.6, 1.0, 0.7), radius=380, folder=C, label="PressGlow", scatter=0.0)
+    image("T_PosterUnityCity", (BX1 + T / 2 + 2, 1950, 190), 0, 120, 168, glow=0.05, folder=C)
+    mesh("SM_Clock", (3650, BY1 - T / 2 - 4, 290), (0, 90, 0), folder=C, collide=False)
+    spawn("NSHideCloset", (BX1 + T / 2 + 48, 1700, 0), 0, "Locker", "Hide", {"width": 110.0, "depth": 95.0})
+    spawn("NSHideCloset", (4085 - 48, 1980, 0), 180, "Locker", "Hide", {"width": 110.0, "depth": 95.0})
+    for x in (3450, 3750):
+        mesh("SM_Lamp", (x, 1950, BZ), (0, 0, 0), (0.7, 0.7, 0.7), folder=C, collide=False)
+    point((3600, 1950, 300), 9, (0.85, 0.95, 1.0), radius=750, shadows=True, folder=C, label="CountLight", scatter=0.1)
+
+    # --- the break room (X 4115..4785, Y 1515..2385): a table, a vending machine, coffee, a TV, Hale on his break
+    B = "BreakRoom"
+    cyl((4450, 1900, 37), 120, 74, WOOD, B, "BreakTable", rough=0.5)
+    cyl((4450, 1900, 76), 128, 4, "#E9DFC9", B, "BreakTableTop", rough=0.5)
+    mesh("SM_Chair", (4450, 1780, 0), (0, 90, 0), folder=B)
+    mesh("SM_Chair", (4450, 2020, 0), (0, -90, 0), folder=B)
+    span(4700, 4785, 1560, 1700, 0, 190, "#B8282E", B, "VendingMachine", rough=0.4)
+    box((4698, 1630, 125), (2, 110, 100), "#FFE6A0", B, "VendingGlass", glow=1.0, collide=False)
+    span(4180, 4620, BY1 - T / 2 - 70, BY1 - T / 2, 0, 90, WOOD, B, "Counter", rough=0.45)
+    span(4170, 4630, BY1 - T / 2 - 75, BY1 - T / 2, 90, 96, "#E9DFC9", B, "CounterTop", rough=0.4)
+    box((4300, BY1 - 60, 118), (26, 22, 40), INK, B, "CoffeeMaker", rough=0.3)
+    cyl((4300, BY1 - 75, 106), 14, 18, "#5A3A22", B, "CoffeePot", rough=0.2, collide=False)
+    span(4130, 4210, 2250, BY1 - T / 2, 0, 180, "#DDE6E6", B, "Fridge", rough=0.3)
+    image("T_ScreenHappy", (4450, BY1 - T / 2 - 2, 230), -90, 160, 90, glow=1.2, folder=B, label="BreakTV")
+    span(4250, 4290, 1560, 1840, 0, 45, "#4A5A8A", B, "Couch", rough=0.9)
+    span(4210, 4250, 1560, 1840, 0, 85, "#4A5A8A", B, "CouchBack", rough=0.9)
+    point((4450, 1950, 290), 7, (1.0, 0.8, 0.55), radius=700, shadows=True, folder=B, label="BreakLight", scatter=0.2)
+    point((4450, 2250, 200), 2.5, (0.6, 0.8, 1.0), radius=350, folder=B, label="TVGlow", scatter=0.0)
+
+    # --- the loading dock (X 3215..4785, Y 15..1085): the armored truck, the roll-up door, pallets, the drain
+    D = "Dock"
+    # yellow lines: the truck's bay and the walkway
+    for (x0, x1, y0, y1) in ((3700, 4785, 200, 210), (3700, 4785, 700, 710), (3700, 3710, 200, 710)):
+        span(x0, x1, y0, y1, 0, 0.7, "#E2BE45", D, "SafetyLine", rough=0.7, collide=False)
+    # the truck: an armoured box, a cab facing the roll-up door, wheels, a gold stripe
+    span(3760, 4320, 230, 680, 40, 280, "#4A5548", D, "TruckBody", rough=0.45)
+    span(3755, 4325, 225, 685, 150, 165, GOLD, D, "TruckStripe", rough=0.3)
+    span(4320, 4560, 250, 660, 40, 230, "#4A5548", D, "TruckCab", rough=0.45)
+    span(4555, 4562, 290, 620, 140, 215, "#22303C", D, "TruckWindshield", rough=0.1)
+    for x in (3880, 4180, 4460):
+        for y in (240, 670):
+            cyl((x, y, 40), 80, 34, INK, D, "TruckWheel", rot=(0, 0, 90), rough=0.8)
+    span(3752, 3760, 260, 650, 60, 260, "#3E473C", D, "TruckDoors", rough=0.5)
+    # the roll-up door in the east wall, ribbed
+    span(BX2 - T / 2 - 8, BX2 - T / 2, 200, 760, 0, 330, "#8A949C", D, "RollUpDoor", rough=0.5)
+    for z in range(20, 330, 28):
+        span(BX2 - T / 2 - 11, BX2 - T / 2 - 8, 200, 760, z, z + 5, "#6E777F", D, "RollUpRib", rough=0.5, collide=False)
+    for y in (190, 770):
+        span(BX2 - T / 2 - 14, BX2 - T / 2, y - 10, y + 10, 0, 340, "#E2BE45", D, "DoorPost", rough=0.5)
+    # pallets of sacks
+    for (x, y) in ((3350, 180), (3350, 520), (3550, 180)):
+        span(x - 55, x + 55, y - 55, y + 55, 0, 14, "#9A7A52", D, "Pallet", rough=0.8)
+        for i in range(5):
+            box((x - 25 + (i % 3) * 25, y - 15 + (i // 3) * 30, 32 + (i // 3) * 8), (34, 34, 34), "#C9B48A", D, "CashSack", shape="Sphere", rough=0.9)
+    mesh("SM_Barrel", (3300, 1000, 0), (0, 20, 0), folder=D)
+    mesh("SM_Crate", (4700, 980, 0), (0, 5, 0), folder=D)
+    spawn("NSHideCloset", (3500, T / 2 + 48, 0), 90, "Locker", "Hide", {"width": 110.0, "depth": 95.0})
+    # the Underground's way out: a drain in the dock floor (a stop on the tunnels too)
+    spawn("NSGrate", (DOCK_GRATE[0], DOCK_GRATE[1], 0), 90, "DockGrate", D,
+          {"size": 100.0, "contact": "bankjob", "stop_id": "bank_dock", "stop_name": "Unity Savings & Loan: the loading dock",
+           "arrive_yaw": 180.0})
+    spot((4100, 550, BZ - 20), (-90, 0), 60, (1.0, 0.72, 0.42), radius=1100, outer=70, inner=30, shadows=True, folder=D, label="DockLamp", scatter=0.4)
+    spot((4550, 950, BZ - 20), (-90, 0), 18, (1.0, 0.72, 0.42), radius=600, outer=40, inner=18, shadows=False, folder=D, label="DrainLamp", scatter=0.2)
+    mesh("SM_Lamp", (4100, 550, BZ), (0, 0, 0), (0.8, 0.8, 0.8), folder=D, collide=False)
+
+    # --- the alarm: red beacons down the corridors that spin while it's going (ANSChase "lockdown" turns them on)
+    for x in (1350, 2600, 3550, 4450):
+        box((x, 1300, BZ - 10), (22, 22, 16), "#FF2A2A", "Alarm", "AlarmBeacon", glow=0.6, collide=False)
+        a = spot((x, 1300, BZ - 30), (-30, 0), 120, (1.0, 0.08, 0.05), radius=1100, outer=28, inner=12, shadows=False, folder="Alarm", label="AlarmLight", scatter=0.6)
+        a.root_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+        a.set_editor_property("tags", ["AlarmLight"])
+
+
+def chases():
+    """The night count (a HIDE moment in the counting room) and the lockdown after the photo (a HUNT)."""
+    def vecs(pts):
+        return [V(*(p + (0,) * (3 - len(p)))) for p in pts]
+    c = spawn("NSChase", (3650, 1950, 0), 0, "ChaseCounting", "Gameplay", {
+        "id": "counting", "kind": unreal.NSChaseKind.HIDE, "chasers": ["Hale"], "countdown": 7.0,
+        "sweep_speed": 175.0, "sweep_look": 2.4, "sweep_sight": 1100.0,
+        "trigger_at": V(3650, 1950, 0), "trigger_extent": V(400, 400, 250), "trigger_step": 1,
+        "start_who": "Hale", "start_line": "(whistling) ...night count, night count...",
+        "start_toast": "Footsteps in the corridor, coming this way... HIDE!",
+        "sweep_lines": "Four hundred thousand and one... four hundred thousand and two...|Count's off again. Somebody's been in here.|Who left the press running?|Smells like mop water in here.",
+        "done_toast": "...he's gone back to his coffee. Close one.",
+        "objective": "He saw you! RUN: break his line of sight, then hide"})
+    c.set_editor_property("sweep", vecs([(3550, 1800), (3880, 2080), (3350, 2100), (3600, 1650)]))
+    h = spawn("NSChase", (2410, 1950, 0), 0, "ChaseLockdown", "Gameplay", {
+        "id": "lockdown", "kind": unreal.NSChaseKind.HUNT, "chasers": ["Dobbs", "Pruitt", "Moss", "Hale"],
+        "run_speed": 450.0, "sweep_speed": 215.0, "sweep_look": 1.8, "sweep_sight": 1300.0, "search_secs": 5.0,
+        "safe_hold": 1.0, "safe_label": "Mole and Pip lift the grate...", "safe_radius": 130.0,
+        "alarm": True, "start_who": "the Chairman", "start_line": "Someone is in my WALLS. Lock. It. DOWN.",
+        "start_toast": "LOCKDOWN! The STAFF ONLY door's locked. Get OUT.",
+        "objective": "LOCKDOWN. Get out: the drain in the loading dock, or duct A back to your closet",
+        "sweep_lines": "Check the lockers!|He's in here somewhere.|Nobody leaves till we find him.|Sweep the corridor!",
+        "caught_text": "CAUGHT"})
+    h.set_editor_property("sweep", vecs([(1000, 1300), (2170, 1850), (2900, 1300), (3700, 1300), (4000, 600), (3600, 1900),
+                                         (2000, 1300), (4450, 1300), (1020, 1900), (3300, 800)]))
+    h.set_editor_property("safe_points", vecs([DOCK_GRATE]))
+
+
 def build():
     if not bp.levels.new_level(MAP):
         raise RuntimeError("could not create " + MAP)
@@ -99,13 +257,16 @@ def build():
     # ------------------------------------------------------------------------------------------- shell
     # marble in the public half (the closet's grate is a real hole), green carpet in the staff wing
     bp.floor_with_holes(-15, BX1 + 15, -15, 1100, -20, 0, MARBLE, GRATES, bp.HOLE, grid=100, grout=MARBLE_GROUT, rough=0.22, line=1.0)
-    span(-15, BX1 + 15, 1100, BY1 + 15, -20, 0, CARPET, "Shell", "Carpet", rough=0.95)
-    span(-15, BX1 + 15, -15, BY1 + 15, BZ, BZ + 20, "#CFC6B2", "Shell", "Ceiling", rough=0.9)
+    span(-15, BX2 + 15, 1100, BY1 + 15, -20, 0, CARPET, "Shell", "Carpet", rough=0.95)
+    bp.floor_with_holes(BX1, BX2 + 15, -15, 1100, -20, 0, CONCRETE, [DOCK_GRATE], bp.HOLE, grid=100, grout=CONCRETE_L, rough=0.8, line=1.2)
+    span(-15, BX2 + 15, -15, BY1 + 15, BZ, BZ + 20, "#CFC6B2", "Shell", "Ceiling", rough=0.9)
     # outer walls
-    wall("y", 0, -15, BX1 + 15, label="WallSouth")
-    wall("y", BY1, -15, BX1 + 15, style="wing", label="WallNorth")
+    wall("y", 0, -15, BX2 + 15, label="WallSouth")
+    wall("y", BY1, -15, BX2 + 15, style="wing", label="WallNorth")
     wall("x", 0, 0, BY1, label="WallWest")
-    wall("x", BX1, 0, BY1, label="WallEast")
+    wall("x", BX2, 0, BY1, style="wing", label="WallEast")
+    # the old east wall, inside now: the lobby | the dock, a wide doorway into the east corridor, the office | counting room
+    wall("x", BX1, 0, BY1, gaps=[(1150, 1450, 0, 250)], style="wing", label="WallEastWing")
     # the closet (and the restrooms nobody uses, behind it)
     wall("y", 400, 0, 700, label="ClosetSouth")
     wall("x", 700, 0, 1100, gaps=[(640, 760, 0, 225)], label="ClosetEast")
@@ -113,6 +274,10 @@ def build():
     wall("y", 1100, 0, BX1, gaps=[(1840, 1960, 0, 225), (310, 390, 0, 75)], label="WingSouth")
     # the mechanical space west of the corridor (duct A runs through it), exit vent into the corridor
     wall("x", 700, 1100, 1500, gaps=[(1280, 1360, 0, 75)], style="wing", label="MechEast")
+    # the east wing: corridor | counting room, break room; corridor | dock; counting room | break room
+    wall("y", 1500, BX1, BX2, gaps=[(3460, 3580, 0, 225), (4390, 4510, 0, 225)], style="wing", label="EastRooms")
+    wall("y", 1100, BX1, BX2, gaps=[(3940, 4060, 0, 225)], style="wing", label="EastDock")
+    wall("x", 4100, 1500, BY1, style="wing", label="CountBreak")
     # corridor | rooms
     wall("y", 1500, 0, BX1, gaps=[(960, 1080, 0, 225), (2110, 2230, 0, 225), (2730, 2850, 0, 225)], style="wing", label="Rooms")
     wall("x", 1350, 1500, BY1, style="wing", label="SecurityVault")
@@ -152,7 +317,10 @@ def build():
     # ------------------------------------------------------------------------------------------- doors
     spawn("NSDoor", (700, 700, 0), 0, "ClosetDoor", "Doors", {"width": 120.0, "height": 222.0, "sign": "CUSTODIAN"})
     spawn("NSDoor", (1900, 1100, 0), 90, "StaffDoor", "Doors", {"width": 120.0, "height": 222.0, "sign": "STAFF ONLY",
-                                                                "color": unreal.LinearColor(0.55, 0.12, 0.12, 1)})
+                                                                "color": unreal.LinearColor(0.55, 0.12, 0.12, 1), "tags": ["Lockdown"]})
+    for (x, y, sign) in ((3520, 1500, "COUNT ROOM"), (4450, 1500, "BREAK ROOM"), (4000, 1100, "DOCK")):
+        spawn("NSDoor", (x, y, 0), 90, sign.title().replace(" ", "") + "Door", "Doors", {"width": 120.0, "height": 222.0, "sign": sign,
+                                                                                         "color": unreal.LinearColor(0.32, 0.2, 0.12, 1) if y == 1500 else unreal.LinearColor(0.35, 0.38, 0.4, 1)})
     for (x, sign) in ((1020, "SECURITY"), (2170, "SUPPLY"), (2790, "CHAIRMAN")):
         spawn("NSDoor", (x, 1500, 0), 90, sign.title() + "Door", "Doors", {"width": 120.0, "height": 222.0, "sign": sign,
                                                                           "color": unreal.LinearColor(0.32, 0.2, 0.12, 1)})
@@ -224,7 +392,8 @@ def build():
     point((1950, 790, 150), 3, (1.0, 0.85, 0.6), radius=450, folder="Lobby", label="CounterLamp", scatter=0.0)
 
     # ------------------------------------------------------------------------------------------- staff wing
-    spawn("NSZone", (BX1 / 2, 1750, 180), 0, "StaffWing", "Wing", {"kind": unreal.NSZoneKind.RESTRICTED, "extent": V(BX1 / 2 + 2, 652, 220)})
+    spawn("NSZone", (BX2 / 2, 1750, 180), 0, "StaffWing", "Wing", {"kind": unreal.NSZoneKind.RESTRICTED, "extent": V(BX2 / 2 + 2, 652, 220)})
+    spawn("NSZone", ((BX1 + BX2) / 2, 550, 180), 0, "Dock", "Dock", {"kind": unreal.NSZoneKind.RESTRICTED, "extent": V((BX2 - BX1) / 2, 552, 220)})
     # the vault door, set in the corridor's north wall
     vx, vy, vz = 1675, 1500 - T / 2, 165
     cyl((vx, vy - 14, vz), 280, 30, STEEL, "Wing", "VaultDoor", rot=(0, 0, 90), rough=0.35)
@@ -302,16 +471,23 @@ def build():
     # a third guard (same uniform) loops the supply room and the Chairman's door
     person("GuardMoss", (2170, 1300, 0), 0, "GuardA", "Moss", [(2170, 1300, 0), (2170, 1900, 0), (2170, 1300, 0), (2790, 1330, 0)],
            95.0, 3.0, 5.0, torch=True, body_scale=0.96)
+    # Hale, on his break: the table, the coffee, the couch (he does the night count in the counting room)
+    person("GuardHale", (4380, 1680, 0), 90, "GuardB", "Hale", [(4380, 1680, 0), (4330, 2160, 0), (4600, 1760, 0)],
+           90.0, 6.0, 12.0, torch=False, sight_range=950.0, body_scale=1.04)
     # the Chairman: desk, the window, past the grilles, the shelves
     person("Chairman", (2860, 2170, 0), -90, "Chairman", "the Chairman", [(2860, 2170, 0), (2650, 2240, 0), (2620, 1900, 0), (3020, 1850, 0), (3050, 2180, 0)],
            85.0, 5.0, 9.0, boss=True, sight_range=950.0, sight_angle=46.0)
 
+    east_wing()
+
     # the navmesh: the whole building (the guards and the Chairman path round the furniture)
-    bp.nav_bounds(-15, BX1 + 15, -15, BY1 + 15)
+    bp.nav_bounds(-15, BX2 + 15, -15, BY1 + 15)
 
     # ------------------------------------------------------------------------------------------- the job
     spawn("NSMission", (350, 600, 0), 0, "BankJob", "Gameplay", {"checkpoint": V(350, 560, 0), "checkpoint_yaw": 90.0,
-                                                     "next_map": "/Game/NightShift/Maps/Lvl_Street"})
+                                                     "next_map": "/Game/NightShift/Maps/Lvl_Street", "escape_chase": "lockdown",
+                                                     "extra_exits": [V(DOCK_GRATE[0], DOCK_GRATE[1], 0)]})
+    chases()
 
     # ------------------------------------------------------------------------------------------- air and grade
     sky = bp.actors.spawn_actor_from_class(unreal.SkyLight, V(1600, 1200, 300))

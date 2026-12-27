@@ -527,7 +527,17 @@ def build():
 
     # =========================================================================================== the job
     spawn("NSTailJob", foot, 0, "TheTail", "Gameplay",
-          {"checkpoint": V(foot[0], foot[1], foot[2]), "checkpoint_yaw": 0.0, "exit_radius": 260.0, "title": "THE TAIL"})
+          {"checkpoint": V(foot[0], foot[1], foot[2]), "checkpoint_yaw": 0.0, "exit_radius": 260.0, "title": "THE TAIL",
+           "escape_chase": "street"})
+    # the evidence is in the can... and the set's seen you: a chase down the alley to the manhole (Dec 27, docs/CHASES.md)
+    c = spawn("NSChase", (7350, 2600, 0), 0, "ChaseStreet", "Gameplay", {
+        "id": "street", "kind": unreal.NSChaseKind.CHASE, "chasers": ["Mack", "the Director", "a man by the diner"],
+        "run_speed": 470.0, "lose_secs": 8.0, "safe_hold": 0.8, "safe_radius": 140.0, "safe_label": "Prying up the lid...",
+        "start_who": "the Director", "start_line": "Who's THAT?! He's got a CAMERA! Get him!",
+        "start_toast": "They've seen you! RUN!", "objective": "RUN! The manhole in the alley: get down it",
+        "shout_lines": "Stop him!|The CAMERA! Get the camera!|Hey! You with the camera!|Closed set, pal! Get back here!",
+        "done_toast": "...they've lost you. The manhole in the alley: go."})
+    c.set_editor_property("safe_points", [V(ALLEY_HOLE[0], ALLEY_HOLE[1], SW)])
 
     # =========================================================================================== air and grade
     sky = bp.actors.spawn_actor_from_class(unreal.SkyLight, V(4000, 0, 1500))

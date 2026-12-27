@@ -39,6 +39,20 @@ public:
 	/** Mop target under the crosshair and how hard we're scrubbing (0..1) for the HUD. */
 	UPROPERTY() TObjectPtr<class ANSPoop> ScrubTarget;
 	bool bScrubbing = false;
+	/** Mopping bare floor (Dec 24): the janitor's cover. In the restricted wing, guards some way off take a mopping
+	 *  janitor for the night cleaner (NSPlant TickGuard). You walk slowly while you mop. */
+	bool bMoppingFloor = false;
+	bool IsLookingBusy() const { return bMoppingFloor; }
+	/** Running is loud: guards near enough hear it (only matters where you could be seen). */
+	bool IsNoisy() const { return bSprint && !bIsCrouched && GetVelocity().Size2D() > 420.f; }
+	// --- sprinting (Dec 27): Shift (hold) or L3 (click: runs until you stop). Stamina runs out in about six
+	// seconds flat out and comes back once you ease off; empty, you're winded and can't sprint until it's back to 40%.
+	float WalkSpeed = 360.f, SprintSpeed = 660.f;
+	float Stamina = 1.f;          // 0..1
+	bool bWinded = false;
+	float SprintAmt = 0.f;        // 0..1, eased: the FOV kick and the bob
+	bool IsSprinting() const { return bSprint; }
+	void SetSprintHeld(bool b) { bSprintHeld = b; }
 	/** A high vent the Mop-Driver can reach, and a hint when something's out of reach. */
 	UPROPERTY() TObjectPtr<class ANSVent> ReachVent;
 	bool bUnscrewing = false;
@@ -95,6 +109,8 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> IA_Interact;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Use;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Sprint;
+	UPROPERTY() TObjectPtr<UInputAction> IA_SprintPad;
+	UPROPERTY() TObjectPtr<UInputAction> IA_Map;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Tool1;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Tool2;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Holster;
@@ -108,8 +124,12 @@ private:
 	void InteractPressed();
 	void UseStarted();
 	void UseStopped();
-	void SprintOn() { bSprint = true; }
-	void SprintOff() { bSprint = false; }
+	void SprintOn() { bSprintHeld = true; }
+	void SprintOff() { bSprintHeld = false; }
+	void SprintLatch() { bSprintLatch = !bSprintLatch; }
+	void MapOn();
+	void MapOff();
+	void TickSprint(float Dt);
 	void Tool1();
 	void Tool2();
 	void Holster();
@@ -134,7 +154,10 @@ private:
 	void AimOn() { bAimHeld = true; }
 	void AimOff() { bAimHeld = false; }
 	float CineT = 0.f;
-	bool bSprint = false;
+	bool bSprint = false;            // sprinting right now (held or latched, not winded, moving)
+	bool bSprintHeld = false, bSprintLatch = false;
+	float SinceSprint = 9.f, BreathT = 0.f, MoveIn = 0.f;
+	double MapPressT = 0.0;
 	float BobT = 0.f, BobAmt = 0.f, ScrubT = 0.f, ScrubAmt = 0.f, PickupDip = 0.f, Snap = 0.f, PhotoCooldown = 0.f;
 	float ToolBlend = 0.f;     // (unused)
 	ENSTool ShownTool = ENSTool::None;

@@ -19,7 +19,9 @@ and get what he's up to on film.
 4. **The stakeout.** At the end of the alley is a lot behind the buildings: a CLOSED SET. A crater in the asphalt,
    film lights, a TV camera, the Channel 6 van, the "meteor" waiting on a dolly, two "witnesses" rehearsing their
    lines, the man running it, and a security man with a torch. Sterling stays put from here; get the photos.
-5. **Get out.** With all three photos the manhole in the alley opens: climb down (E) to the sewer. End card.
+5. **Get out: run.** With all three photos the set sees you (`ANSChase` "street", `docs/CHASES.md`): Mack and the
+   Director come out of the lot after you and the man by the diner comes down the alley from Main Street. Get to the
+   manhole in the alley (stand on it a moment to lift the lid, or E) and down to the sewer. End card.
 
 ## The rules of a tail
 

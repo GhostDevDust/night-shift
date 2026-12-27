@@ -170,6 +170,8 @@ public:
 	virtual FString Objective() const override;
 	virtual void OnFlash(const FVector& At, const ANSCharacter* By) override;
 	virtual void OnBossPhoto() override {}
+	virtual void OnChaseDone(class ANSChase* C, bool bSafe) override;
+	virtual bool MapTarget(const FVector& From, FVector& Out) const override;
 protected:
 	virtual void StartJob() override;
 	virtual void SetStep(ENSMissionStep S) override;

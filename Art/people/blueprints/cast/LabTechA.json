@@ -1,0 +1,27 @@
+{
+  "_about": "Dr. Feld, the Flavor Lab's senior tech (natural flavors): tall and stooped, balding and grey, round glasses, a white lab coat over a pale blue shirt, blue nitrile gloves, hairnet. Scared of Flavor #9. True form: a pink squid.",
+  "extends": "base/worker",
+  "name": "LabTechA",
+  "skin": "#f0c3a2",
+  "build": { "height_cm": 182, "belly": 0.95, "chest": 0.92, "limb": 0.95, "shoulder": 0.62 },
+  "head": {
+    "shape": "egg",
+    "w": 27.0,
+    "h": 42.0,
+    "hair": { "style": "balding", "color": "#b9b3a8" },
+    "hat": { "style": "hairnet", "color": "#cfe3ff" },
+    "glasses": { "style": "round", "color": "#2a2a30" },
+    "brows": { "color": "#9c968c", "angle": -10, "thick": 1.2 },
+    "nose": { "type": "pointy", "size": 5.2 },
+    "mouth": { "smile": -0.2, "w": 4.2 },
+    "eyes": { "lid": 0.9 }
+  },
+  "outfit": {
+    "top": { "type": "jacket", "color": "#f4f6f4", "sleeves": "long", "shirt": "#bcd8ee", "drop": 5.0 },
+    "bottoms": { "type": "pants", "color": "#4a5560" },
+    "shoes": { "type": "shoe", "color": "#f2f2ee", "sole": "#c9cfd4" },
+    "gloves": "#7fb8d6",
+    "apron": null
+  },
+  "alien": { "species": "squid" }
+}

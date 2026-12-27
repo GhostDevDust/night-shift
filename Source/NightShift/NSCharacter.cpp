@@ -1,4 +1,5 @@
 #include "NSCharacter.h"
+#include "NSChase.h"
 #include "NSAssets.h"
 #include "NSStory.h"
 #include "NSInteract.h"
@@ -116,6 +117,8 @@ void ANSCharacter::BuildInput()
 	IA_Interact = MakeAction(this, TEXT("IA_Interact"), EInputActionValueType::Boolean);
 	IA_Use = MakeAction(this, TEXT("IA_Use"), EInputActionValueType::Boolean);
 	IA_Sprint = MakeAction(this, TEXT("IA_Sprint"), EInputActionValueType::Boolean);
+	IA_SprintPad = MakeAction(this, TEXT("IA_SprintPad"), EInputActionValueType::Boolean);
+	IA_Map = MakeAction(this, TEXT("IA_Map"), EInputActionValueType::Boolean);
 	IA_Tool1 = MakeAction(this, TEXT("IA_Tool1"), EInputActionValueType::Boolean);
 	IA_Tool2 = MakeAction(this, TEXT("IA_Tool2"), EInputActionValueType::Boolean);
 	IA_Holster = MakeAction(this, TEXT("IA_Holster"), EInputActionValueType::Boolean);
@@ -145,7 +148,7 @@ void ANSCharacter::BuildInput()
 	IMC->MapKey(IA_Use, EKeys::LeftMouseButton);
 	IMC->MapKey(IA_Use, EKeys::Gamepad_RightTrigger);
 	IMC->MapKey(IA_Sprint, EKeys::LeftShift);
-	IMC->MapKey(IA_Sprint, EKeys::Gamepad_LeftThumbstick);
+	IMC->MapKey(IA_SprintPad, EKeys::Gamepad_LeftThumbstick);    // (a click latches it: hard to hold L3 and steer)
 	IMC->MapKey(IA_Tool1, EKeys::One);
 	IMC->MapKey(IA_Tool2, EKeys::Two);
 	IMC->MapKey(IA_Tool3, EKeys::Three);
@@ -157,6 +160,8 @@ void ANSCharacter::BuildInput()
 	IMC->MapKey(IA_Crouch, EKeys::C);
 	IMC->MapKey(IA_Crouch, EKeys::LeftControl);
 	IMC->MapKey(IA_Crouch, EKeys::Gamepad_RightThumbstick);
+	IMC->MapKey(IA_Map, EKeys::M);
+	IMC->MapKey(IA_Map, EKeys::Gamepad_Special_Left);      // (the View button)
 	IMC->MapKey(IA_Aim, EKeys::RightMouseButton);
 	IMC->MapKey(IA_Aim, EKeys::Gamepad_LeftTrigger);
 }
@@ -176,6 +181,9 @@ void ANSCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
 	EIC->BindAction(IA_Use, ETriggerEvent::Completed, this, &ANSCharacter::UseStopped);
 	EIC->BindAction(IA_Sprint, ETriggerEvent::Started, this, &ANSCharacter::SprintOn);
 	EIC->BindAction(IA_Sprint, ETriggerEvent::Completed, this, &ANSCharacter::SprintOff);
+	EIC->BindAction(IA_SprintPad, ETriggerEvent::Started, this, &ANSCharacter::SprintLatch);
+	EIC->BindAction(IA_Map, ETriggerEvent::Started, this, &ANSCharacter::MapOn);
+	EIC->BindAction(IA_Map, ETriggerEvent::Completed, this, &ANSCharacter::MapOff);
 	EIC->BindAction(IA_Tool1, ETriggerEvent::Started, this, &ANSCharacter::Tool1);
 	EIC->BindAction(IA_Tool2, ETriggerEvent::Started, this, &ANSCharacter::Tool2);
 	EIC->BindAction(IA_Holster, ETriggerEvent::Started, this, &ANSCharacter::Holster);
@@ -189,6 +197,7 @@ void ANSCharacter::Move(const FInputActionValue& V)
 {
 	if (bInputLocked || CineT > 0.f || !Controller || HideSpot.IsValid() || Blend.IsValid()) return;
 	const FVector2D In = V.Get<FVector2D>();
+	MoveIn = FMath::Max(MoveIn, In.Y);       // (sprinting needs you going forward-ish)
 	const FRotator Yaw(0, Controller->GetControlRotation().Yaw, 0);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), In.Y);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), In.X);
@@ -385,7 +394,7 @@ void ANSCharacter::UpdateViewModel(float Dt)
 		static const TCHAR* Steps[] = { TEXT("S_Step0"), TEXT("S_Step1"), TEXT("S_Step2") };
 		NS::Play2D(this, Steps[FMath::RandRange(0, 2)], 0.35f, FMath::FRandRange(0.9f, 1.1f));
 	}
-	ScrubAmt = FMath::FInterpTo(ScrubAmt, bScrubbing ? 1.f : 0.f, Dt, 10.f);
+	ScrubAmt = FMath::FInterpTo(ScrubAmt, (bScrubbing || bMoppingFloor) ? 1.f : 0.f, Dt, 10.f);
 	ScrubT += Dt * 9.f * ScrubAmt;
 	PickupDip = FMath::Max(0.f, PickupDip - Dt * 2.5f);
 	Snap = FMath::Max(0.f, Snap - Dt * 3.f);
@@ -502,14 +511,15 @@ void ANSCharacter::UpdateFocus()
 void ANSCharacter::Tick(float Dt)
 {
 	Super::Tick(Dt);
-	GetCharacterMovement()->MaxWalkSpeed = bSprint ? 580.f : 360.f;
+	TickSprint(Dt);
 	{
 		// the lens: only with the Polaroid in hand, not while talking at a grate or in a cutscene
 		const UNSStory* St = UNSStory::Get(this);
 		const bool bWant = bAimHeld && St && St->Equipped == ENSTool::Polaroid && !bInputLocked && CineT <= 0.f && !bKneel;
 		ZoomAmt = FMath::FInterpTo(ZoomAmt, bWant ? 1.f : 0.f, Dt, bWant ? 7.f : 10.f);
 		if (ZoomAmt < 0.002f) ZoomAmt = 0.f;
-		Camera->SetFieldOfView(FMath::Lerp(88.f, 20.f, NS::Smooth(ZoomAmt)));
+		// (sprinting widens the view a touch: speed you can feel)
+		Camera->SetFieldOfView(FMath::Lerp(88.f + 8.f * NS::Smooth(SprintAmt), 20.f, NS::Smooth(ZoomAmt)));
 		if (ZoomAmt > 0.f) { GetCharacterMovement()->MaxWalkSpeed = 150.f; bSprint = false; }
 		if (UNSStory* Sw = UNSStory::Get(this)) Sw->ZoomAmt = ZoomAmt;
 	}
@@ -537,7 +547,10 @@ void ANSCharacter::Tick(float Dt)
 	const float Lean = bKneel ? FMath::Clamp(FVector::Dist2D(GetActorLocation(), KneelLook) - 105.f, 0.f, 95.f) : KneelLean;
 	KneelLean = Lean;
 	CamZ = FMath::FInterpTo(CamZ, bIsCrouched ? 20.f : (Blend.IsValid() ? 66.f - Blend->EyeDrop : 66.f), Dt, 9.f);
-	Camera->SetRelativeLocation(FVector(Lean * NS::Smooth(KneelAmt), 0, CamZ - (bIsCrouched ? 20.f : 74.f) * NS::Smooth(KneelAmt)));
+	// running: the head bobs and sways with the stride
+	const float RunBob = SprintAmt * GetCharacterMovement()->IsMovingOnGround();
+	Camera->SetRelativeLocation(FVector(Lean * NS::Smooth(KneelAmt), FMath::Sin(BobT) * 2.2f * RunBob,
+		CamZ - (bIsCrouched ? 20.f : 74.f) * NS::Smooth(KneelAmt) + FMath::Abs(FMath::Cos(BobT)) * 3.2f * RunBob - 1.6f * RunBob));
 	if (bKneel && Controller)
 	{
 		const FRotator Want = (KneelLook - Camera->GetComponentLocation()).Rotation();
@@ -545,15 +558,83 @@ void ANSCharacter::Tick(float Dt)
 	}
 	bScrubbing = bUseHeld && ScrubTarget && !bInputLocked;
 	if (bScrubbing) ScrubTarget->Scrub(Dt);
+	UNSStory* StM = UNSStory::Get(this);
+	const bool bMopIn = StM && (StM->Equipped == ENSTool::Mop || StM->Equipped == ENSTool::MopDriver);
+	bMoppingFloor = bUseHeld && bMopIn && !ScrubTarget && !ReachVent && !bInputLocked && !bKneel;
+	if (bMoppingFloor) { GetCharacterMovement()->MaxWalkSpeed = 170.f; bSprint = false; }
 	bUnscrewing = bUseHeld && ReachVent && !bInputLocked && !bScrubbing;
 	if (bUnscrewing) ReachVent->Unscrew(Dt);
 	// the meter under the crosshair
 	ActionProgress = -1.f;
 	if (ReachVent) { ActionProgress = ReachVent->Progress; ActionLabel = FText::FromString(bUnscrewing ? TEXT("Unscrewing...") : TEXT("Hold  LMB  to unscrew")); }
 	else if (ScrubTarget && !Focus) { ActionProgress = 1.f - ScrubTarget->Dirt; ActionLabel = FText::FromString(bScrubbing ? TEXT("Scrub scrub scrub...") : TEXT("Hold  LMB  to mop")); }
+	else if (!Focus && bMopIn)
+	{
+		ANSMission* Mi = ANSMission::Get(this);
+		if (Mi && Mi->IsTrespassing(GetActorLocation())) { ActionProgress = 0.f; ActionLabel = FText::FromString(bMoppingFloor ? TEXT("Mopping. Nothing to see here.") : TEXT("Hold  LMB  to mop  (look busy)")); }
+	}
 	UpdateViewModel(Dt);
 	PhotoCooldown = FMath::Max(0.f, PhotoCooldown - Dt);
 	FlashLight->SetIntensity(FMath::Max(0.f, FlashLight->Intensity - Dt * 110000.f));
+}
+
+// --------------------------------------------------------------------------------------------- the map
+// hold M to hold the map up big (a tap flips it: up until you tap again)
+void ANSCharacter::MapOn()
+{
+	if (UNSStory* S = UNSStory::Get(this)) { S->bBigMap = !S->bBigMap; MapPressT = GetWorld()->GetTimeSeconds(); }
+}
+
+void ANSCharacter::MapOff()
+{
+	// held for a while: let go and it drops back down
+	if (UNSStory* S = UNSStory::Get(this)) if (S->bBigMap && GetWorld()->GetTimeSeconds() - MapPressT > 0.35f) S->bBigMap = false;
+}
+
+// --------------------------------------------------------------------------------------------- sprinting
+void ANSCharacter::TickSprint(float Dt)
+{
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	const float Speed = GetVelocity().Size2D();
+	if (WalkT > 0.f) MoveIn = FMath::Max(MoveIn, WalkIn.Y);
+	const bool bWant = (bSprintHeld || bSprintLatch) && !bInputLocked && !bIsCrouched && !HideSpot.IsValid() && !Blend.IsValid() && CineT <= 0.f;
+	// the controller's latch lets go once you stop
+	if (bSprintLatch && MoveIn < 0.2f && Speed < 120.f) bSprintLatch = false;
+	if (bWinded && Stamina >= 0.4f) bWinded = false;
+	const bool bCan = bWant && !bWinded && MoveIn > 0.2f;
+	bSprint = M->IsMovingOnGround() ? bCan : (bSprint && bCan);      // (no starting a sprint in mid-air)
+	MoveIn = 0.f;
+	if (bSprint && Speed > 300.f)
+	{
+		Stamina -= Dt / 6.f;
+		SinceSprint = 0.f;
+		if (Stamina <= 0.f)
+		{
+			Stamina = 0.f;
+			bWinded = true;
+			bSprint = false;
+			bSprintLatch = false;
+			BreathT = 0.f;
+		}
+	}
+	else
+	{
+		SinceSprint += Dt;
+		// it comes back once you ease off, quicker standing still
+		if (SinceSprint > 0.7f) Stamina = FMath::Min(1.f, Stamina + Dt * (Speed < 30.f ? 0.32f : 0.2f));
+	}
+	SprintAmt = FMath::FInterpTo(SprintAmt, bSprint && Speed > 300.f ? 1.f : 0.f, Dt, 5.f);
+	M->MaxWalkSpeed = bSprint ? SprintSpeed : bWinded ? 300.f : WalkSpeed;
+	// winded: puffing for breath
+	if (bWinded || (Stamina < 0.25f && SinceSprint < 2.5f))
+	{
+		BreathT -= Dt;
+		if (BreathT <= 0.f)
+		{
+			NS::Play2D(this, TEXT("S_Breath"), bWinded ? 0.45f : 0.25f, FMath::FRandRange(0.94f, 1.06f));
+			BreathT = bWinded ? 0.8f : 1.1f;
+		}
+	}
 }
 
 // --------------------------------------------------------------------------------------------- photos
@@ -613,7 +694,12 @@ void ANSCharacter::TakePhoto()
 		if (bBoss) M->OnBossPhoto();
 		if (!bFromCover && !bLens) M->OnFlash(Eye, this);
 	}
-	if (bBoss && S->Stage == ENSStage::PhotoBoss) S->SetStage(ENSStage::PostIt);
+	if (bBoss && S->Stage == ENSStage::PhotoBoss)
+	{
+		S->SetStage(ENSStage::PostIt);
+		// night one: he saw that. His executives come for the camera (an ANSChase the plant builder placed)
+		ANSChase::Start(this, TEXT("plimpton"));
+	}
 	else if (bAlien && !bBoss) S->Toast(TEXT("...them TOO?!"), FLinearColor(.7f, 1.f, .6f), 3.f);
 	else if (!bAlien && !bEvidence) S->Toast(TEXT("*click*"), FLinearColor(1, 1, 1), 1.5f);
 }

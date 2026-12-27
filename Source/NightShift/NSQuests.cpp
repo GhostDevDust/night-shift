@@ -11,6 +11,10 @@
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+
+// The Tinfoil Hat (Dec 24: it used to do nothing): with it you hear conversations from much further off
+static float GHatK = 1.f; // set each tick from the story's items (see UNSQuests::Tick)
+static float HatK() { return GHatK; }
 #include "Dom/JsonObject.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -290,11 +294,19 @@ void UNSQuests::OnPhoto(int32 Photo, const FVector& Eye, const FVector& Fwd, flo
 			{
 				const FVector To = P - Eye;
 				const float D = To.Size();
-				if (D > C.PhotoRange * RangeScale || D < 1.f || FVector::DotProduct(To / D, Fwd) < Cone) continue;
+				if (D > C.PhotoRange * RangeScale || D < 1.f || FVector::DotProduct(To / D, Fwd) < Cone)
+				{
+					UE_LOG(LogNightShift, Log, TEXT("photo %s: %s out of frame (%.0f cm, %.1f deg off, half %.1f)"), *C.Id, *It->GetActorLabel(), D, FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(To / FMath::Max(D, 1.f), Fwd))), HalfAngle);
+					continue;
+				}
 				FHitResult H;
 				FCollisionQueryParams Q(TEXT("NSQuestPhoto"), true);
 				if (Player) Q.AddIgnoredActor(Player);
-				if (W->LineTraceSingleByChannel(H, Eye, P, ECC_Visibility, Q) && H.GetActor() != *It) continue;
+				if (W->LineTraceSingleByChannel(H, Eye, P, ECC_Visibility, Q) && H.GetActor() != *It)
+				{
+					UE_LOG(LogNightShift, Log, TEXT("photo %s: %s blocked by %s"), *C.Id, *It->GetActorLabel(), H.GetActor() ? *H.GetActor()->GetActorLabel() : TEXT("?"));
+					continue;
+				}
 				bGot = true;
 				break;
 			}
@@ -347,6 +359,7 @@ void UNSQuests::Tick(float Dt)
 {
 	SubT = FMath::Max(0.f, SubT - Dt);
 	BannerT = FMath::Max(0.f, BannerT - Dt);
+	{ const UNSStory* St = UNSStory::Get(this); const int32* Hat = St ? St->Items.Find(TEXT("TinfoilHat")) : nullptr; GHatK = Hat && *Hat > 0 ? 1.75f : 1.f; }
 	for (FNSConvo& C : Convos) TickConvo(C, Dt);
 	TickCalls(Dt);
 }
@@ -440,7 +453,7 @@ void UNSQuests::TickConvo(FNSConvo& C, float Dt)
 		C.MetT += 0.25f;
 		if (C.MetT < 4.f || bBoardOpen) return;          // let whatever just happened finish first
 		if (!ResolveSpeakers(C) || !Centre(C, Mid, Spread) || Spread > C.Spread) return;
-		if (FVector::Dist2D(P->GetActorLocation(), Mid) > C.Hear) return;
+		if (FVector::Dist2D(P->GetActorLocation(), Mid) > C.Hear * HatK()) return;
 		C.State = FNSConvo::EState::Playing;
 		C.Line = -1;
 		C.LineT = 0.f;
@@ -450,7 +463,7 @@ void UNSQuests::TickConvo(FNSConvo& C, float Dt)
 	// playing
 	if (!ResolveSpeakers(C) || !Centre(C, Mid, Spread)) { EndConvo(C, false); return; }
 	const float D = FVector::Dist2D(P->GetActorLocation(), Mid);
-	if (D > C.Hear * 1.5f)
+	if (D > C.Hear * 1.5f * HatK())
 	{
 		EndConvo(C, false, TEXT("...too far away to hear the rest."));
 		return;

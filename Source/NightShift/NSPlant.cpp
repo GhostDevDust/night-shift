@@ -10,6 +10,7 @@
 #include "NSRig.h"
 #include "NSCharacter.h"
 #include "EngineUtils.h"
+#include "NSCarry.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -40,7 +41,6 @@ static UInstancedStaticMeshComponent* MakeISM(AActor* A, USceneComponent* Parent
 	return C;
 }
 
-static void NoCollide(UPrimitiveComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 
 // ============================================================================================ cow
 static const FVector LegSock[4] = { FVector(55, -28, 65), FVector(55, 28, 65), FVector(-55, -28, 65), FVector(-55, 28, 65) };
@@ -1413,6 +1413,22 @@ void ANSSupervisor::OnPhotographed(AActor* By)
 	Say((bBoss ? Boss : Crew)[FMath::RandRange(0, 2)]);
 }
 
+void ANSSupervisor::ChaseTo(const FVector& P, float InSpeed)
+{
+	// (only a new goal once it's moved a bit: every new goal is a new path)
+	if (!bChasing || FVector::Dist2D(P, ChaseGoal) > 60.f) ChaseGoal = FVector(P.X, P.Y, GetActorLocation().Z);
+	ChaseSpeed = InSpeed;
+	if (!bChasing) { bScripted = false; ScriptPath.Reset(); HoldT = 0.f; Pause = 0.f; Alert = 0.f; bInvestigating = false; ForgetRoute(); }
+	bChasing = true;
+}
+
+void ANSSupervisor::ChaseStop()
+{
+	if (!bChasing) return;
+	bChasing = false;
+	ForgetRoute();
+}
+
 void ANSSupervisor::ScriptGo(const TArray<FVector>& Path, float InSpeed, bool bStraight)
 {
 	ScriptPath = Path;
@@ -1620,7 +1636,16 @@ void ANSSupervisor::Tick(float Dt)
 	}
 	else
 	{
-		if (Alert > 0.f && Watch.IsValid())
+		if (bChasing)
+		{
+			// after the janitor: flat out along the navmesh; there, face where they were
+			if (Steer(ChaseGoal, ChaseSpeed, false, false, Dt, WantYaw, WantSpeed))
+			{
+				WantSpeed = 0.f;
+				if (Player) WantYaw = (Player->GetActorLocation() - GetActorLocation()).Rotation().Yaw;
+			}
+		}
+		else if (Alert > 0.f && Watch.IsValid())
 		{
 			Alert -= Dt;
 			WantYaw = (Watch->GetActorLocation() - GetActorLocation()).Rotation().Yaw;
@@ -1678,7 +1703,7 @@ void ANSSupervisor::Tick(float Dt)
 		}
 		// personal space: nobody walks through the janitor; they wait (and say so)
 		ExcuseT = FMath::Max(0.f, ExcuseT - Dt);
-		if (const APawn* Jp = UGameplayStatics::GetPlayerPawn(this, 0); Jp && WantSpeed > 0.f && !(bScripted && bScriptStraight))
+		if (const APawn* Jp = UGameplayStatics::GetPlayerPawn(this, 0); Jp && WantSpeed > 0.f && !(bScripted && bScriptStraight) && !bChasing && !bChaseOwned)
 		{
 			const FVector D = (Jp->GetActorLocation() - GetActorLocation()) * FVector(1, 1, 0);
 			const float Dj = D.Size();
@@ -1690,9 +1715,9 @@ void ANSSupervisor::Tick(float Dt)
 			}
 			else BlockedT = 0.f;
 		}
-		// accelerate like a person, turn like one (faster when standing)
-		Speed = FMath::FInterpTo(Speed, WantSpeed, Dt, WantSpeed > Speed ? 2.5f : 4.f);
-		const float TurnRate = Speed > 40.f ? 2.6f : 4.5f;
+		// accelerate like a person, turn like one (faster when standing; running after someone, sharper)
+		Speed = FMath::FInterpTo(Speed, WantSpeed, Dt, WantSpeed > Speed ? (bChasing ? 3.2f : 2.5f) : 4.f);
+		const float TurnRate = bChasing ? 7.f : Speed > 40.f ? 2.6f : 4.5f;
 		SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0, WantYaw, 0), Dt, TurnRate));
 		if (bSwept) MoveSwept(GetActorForwardVector() * Speed * Dt);
 		else SetActorLocation(GetActorLocation() + GetActorForwardVector() * Speed * Dt);
@@ -1784,6 +1809,7 @@ void ANSSupervisor::TickGuard(float Dt)
 {
 	if (!bGuard || IsGrabbed()) return;
 	if (bTorch && TorchBeam) TorchBeam->SetWorldRotation(FRotator(-13.f, GetActorRotation().Yaw - Look * 0.8f, 0));
+	if (bChaseOwned) return;     // (a chase is running them: it does the seeing)
 	ANSMission* M = ANSMission::Get(this);
 	if (!M) return;
 	ANSCharacter* J = Cast<ANSCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
@@ -1816,9 +1842,31 @@ void ANSSupervisor::TickGuard(float Dt)
 			}
 		}
 	}
+	// the janitor is the disguise (Dec 24): mopping, some way off, they take you for the night cleaner. They glance
+	// ("Hm?") but it goes no further than that; up close, or if they'd already spotted you sneaking, it doesn't help
+	const float SusBefore = Suspicion;
+	const bool bCover = Vis > 0.f && J && J->IsLookingBusy() && FVector::Dist2D(J->GetActorLocation(), GetActorLocation()) > 320.f;
+	if (bCover)
+	{
+		Vis *= 0.25f;
+		if (!bSawCleaner && Suspicion < 0.3f)
+		{
+			bSawCleaner = true;
+			static const TCHAR* Lines[] = { TEXT("Oh. The cleaner."), TEXT("Night cleaner. Carry on."), TEXT("...just the janitor.") };
+			Say(Lines[FMath::RandRange(0, 2)], 2.2f);
+		}
+	}
+	// running is loud: near enough, they hear you and turn to look
+	if (Vis <= 0.f && J && M->CanBeSeen(J) && J->IsNoisy() && FVector::Dist2D(J->GetActorLocation(), GetActorLocation()) < 700.f)
+	{
+		Suspicion += Dt * 0.35f;
+		LastSeen = J->GetActorLocation();
+		SinceSeen = 0.f;
+	}
+	const float HeatK = 1.f + 0.12f * UNSCarry::HeatOf(this); // (the more they've noticed you before, the quicker)
 	if (Vis > 0.f)
 	{
-		Suspicion += Dt * (0.12f + 0.75f * Vis);      // ~1.5 s to catch you head-on at 5 m, ~2.3 s at 10 m
+		Suspicion += Dt * (0.12f + 0.75f * Vis) * HeatK; // ~1.5 s to catch you head-on at 5 m, ~2.3 s at 10 m (no heat)
 		LastSeen = J->GetActorLocation();
 		SinceSeen = 0.f;
 	}
@@ -1828,6 +1876,7 @@ void ANSSupervisor::TickGuard(float Dt)
 		if (SinceSeen > 2.f) Suspicion -= Dt * 0.16f;
 	}
 	Suspicion = FMath::Clamp(Suspicion, 0.f, 1.f);
+	if (bCover) Suspicion = FMath::Min(Suspicion, FMath::Max(SusBefore, 0.45f));
 
 	if (Suspicion >= 1.f) { M->Caught(this); return; }
 	PathT -= Dt;

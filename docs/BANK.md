@@ -18,7 +18,24 @@ door is the restricted wing: guards with flashlights, the security office, the v
    barred grilles that look straight into the office. Wait for him to cross in front of one and take the photo.
    (Duct B's third vent opens into the office itself if you're feeling brave.) Photos from cover use no flash, so
    nobody notices. The lens shows his true form: a gold squid-thing in a green suit.
-4. **Get out.** Back to the janitor's closet without being caught. If they catch you with the photo, they take it.
+4. **Get out: the lockdown.** The photo sets off the alarm (`ANSChase` "lockdown", `docs/CHASES.md`): red beacons spin
+   down the corridors, the STAFF ONLY door locks, and Dobbs, Pruitt, Moss and Hale sweep the wing. On sight they run
+   at you; break their line of sight and get into a locker (unseen) or a duct. Out through duct A to the janitor's
+   closet, or down the drain in the loading dock (the red X on the map points at the nearer). Caught: back to where
+   you took the photo.
+
+## The east wing (Dec 27)
+
+Through the wide doorway at the east end of the corridor (the building's 48 m long now):
+- **The counting room**: tables of cash and counting machines, carts of bricks, and **the press**, printing all night.
+  Walk in and Hale comes down the corridor for the night count: **HIDE!** (seven seconds; two lockers in the room).
+  He counts, looks round, mutters, goes back to his coffee. Seen, it's a chase. Photograph the press (through the
+  lens) and you'll see what's really printed on the bills (`Data/quests/press.json`, The Night Count; lens-only
+  props: `visible_in_scene_capture_only`).
+- **The break room**: Hale's table, a vending machine, coffee, a fridge, a couch, a TV.
+- **The loading dock**: an armoured truck nosed up to a roll-up door, pallets of sacks, a locker, and **the drain**
+  (`NSGrate` `bank_dock`: Mole and Pip, and a stop on the tunnels).
+- More lockers: one in the east corridor, two in the counting room, one on the dock.
 
 ## Being seen
 
@@ -42,6 +59,7 @@ door is the restricted wing: guards with flashlights, the security office, the v
 | Dobbs | `cast/GuardA` | walks the corridor end to end |
 | Pruitt | `cast/GuardB` | watches the security monitors, steps out to look down the corridor now and then |
 | Moss | `cast/GuardA` (smaller) | loops the supply room and the Chairman's door |
+| Hale | `cast/GuardB` (bigger) | on his break; does the night count in the counting room |
 | the Chairman | `cast/Chairman` | walks his office; sees you if you walk in on him |
 
 ## Building blocks (for the next mission)

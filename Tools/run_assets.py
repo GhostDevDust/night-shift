@@ -17,6 +17,8 @@ if which in ("all", "grime"):
     ns_assets.add_grime()
 if which in ("all", "decals"):
     ns_assets.decal_master()
+if which in ("all", "plastic"):
+    ns_assets.plastic_master()
 if which in ("all", "textures"):
     ns_assets.import_textures()
 if which in ("all", "meshes"):

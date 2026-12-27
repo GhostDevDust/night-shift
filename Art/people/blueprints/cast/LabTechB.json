@@ -1,0 +1,27 @@
+{
+  "_about": "Doreen, the Flavor Lab's other tech: short, brisk, auburn bun under a hairnet, red square glasses, white lab coat over a lilac shirt, purple gloves. Says flavors don't sing. True form: a three-eyed tri.",
+  "extends": "base/worker",
+  "name": "LabTechB",
+  "skin": "#c98a62",
+  "build": { "height_cm": 160, "belly": 1.12, "hips": 1.1, "limb": 1.05 },
+  "head": {
+    "shape": "round",
+    "w": 30.0,
+    "h": 36.0,
+    "hair": { "style": "bun", "color": "#8a3b22" },
+    "hat": { "style": "hairnet", "color": "#cfe3ff" },
+    "glasses": { "style": "square", "color": "#d8323c" },
+    "brows": { "color": "#6a2a18", "angle": 8, "thick": 1.5 },
+    "nose": { "type": "button", "size": 4.4 },
+    "mouth": { "smile": 0.15, "lips": "#b04060" },
+    "eyes": { "lid": 0.95 }
+  },
+  "outfit": {
+    "top": { "type": "jacket", "color": "#f4f6f4", "sleeves": "long", "shirt": "#c8a8e8", "drop": 5.0 },
+    "bottoms": { "type": "pants", "color": "#3c3550" },
+    "shoes": { "type": "sneaker", "color": "#f4f1ea", "sole": "#8a6ad8" },
+    "gloves": "#8a6ad8",
+    "apron": null
+  },
+  "alien": { "species": "tri" }
+}

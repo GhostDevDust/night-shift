@@ -3,12 +3,15 @@
 Layout (cm, X along the hall): pens X 300-2400 behind the aisle (-Y), the claw's rails over them, the grinder at
 X 3250 Y -750, the mixer + three tipping vats at X 3300 Y 250, the filling line along Y 780 from the can hopper at
 X 1500 out through the east wall, and the broom closet off the +Y wall at X 800 (the player starts there).
+Through the west wall (Y 90..390) the seed oil refinery; through the +Y wall at X 3080..3240 the Natural Flavors lab
+(Tools/build_wings.py).
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unreal
+import build_wings   # the refinery and the flavour lab (its doorways are gaps in the hall's walls below)
 
 eas = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
@@ -441,12 +444,14 @@ def build():
         span((a + b) / 2 - 6, (a + b) / 2 + 6, HY0 - 4, HY0 + 4, z0, z1, STEEL, "Shell", "Mullion", rough=0.4)
     image("T_NightSky", (HX1 / 2, HY0 - 900, 1000), 90, 6000, 1600, glow=1.2, folder="Shell", label="NightSky")
     # +Y wall with the closet door
-    wall_y(HY1, HX0, HX1, [(745, 855, 0, 225), (RX_DOOR - 55, RX_DOOR + 55, 0, 225)], face=1, label="WallFront")
+    wall_y(HY1, HX0, HX1, [(745, 855, 0, 225), (RX_DOOR - 55, RX_DOOR + 55, 0, 225),
+                           (build_wings.L_DOOR[0], build_wings.L_DOOR[1], 0, build_wings.L_DOOR[2])], face=1, label="WallFront")
     for (dx, col) in ((800, "#E07A3F"), (RX_DOOR, "#5A8FB0")):
         span(dx - 65, dx - 55, HY1 - 20, HY1 + 20, 0, 235, col, "Shell", "DoorFrame", rough=0.5)
         span(dx + 55, dx + 65, HY1 - 20, HY1 + 20, 0, 235, col, "Shell", "DoorFrame", rough=0.5)
         span(dx - 65, dx + 65, HY1 - 20, HY1 + 20, 225, 237, col, "Shell", "DoorFrame", rough=0.5)
-    wall_x(HX0, HY0, HY1, face=-1, label="WallWest")
+    wall_x(HX0, HY0, HY1, gaps=[(build_wings.O_DOOR[0], build_wings.O_DOOR[1], 0, build_wings.O_DOOR[2])], face=-1,
+           label="WallWest")
     wall_x(HX1, HY0, HY1, gaps=[(HOLE_Y0, HOLE_Y1, HOLE_Z0, HOLE_Z1)], face=1, label="WallEast")
 
     # floor markings: the walkway
@@ -537,7 +542,7 @@ def build():
     image("T_PosterCow", (HX0 + 20, -400, 330), 0, 160, 225, glow=0.1)
     image("T_SignGrinder", (2960, -750, 760), 180, 420, 148, glow=0.3)
     box((2970, -750, 1000), (3, 3, 480), INK, "Signs", "SignCord", shape="Cylinder", shadow=False, collide=False)
-    image("T_SignExit", (HX0 + 20, 400, 300), 0, 120, 47, glow=2.0)
+    image("T_SignExit", (HX0 + 20, -420, 300), 0, 120, 47, glow=2.0)   # (south of the refinery's doorway)
 
     # ------------------------------------------------------------------------------------------- broom closet
     CX0, CX1, CY0, CY1, CZ = 600, 1000, HY1 + 15, 1780, 270
@@ -562,7 +567,9 @@ def build():
     mesh("SM_Crate", (650, 1720, 0), (0, 10, 0), folder="Closet")
     # the quest board: a painting over the desk that revolves into a cork board (NSQuestBoard)
     spawn("NSQuestBoard", (800, CY1, 176), -90, "QuestBoard", "Closet", {"width": 128.0, "height": 96.0})
-    image("T_PosterEmployee", (CX0 + 4, 1610, 165), 0, 72, 97, glow=0.05, folder="Closet")
+    image("T_PosterEmployee", (CX0 + 4, 1450, 190), 0, 72, 97, glow=0.05, folder="Closet")
+    # a janitor's locker: somewhere to hide when they come for you (ANSChase "plimpton")
+    spawn("NSHideCloset", (CX0 + 50, 1600, 0), 0, "Locker", "Hide", {"width": 110.0, "depth": 95.0})
     spawn("NSPickup", (640, 1450, 57), 15, "Mop", "Closet", {"item": "Mop", "mesh_name": "SM_Mop"}).set_actor_rotation(unreal.Rotator(roll=10, pitch=0, yaw=15), False)
     def has_mesh(n):
         return eas.does_asset_exist("/Game/NightShift/Meshes/%s/%s" % (n, n))
@@ -583,6 +590,23 @@ def build():
     point((800, 1680, 110), 2.5, (0.5, 0.85, 1.0), radius=260, folder="Closet", label="LaptopGlow", scatter=0.0)
 
     restroom()
+    # more lockers round the plant (hiding places for the chase after you photograph Plimpton)
+    for (x, y, yaw) in ((2252, 1490, 180), (2250, HY1 - 15 - 48, -90), (2700, HY0 + 15 + 48, 90), (-2737, 900, 0), (2560, 2437, -90)):
+        spawn("NSHideCloset", (x, y, 0), yaw, "Locker", "Hide", {"width": 110.0, "depth": 95.0})
+    # the chase: photograph Mr. Plimpton and his executives come for the camera (Dec 27, docs/CHASES.md)
+    spawn("NSChase", (1100, 300, 0), 0, "ChasePlimpton", "Gameplay", {
+        "id": "plimpton", "kind": unreal.NSChaseKind.CHASE, "chasers": ["Exec Grell", "Exec Vonn"], "run_speed": 430.0,
+        "lose_secs": 7.0, "search_secs": 6.0, "start_who": "Mr. Plimpton",
+        "start_line": "Was that a CAMERA? ...Gentlemen. Fetch me that janitor.",
+        "start_toast": "RUN! They saw the flash.",
+        "objective": "RUN! Break their line of sight, then hide in a locker",
+        "shout_lines": "Custodian! Hand over that camera!|Back to WORK! ...after we have the camera.|Mr. Plimpton wants a WORD, janitor!|Stop that mop boy!",
+        "done_toast": "...they've given up. Now get that photo online (laptop: Post)."})
+    # the two new wings: the seed oil refinery (west) and the Natural Flavors lab (north), with their machines
+    import types
+    importlib_reload = __import__("importlib").reload
+    importlib_reload(build_wings)
+    build_wings.make(types.SimpleNamespace(**globals()))
     # the navmesh: the whole floor, the closet and the restroom
     nav_bounds(HX0 - 40, HX1 + 40, HY0 - 40, RY1 + 30)
 

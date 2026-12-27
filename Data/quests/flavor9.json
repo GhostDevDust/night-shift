@@ -1,0 +1,58 @@
+{
+  "id": "flavor9",
+  "title": "Natural Flavor #9",
+  "solved": "Natural flavor. Natural to SOMEBODY.",
+  "objectives": [
+    { "until": "flavor9_photo", "text": "Get Natural Flavor #9 on film: its cabinet in the Flavor Lab (the lens sees what's in it)" }
+  ],
+  "conversations": [
+    {
+      "id": "labtechs9",
+      "speakers": ["LabTechA", "LabTechB"],
+      "names": ["Dr. Feld", "Doreen"],
+      "requires": ["opening"],
+      "hear": 600,
+      "too_close": "Hairnet, custodian. And NO tasting.",
+      "lines": [
+        { "who": 0, "say": "Nine's running low again." },
+        { "who": 1, "say": "Then go and hook it back up. Line three goes through a sack an hour." },
+        { "who": 0, "say": "I'm not going in there, Doreen. It sang at me." },
+        { "who": 1, "say": "It's a FLAVOR, Feld. Flavors don't sing." },
+        { "who": 0, "say": "Then why does the cabinet say 'do not sing back'?" },
+        { "who": 1, "say": "...Legal made us put that on." }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "flavor9_heard",
+      "kind": "note",
+      "text": "FLAVOR #9 ... it SINGS??",
+      "found": "A flavor that sings. Sure. Totally normal.",
+      "detail": "Overheard the Flavor Lab techs: Flavor #9 \"runs low\" and somebody has to go and \"hook it back up\". It SANG at Dr. Feld. The cabinet in the corner says DO NOT SING BACK.",
+      "learn": { "heard": "labtechs9" },
+      "tilt": 3
+    },
+    {
+      "id": "flavor9_photo",
+      "kind": "photo",
+      "text": "Natural Flavor #9",
+      "found": "That's not a flavor. That's ALIVE.",
+      "detail": "Through the lens the #9 cabinet isn't a machine at all: a huge lilac thing is crammed in there, eyes everywhere, four hoses sucking at its back. What drips out goes in the spray dryer, the powder goes down the tube to the line, and the line puts it in every can.",
+      "learn": { "photo": "photo:flavor9", "range": 1000 },
+      "links": ["flavor9_heard"],
+      "tilt": -5
+    },
+    {
+      "id": "flavor9_eat",
+      "kind": "note",
+      "paper": "white",
+      "ink": "red",
+      "text": "it's in EVERY can. we're eating THEM??",
+      "detail": "\"Natural flavors\": it says so right on the label. Whatever #9 is, it's in the powder, and the powder's in every can of Happy Acres. (Show the Underground.)",
+      "learn": { "after": "flavor9_photo" },
+      "links": ["flavor9_photo"],
+      "tilt": 6
+    }
+  ]
+}

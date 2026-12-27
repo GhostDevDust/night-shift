@@ -17,7 +17,6 @@
 // someone looking at it from +X: U runs to the viewer's right (-Y), V runs down (-Z).
 static FQuat FacePlusX() { return FMatrix(FVector(0, -1, 0), FVector(0, 0, -1), FVector(1, 0, 0), FVector::ZeroVector).ToQuat(); }
 static FQuat FaceMinusX() { return FMatrix(FVector(0, 1, 0), FVector(0, 0, -1), FVector(-1, 0, 0), FVector::ZeroVector).ToQuat(); }
-static void NoCollide(UPrimitiveComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 static constexpr float CanvasOff = 4.5f;   // the canvas's middle sits this far off the wall (when it's in its frame)
 
 ANSQuestBoard::ANSQuestBoard()

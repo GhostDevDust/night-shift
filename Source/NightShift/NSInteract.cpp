@@ -89,7 +89,7 @@ bool ANSPickup::CanInteract(ANSCharacter*) const
 
 void ANSPickup::Interact(ANSCharacter* By)
 {
-	if (UNSStory* S = UNSStory::Get(this)) S->AddItem(Item, Count);
+	if (UNSStory* S = UNSStory::Get(this)) S->AddItem(Item, Item == FName(TEXT("DuctTape")) ? FMath::Max(Count, 4) : Count); // (four recipes need tape: the roll has four uses)
 	if (By) By->PlayPickup();
 	if (UNSCarry* C = UNSCarry::Get(this)) C->MarkGone(this);
 	Destroy();
@@ -164,7 +164,7 @@ void ANSDoor::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
-	bool bNear = P && FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) < 260.f;
+	bool bNear = !bLocked && P && FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) < 260.f;
 	// people open doors too (otherwise they'd walk through them)
 	for (TActorIterator<ANSSupervisor> It(GetWorld()); It && !bNear; ++It)
 	{

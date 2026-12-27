@@ -8,6 +8,7 @@
 #include "NSGrate.h"
 #include "NSStealth.h"
 #include "NSTail.h"
+#include "NSChase.h"
 #include "NSCarry.h"
 #include "Containers/Ticker.h"
 #include "Kismet/GameplayStatics.h"
@@ -672,6 +673,34 @@ static FAutoConsoleCommandWithWorldAndArgs GNsJob(TEXT("ns.Job"), TEXT("ns.Job b
 		else if (Args[0] == TEXT("photo")) M->OnBossPhoto();
 	}));
 
+static FAutoConsoleCommandWithWorldAndArgs GNsChase(TEXT("ns.Chase"), TEXT("ns.Chase <id>|state|stop|safe|list: start a chase now, log the running one, end it (testing)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		const UObject* Ctx = W ? W->GetFirstPlayerController() : nullptr;
+		if (!Ctx) return;
+		ANSChase* R = ANSChase::Running(Ctx);
+		const FString A = Args.Num() > 0 ? Args[0] : TEXT("state");
+		if (A == TEXT("list")) { for (TActorIterator<ANSChase> It(W); It; ++It) UE_LOG(LogNightShift, Warning, TEXT("%s"), *It->Describe()); }
+		else if (A == TEXT("state")) { UE_LOG(LogNightShift, Warning, TEXT("%s"), R ? *R->Describe() : TEXT("no chase running")); }
+		else if (A == TEXT("stop")) { if (R) R->Finish(false); }
+		else if (A == TEXT("safe")) { if (R) R->Finish(true); }
+		else if (ANSChase* C = ANSChase::Find(Ctx, A)) { C->State = ANSChase::EState::Idle; C->Begin(); }
+		else { UE_LOG(LogNightShift, Warning, TEXT("ns.Chase: no chase called %s"), *A); }
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsMap(TEXT("ns.Map"), TEXT("ns.Map 1|0: hold the big map up, or put it away"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (UNSStory* S = W ? UNSStory::Get(W->GetFirstPlayerController()) : nullptr) S->bBigMap = Args.Num() == 0 || Args[0] != TEXT("0");
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsSprint(TEXT("ns.Sprint"), TEXT("ns.Sprint 1|0 [stamina]: hold sprint (and set the stamina, 0..1)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr;
+		if (!J) return;
+		J->SetSprintHeld(Args.Num() == 0 || Args[0] != TEXT("0"));
+		if (Args.Num() > 1) { J->Stamina = FCString::Atof(*Args[1]); J->bWinded = J->Stamina <= 0.f; }
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs GNsCrouch(TEXT("ns.Crouch"), TEXT("ns.Crouch: crouch / stand"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		ANSPlayerController* PC = FirstPC(W);
@@ -731,6 +760,15 @@ static FAutoConsoleCommandWithWorldAndArgs GNsPut(TEXT("ns.Put"), TEXT("ns.Put <
 			It->StandAt(FVector(FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), 0.f), PC->GetPawn()->GetActorLocation());
 			break;
 		}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsSus(TEXT("ns.Sus"), TEXT("ns.Sus [label]: log each guard's suspicion (and whether you look busy, and the heat)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		const ANSCharacter* J = PC ? Cast<ANSCharacter>(PC->GetPawn()) : nullptr;
+		FString Out = FString::Printf(TEXT("NSSUS %s busy=%d heat=%d"), Args.Num() ? *Args[0] : TEXT("-"), J && J->IsLookingBusy() ? 1 : 0, UNSCarry::HeatOf(W));
+		for (TActorIterator<ANSSupervisor> It(W); It; ++It) if (It->bGuard) Out += FString::Printf(TEXT(" %s=%.2f"), *It->DisplayName, It->Suspicion);
+		UE_LOG(LogTemp, Warning, TEXT("%s"), *Out);
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GNsWhere(TEXT("ns.Where"), TEXT("ns.Where: log where the player is (and the story stage)"),

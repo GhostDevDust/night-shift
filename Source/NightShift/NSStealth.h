@@ -111,6 +111,10 @@ public:
 	UPROPERTY(EditAnywhere) float ExitRadius = 220.f;
 	/** Once the end card has been up a while, on to the next night (empty: stay). */
 	UPROPERTY(EditAnywhere) FString NextMap;
+	/** The chase (ANSChase id) that starts when you've got what you came for (empty: none): the bank's lockdown. */
+	UPROPERTY(EditAnywhere) FString EscapeChase;
+	/** Other ways out (world, floor): a drain the Underground pull you down (the red X on the map points at the nearest). */
+	UPROPERTY(EditAnywhere) TArray<FVector> ExtraExits;
 
 	ENSMissionStep Step = ENSMissionStep::Briefing;
 	int32 TimesCaught = 0;
@@ -126,6 +130,10 @@ public:
 	virtual void OnFlash(const FVector& At, const ANSCharacter* By);
 	virtual void OnBossPhoto();
 	virtual FString Objective() const;
+	/** Where the red X goes on the map (false: nowhere in particular). */
+	virtual bool MapTarget(const FVector& From, FVector& Out) const;
+	/** A chase (ANSChase) is over: bSafe = you got to one of its safe points. */
+	virtual void OnChaseDone(class ANSChase* C, bool bSafe);
 	bool HasPhoto() const { return bHavePhoto; }
 	bool IsCaughtNow() const { return CaughtT >= 0.f; }
 protected:
@@ -134,6 +142,7 @@ protected:
 	bool bAimed = false, bLeft = false, bOwnBlack = false;
 	TWeakObjectPtr<ANSSupervisor> CaughtBy;
 	bool bHavePhoto = false;
+	int32 JobPhoto = -1; // (the photo of the boss, so being caught can take it)
 	/** A fresh start of this job (not carried on from an earlier visit): set up the tools and say where you are. */
 	virtual void StartJob();
 	virtual void SetStep(ENSMissionStep S);

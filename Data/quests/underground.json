@@ -165,6 +165,31 @@
               "say": "Words are cheap, custodian. Bring us the picture."
             }
           ]
+        },
+        {
+          "card": "flavor9_photo",
+          "lines": [
+            {
+              "who": 1,
+              "say": "Ew. EW. Is THAT what's in the powder?"
+            },
+            {
+              "who": 0,
+              "say": "\"Natural flavors.\" It's right there on every can. Natural... to somebody."
+            },
+            {
+              "who": 1,
+              "say": "I'm never eating Happy Acres again."
+            },
+            {
+              "who": 0,
+              "say": "You never ate Happy Acres. You eat rats."
+            },
+            {
+              "who": 1,
+              "say": "...Natural rats."
+            }
+          ]
         }
       ]
     }

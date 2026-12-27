@@ -45,6 +45,11 @@ public:
 	void MarkGone(const AActor* A);
 
 	struct FJob { int32 Step = 0; int32 Caught = 0; bool bPhoto = false; float Elapsed = 0.f; };
+	/** Heat (Dec 24): how much the aliens have noticed you, 0..5. Being caught (or made) and posting what the lens
+	 *  sees raise it; a job done clean lowers it. Guards notice you a little quicker for each point. */
+	int32 Heat = 0;
+	static int32 HeatOf(const UObject* Ctx) { const UNSCarry* C = Get(Ctx); return C ? C->Heat : 0; }
+	static void AddHeat(const UObject* Ctx, int32 D, class UNSStory* Say = nullptr);
 	TMap<FString, FJob> Jobs;  // stealth jobs by title
 
 private:

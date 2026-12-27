@@ -1,9 +1,11 @@
 #include "NSTail.h"
+#include "NSChase.h"
 #include "NSAssets.h"
 #include "NSCharacter.h"
 #include "NSPlant.h"
 #include "NSQuests.h"
 #include "NSStory.h"
+#include "NSCarry.h"
 #include "NightShift.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
@@ -612,6 +614,7 @@ void ANSTailJob::TickWatch(float Dt, ANSCharacter* J)
 		T->Say(Lines[FMath::RandRange(0, 2)], 3.f);
 		T->Hold(2.f, J->GetActorLocation());
 		++TimesMade;
+		UNSCarry::AddHeat(this, 1, UNSStory::Get(this));
 		Fail(TEXT("HE MADE YOU"));
 		return;
 	}
@@ -762,18 +765,60 @@ void ANSTailJob::SetStep(ENSMissionStep S)
 		ClearTags(true);
 		St->Toast(TEXT("That's the story. Back underground: the manhole in the alley's open now."), FLinearColor(.7f, 1.f, .6f), 7.f);
 		NS::Play2D(this, TEXT("S_Sparkle"), 0.6f, 1.1f);
+		if (!EscapeChase.IsEmpty()) ANSChase::Start(this, EscapeChase);
 		break;
 	case ENSMissionStep::Done:
 	{
 		St->EndTitle = Title + TEXT(": DONE");
-		St->EndLine = FString::Printf(TEXT("Tomorrow's news, on film.   Made %d   ·   Lost him %d   ·   Thrown out %d   ·   %d:%02d"),
-			TimesMade, TimesLost, TimesCaught, FMath::FloorToInt(Elapsed) / 60, FMath::FloorToInt(Elapsed) % 60);
+		if (TimesMade + TimesCaught == 0) UNSCarry::AddHeat(this, -1);
+		St->EndLine = FString::Printf(TEXT("Tomorrow's news, on film.   Made %d   ·   Lost him %d   ·   Thrown out %d   ·   %d:%02d   ·   Heat %d/5"),
+			TimesMade, TimesLost, TimesCaught, FMath::FloorToInt(Elapsed) / 60, FMath::FloorToInt(Elapsed) % 60, UNSCarry::HeatOf(this));
 		St->EndT = 0.f;
 		St->FollowerAccum += 30.f;
 		NS::Play2D(this, TEXT("S_Sparkle"), 0.7f, 0.9f);
 		break;
 	}
 	default: break;
+	}
+}
+
+void ANSTailJob::OnChaseDone(ANSChase* C, bool bSafe)
+{
+	// at the manhole with the lid up: straight down the ladder
+	if (!bSafe || !C || !C->bGotAway || Step != ENSMissionStep::Escape) return;
+	ANSCharacter* J = Cast<ANSCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	ANSLadder* Best = nullptr;
+	float BestD = FLT_MAX;
+	for (TActorIterator<ANSLadder> It(GetWorld()); It && J; ++It)
+	{
+		const FVector H = It->Hole.IsNearlyZero() ? It->Top : It->Hole;
+		const float D = FVector::Dist2D(H, J->GetActorLocation());
+		if (D < BestD) { BestD = D; Best = *It; }
+	}
+	if (Best && BestD < 600.f) Best->Climb(J, false);
+}
+
+bool ANSTailJob::MapTarget(const FVector& From, FVector& Out) const
+{
+	switch (Step)
+	{
+	case ENSMissionStep::Briefing: return Super::MapTarget(From, Out);
+	case ENSMissionStep::GetIn:
+	{
+		if (!bOnStreet)
+		{
+			// the ladder up
+			for (TActorIterator<ANSLadder> It(GetWorld()); It; ++It) if (!It->bNoBottom) { Out = It->FootPoint(); return true; }
+			return false;
+		}
+		if (bStakeout) { Out = FVector(7300.f, 2850.f, 0.f); return true; }       // the end of the alley: shoot from there
+		if (Tgt.IsValid()) { Out = Tgt->GetActorLocation(); return true; }
+		return false;
+	}
+	case ENSMissionStep::Escape:
+		for (TActorIterator<ANSLadder> It(GetWorld()); It; ++It) if (It->bLockedUntilEscape) { Out = It->Hole.IsNearlyZero() ? It->Top : It->Hole; return true; }
+		return false;
+	default: return false;
 	}
 }
 

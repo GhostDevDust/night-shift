@@ -1,0 +1,2476 @@
+{
+ "_about": "Written by Tools/make_machines.py (edit that, then run it). Format: docs/MACHINES.md.",
+ "bins": {
+  "period": 4.0,
+  "parts": [
+   {
+    "mesh": "SM_SeedBins",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Auger",
+    "at": [
+     -45.0,
+     0.0,
+     145.0
+    ],
+    "spin": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "rate": -540
+    }
+   }
+  ],
+  "flows": [
+   {
+    "shape": "Sphere",
+    "size": [
+     3.4,
+     2.6,
+     2.2
+    ],
+    "color": "#2b2321",
+    "rough": 0.5,
+    "path": [
+     [
+      300.0,
+      -3.0,
+      157.0
+     ],
+     [
+      -418.0,
+      -3.0,
+      157.0
+     ]
+    ],
+    "speed": 42,
+    "gap": 11,
+    "seed": 11,
+    "jitter": [
+     4.0,
+     6.0,
+     1.5
+    ],
+    "random_yaw": true,
+    "shadow": false
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     3.4,
+     2.6,
+     2.2
+    ],
+    "color": "#f2c230",
+    "rough": 0.5,
+    "path": [
+     [
+      300.0,
+      -3.0,
+      157.0
+     ],
+     [
+      -418.0,
+      -3.0,
+      157.0
+     ]
+    ],
+    "speed": 42,
+    "gap": 11,
+    "seed": 12,
+    "jitter": [
+     4.0,
+     6.0,
+     1.5
+    ],
+    "random_yaw": true,
+    "shadow": false
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     3.4,
+     2.6,
+     2.2
+    ],
+    "color": "#e3c98f",
+    "rough": 0.5,
+    "path": [
+     [
+      300.0,
+      -3.0,
+      157.0
+     ],
+     [
+      -418.0,
+      -3.0,
+      157.0
+     ]
+    ],
+    "speed": 42,
+    "gap": 11,
+    "seed": 13,
+    "jitter": [
+     4.0,
+     6.0,
+     1.5
+    ],
+    "random_yaw": true,
+    "shadow": false
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     3.4,
+     2.6,
+     2.2
+    ],
+    "color": "#7a4a2a",
+    "rough": 0.5,
+    "path": [
+     [
+      300.0,
+      -3.0,
+      157.0
+     ],
+     [
+      -418.0,
+      -3.0,
+      157.0
+     ]
+    ],
+    "speed": 42,
+    "gap": 11,
+    "seed": 14,
+    "jitter": [
+     4.0,
+     6.0,
+     1.5
+    ],
+    "random_yaw": true,
+    "shadow": false
+   }
+  ],
+  "fx": [
+   {
+    "kind": "drip",
+    "at": [
+     280.0,
+     0.0,
+     173.0
+    ],
+    "radius": 3,
+    "rate": 9,
+    "size": 0.028,
+    "color": "#2b2321",
+    "rough": 0.5,
+    "gravity": 500,
+    "kill_z": 152,
+    "max": 20
+   },
+   {
+    "kind": "drip",
+    "at": [
+     200.0,
+     0.0,
+     173.0
+    ],
+    "radius": 3,
+    "rate": 9,
+    "size": 0.028,
+    "color": "#f2c230",
+    "rough": 0.5,
+    "gravity": 500,
+    "kill_z": 152,
+    "max": 20
+   },
+   {
+    "kind": "drip",
+    "at": [
+     120.0,
+     0.0,
+     173.0
+    ],
+    "radius": 3,
+    "rate": 9,
+    "size": 0.028,
+    "color": "#f5f1e6",
+    "rough": 0.5,
+    "gravity": 500,
+    "kill_z": 152,
+    "max": 20
+   },
+   {
+    "kind": "drip",
+    "at": [
+     40.0,
+     0.0,
+     173.0
+    ],
+    "radius": 3,
+    "rate": 9,
+    "size": 0.028,
+    "color": "#e3c98f",
+    "rough": 0.5,
+    "gravity": 500,
+    "kill_z": 152,
+    "max": 20
+   },
+   {
+    "kind": "drip",
+    "at": [
+     -40.0,
+     0.0,
+     173.0
+    ],
+    "radius": 3,
+    "rate": 9,
+    "size": 0.028,
+    "color": "#5b5f66",
+    "rough": 0.5,
+    "gravity": 500,
+    "kill_z": 152,
+    "max": 20
+   },
+   {
+    "kind": "drip",
+    "at": [
+     -120.0,
+     0.0,
+     173.0
+    ],
+    "radius": 3,
+    "rate": 9,
+    "size": 0.028,
+    "color": "#f7f3e4",
+    "rough": 0.5,
+    "gravity": 500,
+    "kill_z": 152,
+    "max": 20
+   },
+   {
+    "kind": "drip",
+    "at": [
+     -200.0,
+     0.0,
+     173.0
+    ],
+    "radius": 3,
+    "rate": 9,
+    "size": 0.028,
+    "color": "#7a4a2a",
+    "rough": 0.5,
+    "gravity": 500,
+    "kill_z": 152,
+    "max": 20
+   },
+   {
+    "kind": "drip",
+    "at": [
+     -280.0,
+     0.0,
+     173.0
+    ],
+    "radius": 3,
+    "rate": 9,
+    "size": 0.028,
+    "color": "#c9a874",
+    "rough": 0.5,
+    "gravity": 500,
+    "kill_z": 152,
+    "max": 20
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Rattle",
+    "loop": true,
+    "at": [
+     -45.0,
+     0.0,
+     150.0
+    ],
+    "volume": 0.35,
+    "range": 1400
+   },
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     -380.0,
+     0.0,
+     120.0
+    ],
+    "volume": 0.18,
+    "pitch": 1.3,
+    "range": 1200
+   }
+  ]
+ },
+ "elevator": {
+  "period": 4.0,
+  "parts": [
+   {
+    "mesh": "SM_BucketElevator",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Pulley",
+    "at": [
+     0.0,
+     -14.0,
+     690.0
+    ],
+    "scale": 0.7,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -143
+    }
+   },
+   {
+    "mesh": "SM_Pulley",
+    "at": [
+     0.0,
+     -14.0,
+     120.0
+    ],
+    "scale": 0.7,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -143
+    }
+   }
+  ],
+  "flows": [
+   {
+    "mesh": "SM_ElevBucket",
+    "path": [
+     [
+      24.0,
+      0.0,
+      120.0
+     ],
+     [
+      24.0,
+      0.0,
+      690.0
+     ],
+     [
+      22.17,
+      0.0,
+      699.18
+     ],
+     [
+      16.97,
+      0.0,
+      706.97
+     ],
+     [
+      9.18,
+      0.0,
+      712.17
+     ],
+     [
+      0.0,
+      0.0,
+      714.0
+     ],
+     [
+      -9.18,
+      0.0,
+      712.17
+     ],
+     [
+      -16.97,
+      0.0,
+      706.97
+     ],
+     [
+      -22.17,
+      0.0,
+      699.18
+     ],
+     [
+      -24.0,
+      0.0,
+      690.0
+     ],
+     [
+      -24.0,
+      0.0,
+      120.0
+     ],
+     [
+      -22.17,
+      0.0,
+      110.82
+     ],
+     [
+      -16.97,
+      0.0,
+      103.03
+     ],
+     [
+      -9.18,
+      0.0,
+      97.83
+     ],
+     [
+      -0.0,
+      0.0,
+      96.0
+     ],
+     [
+      9.18,
+      0.0,
+      97.83
+     ],
+     [
+      16.97,
+      0.0,
+      103.03
+     ],
+     [
+      22.17,
+      0.0,
+      110.82
+     ]
+    ],
+    "loop": true,
+    "speed": 60,
+    "gap": 38,
+    "side": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "shadow": true,
+    "layers": [
+     {
+      "shape": "Sphere",
+      "size": [
+       13.0,
+       19.0,
+       7.0
+      ],
+      "color": "#c9a24a",
+      "offset": [
+       3.0,
+       0.0,
+       -9.0
+      ],
+      "from": 0,
+      "until": 575
+     }
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Rattle",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     400.0
+    ],
+    "volume": 0.3,
+    "pitch": 0.8,
+    "range": 1300
+   }
+  ]
+ },
+ "flaker": {
+  "period": 3.0,
+  "parts": [
+   {
+    "mesh": "SM_Flaker",
+    "collide": true
+   },
+   {
+    "mesh": "SM_FlakeRoller",
+    "at": [
+     -47.0,
+     0.0,
+     175.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 160
+    }
+   },
+   {
+    "mesh": "SM_FlakeRoller",
+    "at": [
+     47.0,
+     0.0,
+     175.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -160
+    }
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     -47.0,
+     -70.0,
+     175.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 160
+    }
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     47.0,
+     -70.0,
+     175.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -160,
+     "start": 11.25
+    }
+   },
+   {
+    "mesh": "SM_Pulley",
+    "at": [
+     47.0,
+     -88.0,
+     175.0
+    ],
+    "scale": 0.93,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -160
+    }
+   },
+   {
+    "mesh": "SM_Pulley",
+    "at": [
+     205.0,
+     -88.0,
+     70.0
+    ],
+    "scale": 0.5,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -300
+    }
+   }
+  ],
+  "flows": [
+   {
+    "shape": "Sphere",
+    "size": [
+     3.0,
+     2.4,
+     2.2
+    ],
+    "color": "#c9a24a",
+    "path": [
+     [
+      0.0,
+      0.0,
+      316.0
+     ],
+     [
+      0.0,
+      0.0,
+      222.0
+     ]
+    ],
+    "speed": 140,
+    "gap": 4,
+    "jitter": [
+     5.0,
+     30.0,
+     0.0
+    ],
+    "random_yaw": true
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     7.0,
+     6.0,
+     1.1
+    ],
+    "color": "#d8b45a",
+    "rough": 0.7,
+    "path": [
+     [
+      0.0,
+      0.0,
+      128.0
+     ],
+     [
+      0.0,
+      0.0,
+      96.0
+     ],
+     [
+      -70.0,
+      0.0,
+      86.0
+     ],
+     [
+      -160.0,
+      0.0,
+      71.0
+     ]
+    ],
+    "speed": 70,
+    "gap": 5,
+    "jitter": [
+     2.0,
+     30.0,
+     0.4
+    ],
+    "random_yaw": true,
+    "shrink": 12
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     180.0
+    ],
+    "volume": 0.35,
+    "pitch": 0.9,
+    "range": 1600
+   },
+   {
+    "name": "S_Rattle",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     200.0
+    ],
+    "volume": 0.2,
+    "pitch": 1.3,
+    "range": 900
+   }
+  ]
+ },
+ "incline": {
+  "period": 2.0,
+  "parts": [
+   {
+    "mesh": "SM_InclineConveyor",
+    "collide": true
+   }
+  ],
+  "flows": [
+   {
+    "shape": "Sphere",
+    "size": [
+     7.0,
+     6.0,
+     1.1
+    ],
+    "color": "#d8b45a",
+    "rough": 0.7,
+    "path": [
+     [
+      -5.88,
+      0.0,
+      75.68
+     ],
+     [
+      408.55,
+      0.0,
+      423.42
+     ]
+    ],
+    "speed": 55,
+    "gap": 5,
+    "jitter": [
+     0.0,
+     18.0,
+     0.0
+    ],
+    "random_yaw": true,
+    "grow": 10
+   },
+   {
+    "shape": "Cube",
+    "size": [
+     2.5,
+     56.0,
+     3.5
+    ],
+    "color": "#3a3f46",
+    "path": [
+     [
+      -0.77,
+      0.0,
+      78.92
+     ],
+     [
+      409.06,
+      0.0,
+      422.81
+     ]
+    ],
+    "speed": 55,
+    "gap": 45,
+    "align": true,
+    "side": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   }
+  ]
+ },
+ "cooker": {
+  "period": 6.0,
+  "parts": [
+   {
+    "mesh": "SM_Cooker",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     0.0,
+     0.0,
+     462.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     90.0
+    ],
+    "scale": 0.35,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 70
+    }
+   },
+   {
+    "mesh": "SM_Gauge",
+    "at": [
+     0.0,
+     -110.0,
+     228.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "mesh": "SM_GaugeNeedle",
+    "at": [
+     0.0,
+     -113.4,
+     228.0
+    ],
+    "rot": [
+     35.0,
+     0.0,
+     0.0
+    ],
+    "rock": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "angle": 18,
+     "hz": 0.11,
+     "jitter": 4
+    }
+   }
+  ],
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     -38.0,
+     48.0,
+     468.0
+    ],
+    "dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "speed": 60,
+    "spread": 12,
+    "rate": 2.5,
+    "life": 1.8,
+    "size": [
+     0.08,
+     0.38
+    ],
+    "color": "#f4f4f0"
+   },
+   {
+    "kind": "puff",
+    "at": [
+     36.0,
+     -52.0,
+     463.0
+    ],
+    "dir": [
+     0.2,
+     0.0,
+     1.0
+    ],
+    "speed": 120,
+    "spread": 18,
+    "rate": 18,
+    "life": 1.4,
+    "size": [
+     0.1,
+     0.45
+    ],
+    "color": "#f4f4f0",
+    "window": [
+     0.55,
+     0.68
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Hiss",
+    "t": 0.55,
+    "at": [
+     36.0,
+     -52.0,
+     460.0
+    ],
+    "volume": 0.35,
+    "range": 1600
+   },
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     300.0
+    ],
+    "volume": 0.2,
+    "pitch": 0.7,
+    "range": 1200
+   }
+  ]
+ },
+ "press": {
+  "period": 2.4,
+  "parts": [
+   {
+    "mesh": "SM_Expeller",
+    "collide": true
+   },
+   {
+    "mesh": "SM_PressScrew",
+    "at": [
+     -10.0,
+     0.0,
+     135.0
+    ],
+    "spin": {
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "rate": -240
+    }
+   },
+   {
+    "mesh": "SM_Pulley",
+    "at": [
+     215.0,
+     -66.0,
+     205.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -110
+    }
+   },
+   {
+    "mesh": "SM_Pulley",
+    "at": [
+     330.0,
+     -66.0,
+     70.0
+    ],
+    "scale": 0.42,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -265
+    }
+   },
+   {
+    "mesh": "SM_CakeCart",
+    "at": [
+     -290.0,
+     0.0,
+     0.0
+    ],
+    "collide": true
+   }
+  ],
+  "flows": [
+   {
+    "shape": "Cube",
+    "size": [
+     8.0,
+     6.0,
+     3.0
+    ],
+    "color": "#8a6a3a",
+    "path": [
+     [
+      -205.0,
+      0.0,
+      128.0
+     ],
+     [
+      -232.0,
+      0.0,
+      118.0
+     ],
+     [
+      -268.0,
+      0.0,
+      78.0
+     ],
+     [
+      -285.0,
+      0.0,
+      70.0
+     ]
+    ],
+    "speed": 34,
+    "gap": 13,
+    "tumble": 160,
+    "random_yaw": true,
+    "jitter": [
+     2.0,
+     8.0,
+     1.0
+    ],
+    "shrink": 8
+   }
+  ],
+  "fx": [
+   {
+    "kind": "drip",
+    "at": [
+     -125.0,
+     0.0,
+     98.0
+    ],
+    "radius": 6,
+    "rate": 2.2,
+    "size": 0.04,
+    "color": "#3b2614",
+    "rough": 0.15,
+    "kill_z": 74
+   },
+   {
+    "kind": "drip",
+    "at": [
+     -55.0,
+     0.0,
+     98.0
+    ],
+    "radius": 6,
+    "rate": 2.2,
+    "size": 0.04,
+    "color": "#3b2614",
+    "rough": 0.15,
+    "kill_z": 74
+   },
+   {
+    "kind": "drip",
+    "at": [
+     15.0,
+     0.0,
+     98.0
+    ],
+    "radius": 6,
+    "rate": 2.2,
+    "size": 0.04,
+    "color": "#3b2614",
+    "rough": 0.15,
+    "kill_z": 74
+   },
+   {
+    "kind": "drip",
+    "at": [
+     85.0,
+     0.0,
+     98.0
+    ],
+    "radius": 6,
+    "rate": 2.2,
+    "size": 0.04,
+    "color": "#3b2614",
+    "rough": 0.15,
+    "kill_z": 74
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     200.0,
+     0.0,
+     150.0
+    ],
+    "volume": 0.4,
+    "pitch": 0.8,
+    "range": 1800
+   },
+   {
+    "name": "S_Drip",
+    "t": 0.2,
+    "at": [
+     -40.0,
+     0.0,
+     80.0
+    ],
+    "volume": 0.18,
+    "range": 700
+   },
+   {
+    "name": "S_Drip",
+    "t": 0.65,
+    "at": [
+     60.0,
+     0.0,
+     80.0
+    ],
+    "volume": 0.15,
+    "pitch": 0.9,
+    "range": 700
+   }
+  ]
+ },
+ "extractor": {
+  "period": 8.0,
+  "parts": [
+   {
+    "mesh": "SM_Extractor",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     0.0,
+     0.0,
+     530.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     90.0
+    ],
+    "scale": 0.42,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 36
+    }
+   },
+   {
+    "shape": "Cube",
+    "size": [
+     10.0,
+     2.0,
+     130.0
+    ],
+    "at": [
+     -70.0,
+     -173.5,
+     230.0
+    ],
+    "color": "#9a6a2a",
+    "glow": 0.6,
+    "rough": 0.2
+   }
+  ],
+  "flows": [
+   {
+    "shape": "Sphere",
+    "size": 2.4,
+    "color": "#e0b878",
+    "glow": 0.6,
+    "path": [
+     [
+      -70.0,
+      -175.0,
+      170.0
+     ],
+     [
+      -70.0,
+      -175.0,
+      292.0
+     ]
+    ],
+    "speed": 22,
+    "gap": 16,
+    "jitter": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     -90.0,
+     60.0,
+     520.0
+    ],
+    "dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "speed": 140,
+    "spread": 16,
+    "rate": 20,
+    "life": 1.2,
+    "size": [
+     0.06,
+     0.3
+    ],
+    "color": "#e9f0f0",
+    "window": [
+     0.8,
+     0.88
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Hiss",
+    "t": 0.8,
+    "at": [
+     -90.0,
+     60.0,
+     500.0
+    ],
+    "volume": 0.3,
+    "pitch": 1.2,
+    "range": 1600
+   },
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     250.0
+    ],
+    "volume": 0.18,
+    "pitch": 0.55,
+    "range": 1400
+   }
+  ]
+ },
+ "toaster": {
+  "period": 7.0,
+  "parts": [
+   {
+    "mesh": "SM_Cooker",
+    "scale": 0.75,
+    "collide": true
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     0.0,
+     0.0,
+     347.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     90.0
+    ],
+    "scale": 0.27,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 60
+    }
+   }
+  ],
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     -28.5,
+     36.0,
+     352.0
+    ],
+    "dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "speed": 55,
+    "spread": 10,
+    "rate": 2,
+    "life": 1.6,
+    "size": [
+     0.06,
+     0.3
+    ],
+    "color": "#f4f4f0"
+   },
+   {
+    "kind": "puff",
+    "at": [
+     27.0,
+     -39.0,
+     348.0
+    ],
+    "dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "speed": 100,
+    "spread": 16,
+    "rate": 16,
+    "life": 1.3,
+    "size": [
+     0.08,
+     0.36
+    ],
+    "color": "#f4f4f0",
+    "window": [
+     0.3,
+     0.42
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Hiss",
+    "t": 0.3,
+    "at": [
+     27.0,
+     -39.0,
+     345.0
+    ],
+    "volume": 0.28,
+    "pitch": 0.9,
+    "range": 1400
+   }
+  ]
+ },
+ "crude": {
+  "period": 5.0,
+  "parts": [
+   {
+    "mesh": "SM_ProcessTank",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     0.0,
+     0.0,
+     356.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     90.0
+    ],
+    "scale": 0.3,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 50.0
+    }
+   },
+   {
+    "shape": "Cube",
+    "size": [
+     10.0,
+     2.0,
+     132.0
+    ],
+    "at": [
+     0.0,
+     -78.5,
+     190.0
+    ],
+    "color": "#3b2614",
+    "glow": 0.25,
+    "rough": 0.2
+   }
+  ],
+  "flows": [
+   {
+    "shape": "Sphere",
+    "size": 2.2,
+    "color": "#6a4a2a",
+    "glow": 0.45,
+    "path": [
+     [
+      0.0,
+      -80.0,
+      128.0
+     ],
+     [
+      0.0,
+      -80.0,
+      252.0
+     ]
+    ],
+    "speed": 18,
+    "gap": 19,
+    "jitter": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     330.0
+    ],
+    "volume": 0.12,
+    "pitch": 1.6,
+    "range": 900
+   }
+  ]
+ },
+ "degum": {
+  "period": 3.0,
+  "parts": [
+   {
+    "mesh": "SM_Separator",
+    "collide": true
+   },
+   {
+    "mesh": "SM_SepBowl",
+    "at": [
+     0.0,
+     0.0,
+     168.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "rate": 720
+    }
+   },
+   {
+    "mesh": "SM_Barrel",
+    "at": [
+     -125.0,
+     0.0,
+     0.0
+    ],
+    "collide": true
+   },
+   {
+    "mesh": "SM_Barrel",
+    "at": [
+     30.0,
+     120.0,
+     0.0
+    ],
+    "color": "#e8e3d0",
+    "rough": 0.5,
+    "collide": true
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     16.0,
+     16.0,
+     22.0
+    ],
+    "at": [
+     30.0,
+     120.0,
+     103.0
+    ],
+    "color": "#2e3c6e"
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     5.0,
+     5.0,
+     30.0
+    ],
+    "at": [
+     30.0,
+     120.0,
+     122.0
+    ],
+    "color": "#a9b4bd",
+    "rough": 0.3,
+    "move": {
+     "by": [
+      0.0,
+      0.0,
+      10.0
+     ],
+     "hz": 1.0
+    }
+   }
+  ],
+  "fx": [
+   {
+    "kind": "stream",
+    "at": [
+     -93.0,
+     0.0,
+     101.0
+    ],
+    "to": [
+     -118.0,
+     0.0,
+     92.0
+    ],
+    "width": 3.2,
+    "color": "#7a5a20",
+    "wobble": 0.25
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     170.0
+    ],
+    "volume": 0.3,
+    "pitch": 2.1,
+    "range": 1300
+   },
+   {
+    "name": "S_Chug",
+    "t": 0.0,
+    "at": [
+     30.0,
+     120.0,
+     120.0
+    ],
+    "volume": 0.1,
+    "pitch": 1.6,
+    "range": 700
+   },
+   {
+    "name": "S_Chug",
+    "t": 0.33,
+    "at": [
+     30.0,
+     120.0,
+     120.0
+    ],
+    "volume": 0.1,
+    "pitch": 1.6,
+    "range": 700
+   },
+   {
+    "name": "S_Chug",
+    "t": 0.66,
+    "at": [
+     30.0,
+     120.0,
+     120.0
+    ],
+    "volume": 0.1,
+    "pitch": 1.6,
+    "range": 700
+   }
+  ]
+ },
+ "bleach": {
+  "period": 5.0,
+  "parts": [
+   {
+    "mesh": "SM_ProcessTank",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     0.0,
+     0.0,
+     356.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     90.0
+    ],
+    "scale": 0.3,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 80
+    }
+   },
+   {
+    "shape": "Cube",
+    "size": [
+     10.0,
+     2.0,
+     132.0
+    ],
+    "at": [
+     0.0,
+     -78.5,
+     190.0
+    ],
+    "color": "#8f8a6a",
+    "glow": 0.35,
+    "rough": 0.2
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     18.0,
+     18.0,
+     26.0
+    ],
+    "at": [
+     -30.0,
+     35.0,
+     318.0
+    ],
+    "color": "#6c7882"
+   },
+   {
+    "shape": "Cone",
+    "size": [
+     80.0,
+     80.0,
+     66.0
+    ],
+    "at": [
+     -30.0,
+     35.0,
+     364.0
+    ],
+    "rot": [
+     180.0,
+     0.0,
+     0.0
+    ],
+    "color": "#9aa0a4",
+    "rough": 0.8
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     74.0,
+     74.0,
+     22.0
+    ],
+    "at": [
+     -30.0,
+     35.0,
+     398.0
+    ],
+    "color": "#b8bcbe",
+    "rough": 0.95
+   }
+  ],
+  "flows": [
+   {
+    "shape": "Sphere",
+    "size": 2.2,
+    "color": "#c9c3a0",
+    "glow": 0.55,
+    "path": [
+     [
+      0.0,
+      -80.0,
+      128.0
+     ],
+     [
+      0.0,
+      -80.0,
+      252.0
+     ]
+    ],
+    "speed": 18,
+    "gap": 19,
+    "jitter": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     330.0
+    ],
+    "volume": 0.12,
+    "pitch": 1.6,
+    "range": 900
+   }
+  ]
+ },
+ "filterpress": {
+  "period": 10.0,
+  "parts": [
+   {
+    "mesh": "SM_FilterPress",
+    "collide": true
+   },
+   {
+    "mesh": "SM_FilterPlate",
+    "at": [
+     130.0,
+     0.0,
+     140.0
+    ],
+    "repeat": {
+     "count": 10,
+     "step": [
+      -9.0,
+      0.0,
+      0.0
+     ],
+     "move": [
+      -21.0,
+      0.0,
+      0.0
+     ],
+     "delay": 0.012
+    },
+    "move": {
+     "by": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "window": [
+      0.45,
+      0.95
+     ],
+     "ease": [
+      0.3,
+      0.25
+     ]
+    }
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     9.0,
+     9.0,
+     70.0
+    ],
+    "at": [
+     170.0,
+     0.0,
+     140.0
+    ],
+    "rot": [
+     90.0,
+     0.0,
+     0.0
+    ],
+    "color": "#d9e0e6",
+    "rough": 0.2,
+    "move": {
+     "by": [
+      30.0,
+      0.0,
+      0.0
+     ],
+     "window": [
+      0.42,
+      0.97
+     ],
+     "ease": [
+      0.2,
+      0.2
+     ]
+    }
+   }
+  ],
+  "fx": [
+   {
+    "kind": "drip",
+    "shape": "Cube",
+    "at": [
+     100.0,
+     0.0,
+     120.0
+    ],
+    "radius": 14,
+    "burst": 3,
+    "size": [
+     0.12,
+     0.12
+    ],
+    "color": "#8d9296",
+    "rough": 0.9,
+    "life": 1.2,
+    "kill_z": 46,
+    "window": [
+     0.6,
+     0.66
+    ]
+   },
+   {
+    "kind": "drip",
+    "shape": "Cube",
+    "at": [
+     40.0,
+     0.0,
+     120.0
+    ],
+    "radius": 14,
+    "burst": 3,
+    "size": [
+     0.12,
+     0.12
+    ],
+    "color": "#8d9296",
+    "rough": 0.9,
+    "life": 1.2,
+    "kill_z": 46,
+    "window": [
+     0.64,
+     0.7
+    ]
+   },
+   {
+    "kind": "drip",
+    "shape": "Cube",
+    "at": [
+     -20.0,
+     0.0,
+     120.0
+    ],
+    "radius": 14,
+    "burst": 3,
+    "size": [
+     0.12,
+     0.12
+    ],
+    "color": "#8d9296",
+    "rough": 0.9,
+    "life": 1.2,
+    "kill_z": 46,
+    "window": [
+     0.68,
+     0.74
+    ]
+   },
+   {
+    "kind": "drip",
+    "shape": "Cube",
+    "at": [
+     -80.0,
+     0.0,
+     120.0
+    ],
+    "radius": 14,
+    "burst": 3,
+    "size": [
+     0.12,
+     0.12
+    ],
+    "color": "#8d9296",
+    "rough": 0.9,
+    "life": 1.2,
+    "kill_z": 46,
+    "window": [
+     0.72,
+     0.78
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Thunk",
+    "t": 0.45,
+    "at": [
+     150.0,
+     0.0,
+     140.0
+    ],
+    "volume": 0.35,
+    "pitch": 0.8,
+    "range": 1500
+   },
+   {
+    "name": "S_Thunk",
+    "t": 0.96,
+    "at": [
+     150.0,
+     0.0,
+     140.0
+    ],
+    "volume": 0.45,
+    "pitch": 0.7,
+    "range": 1500
+   },
+   {
+    "name": "S_Chug",
+    "t": 0.42,
+    "at": [
+     245.0,
+     0.0,
+     140.0
+    ],
+    "volume": 0.25,
+    "pitch": 0.6,
+    "range": 1200
+   }
+  ]
+ },
+ "deodorizer": {
+  "period": 5.0,
+  "parts": [
+   {
+    "mesh": "SM_Deodorizer",
+    "collide": true
+   },
+   {
+    "shape": "Cube",
+    "size": [
+     10.0,
+     2.0,
+     104.0
+    ],
+    "at": [
+     0.0,
+     -90.5,
+     145.0
+    ],
+    "color": "#f2c14e",
+    "glow": 0.9,
+    "rough": 0.2
+   },
+   {
+    "mesh": "SM_Gauge",
+    "at": [
+     0.0,
+     -90.0,
+     250.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "mesh": "SM_GaugeNeedle",
+    "at": [
+     0.0,
+     -93.4,
+     250.0
+    ],
+    "rot": [
+     105.0,
+     0.0,
+     0.0
+    ],
+    "rock": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "angle": 6,
+     "hz": 0.2,
+     "jitter": 4
+    }
+   }
+  ],
+  "flows": [
+   {
+    "shape": "Sphere",
+    "size": 2.0,
+    "color": "#fff1b8",
+    "glow": 1.0,
+    "path": [
+     [
+      0.0,
+      -92.0,
+      96.0
+     ],
+     [
+      0.0,
+      -92.0,
+      194.0
+     ]
+    ],
+    "speed": 30,
+    "gap": 14,
+    "jitter": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     150.0,
+     0.0,
+     862.0
+    ],
+    "dir": [
+     1.0,
+     0.0,
+     0.35
+    ],
+    "speed": 60,
+    "spread": 12,
+    "rate": 3,
+    "life": 1.8,
+    "size": [
+     0.1,
+     0.5
+    ],
+    "color": "#f4f4f0"
+   },
+   {
+    "kind": "puff",
+    "at": [
+     -128.0,
+     0.0,
+     174.0
+    ],
+    "dir": [
+     -0.4,
+     0.0,
+     1.0
+    ],
+    "speed": 80,
+    "spread": 14,
+    "rate": 14,
+    "life": 1.0,
+    "size": [
+     0.05,
+     0.25
+    ],
+    "color": "#f4f4f0",
+    "window": [
+     0.2,
+     0.3
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Hiss",
+    "t": 0.2,
+    "at": [
+     -128.0,
+     0.0,
+     170.0
+    ],
+    "volume": 0.25,
+    "pitch": 1.3,
+    "range": 1300
+   },
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     400.0
+    ],
+    "volume": 0.16,
+    "pitch": 0.5,
+    "range": 1200
+   }
+  ]
+ },
+ "vacpump": {
+  "period": 0.8,
+  "parts": [
+   {
+    "mesh": "SM_VacuumPump",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Flywheel",
+    "at": [
+     -65.0,
+     -52.0,
+     95.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": -450
+    }
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     7.0,
+     7.0,
+     64.0
+    ],
+    "at": [
+     4.0,
+     0.0,
+     95.0
+    ],
+    "rot": [
+     90.0,
+     0.0,
+     0.0
+    ],
+    "color": "#d9e0e6",
+    "rough": 0.2,
+    "move": {
+     "by": [
+      14.0,
+      0.0,
+      0.0
+     ],
+     "profile": "sine"
+    }
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Chug",
+    "t": 0.1,
+    "at": [
+     80.0,
+     0.0,
+     95.0
+    ],
+    "volume": 0.22,
+    "pitch": 0.9,
+    "range": 1300
+   }
+  ]
+ },
+ "bottler": {
+  "period": 2.0,
+  "parts": [
+   {
+    "mesh": "SM_ConveyorSeg",
+    "at": [
+     -100.0,
+     0.0,
+     0.0
+    ],
+    "collide": true
+   },
+   {
+    "mesh": "SM_ConveyorSeg",
+    "at": [
+     100.0,
+     0.0,
+     0.0
+    ],
+    "collide": true
+   },
+   {
+    "mesh": "SM_OilFiller",
+    "at": [
+     -95.0,
+     0.0,
+     0.0
+    ],
+    "collide": true
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     3.4,
+     3.4,
+     40.0
+    ],
+    "at": [
+     -95.0,
+     0.0,
+     190.0
+    ],
+    "color": "#d9e0e6",
+    "rough": 0.2,
+    "move": {
+     "by": [
+      0.0,
+      0.0,
+      -30.0
+     ],
+     "window": [
+      0.32,
+      0.96
+     ],
+     "ease": [
+      0.15,
+      0.15
+     ]
+    }
+   },
+   {
+    "mesh": "SM_Capper",
+    "at": [
+     -15.0,
+     0.0,
+     0.0
+    ],
+    "collide": true
+   },
+   {
+    "mesh": "SM_SeamerHead",
+    "at": [
+     -15.0,
+     0.0,
+     152.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "rate": 900,
+     "window": [
+      0.4,
+      0.9
+     ]
+    },
+    "move": {
+     "by": [
+      0.0,
+      0.0,
+      -28.0
+     ],
+     "window": [
+      0.34,
+      0.95
+     ],
+     "ease": [
+      0.2,
+      0.2
+     ]
+    }
+   },
+   {
+    "mesh": "SM_Labeler",
+    "at": [
+     65.0,
+     62.0,
+     0.0
+    ],
+    "collide": true
+   },
+   {
+    "mesh": "SM_LabelRoll",
+    "at": [
+     65.0,
+     62.0,
+     181.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "rate": 240,
+     "window": [
+      0.35,
+      0.9
+     ]
+    }
+   },
+   {
+    "shape": "Cube",
+    "size": [
+     84.0,
+     64.0,
+     62.0
+    ],
+    "at": [
+     238.0,
+     0.0,
+     31.0
+    ],
+    "color": "#6c7882",
+    "collide": true
+   },
+   {
+    "mesh": "SM_OilCase",
+    "at": [
+     238.0,
+     0.0,
+     62.0
+    ]
+   }
+  ],
+  "flows": [
+   {
+    "mesh": "SM_OilBottle",
+    "path": [
+     [
+      -215.0,
+      0.0,
+      90.0
+     ],
+     [
+      205.0,
+      0.0,
+      90.0
+     ],
+     [
+      232.0,
+      0.0,
+      82.0
+     ],
+     [
+      238.0,
+      0.0,
+      66.0
+     ]
+    ],
+    "step": {
+     "pitch": 40.0,
+     "window": [
+      0.0,
+      0.3
+     ]
+    },
+    "gap": 40.0,
+    "grow": 14,
+    "shrink": 14,
+    "shadow": true,
+    "layers": [
+     {
+      "mesh": "SM_OilFill",
+      "from": 121.0
+     },
+     {
+      "mesh": "SM_BottleCap",
+      "from": 201.0
+     },
+     {
+      "mesh": "SM_BottleLabel",
+      "from": 281.0
+     }
+    ]
+   }
+  ],
+  "fx": [
+   {
+    "kind": "stream",
+    "at": [
+     -95.0,
+     0.0,
+     140.0
+    ],
+    "to": [
+     -95.0,
+     0.0,
+     120.0
+    ],
+    "width": 2.2,
+    "color": "#f2c14e",
+    "glow": 0.4,
+    "window": [
+     0.48,
+     0.86
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Pour",
+    "t": 0.48,
+    "at": [
+     -95.0,
+     0.0,
+     120.0
+    ],
+    "volume": 0.12,
+    "pitch": 1.8,
+    "range": 900
+   },
+   {
+    "name": "S_Clank",
+    "t": 0.62,
+    "at": [
+     -15.0,
+     0.0,
+     130.0
+    ],
+    "volume": 0.14,
+    "pitch": 1.7,
+    "range": 900
+   },
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     90.0
+    ],
+    "volume": 0.12,
+    "pitch": 1.4,
+    "range": 900
+   }
+  ]
+ },
+ "leak": {
+  "period": 9.0,
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "dir": [
+     0.0,
+     -0.3,
+     -1.0
+    ],
+    "speed": 90,
+    "spread": 20,
+    "rate": 24,
+    "life": 1.1,
+    "size": [
+     0.06,
+     0.32
+    ],
+    "color": "#f4f4f0",
+    "window": [
+     0.1,
+     0.2
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Hiss",
+    "t": 0.1,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "volume": 0.2,
+    "pitch": 1.4,
+    "range": 1400
+   }
+  ]
+ }
+}

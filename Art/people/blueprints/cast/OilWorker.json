@@ -1,0 +1,27 @@
+{
+  "_about": "Sal Grease, the refinery's night operator: big and slow, orange coveralls, a yellow hard hat, black work gloves, a walrus moustache. True form: a cyclops.",
+  "extends": "base/worker",
+  "name": "OilWorker",
+  "skin": "#d9a07c",
+  "build": { "height_cm": 176, "belly": 1.35, "chest": 1.12, "limb": 1.18, "arm_spread": 7, "leg_spread": 8 },
+  "head": {
+    "shape": "block",
+    "w": 30.0,
+    "h": 36.0,
+    "hair": { "style": "short", "color": "#2a201a" },
+    "hat": { "style": "hardhat", "color": "#ffc935" },
+    "facial": { "style": "walrus", "color": "#2a201a" },
+    "brows": { "color": "#2a201a", "angle": 6, "thick": 1.7 },
+    "nose": { "type": "potato", "size": 5.4 },
+    "mouth": { "smile": 0.1 },
+    "eyes": { "lid": 0.85 }
+  },
+  "outfit": {
+    "top": { "type": "coveralls", "color": "#e8833a", "sleeves": "long" },
+    "bottoms": { "type": "pants", "color": "#e8833a" },
+    "shoes": { "type": "shoe", "color": "#4a3628", "sole": "#2a2a2e" },
+    "gloves": "#2a2a30",
+    "apron": null
+  },
+  "alien": { "species": "cyclops", "skin": "#f0a64a", "belly": "#8a4a1a", "glow": "#8bea3c", "iris": "#4cc9f0" }
+}

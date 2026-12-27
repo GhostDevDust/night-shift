@@ -101,6 +101,10 @@ public:
 	int32 Unread() const;
 
 	UPROPERTY() TArray<FNSPhoto> Photos;
+	/** The level's music (Dec 24, music-lab: Art/music, imported as M_*): Graveyard Shift in the plant, Lights Out on
+	 *  the jobs, swelling as the guards grow suspicious. */
+	UPROPERTY() TObjectPtr<class UAudioComponent> Music;
+	float MusicVol = 0.f;
 	TArray<FNSPost> Posts;
 	int32 Followers = 0;
 	float FollowerAccum = 0.f;
@@ -135,5 +139,12 @@ public:
 	FString WatchText;                // "HE'S LOOKING BACK" while he checks behind him (empty: he isn't)
 	TArray<FString> CaseFile;         // the evidence the job wants: "[x] the handoff" lines
 	float ZoomAmt = 0.f;              // looking through the lens (ANSCharacter)
+	// --- a chase (ANSChase writes these every frame while one runs)
+	FString ChaseText;                // "RUN!", "HIDE!  6", "SEARCHING FOR YOU..." (empty: no chase)
+	FLinearColor ChaseColor = FLinearColor::White;
+	FString ChaseObjective;           // replaces the objective while it runs
+	float ChaseHeat = 0.f;            // 0..1 how close they are (the eye meter, the music)
+	// --- the map (M): big or small
+	bool bBigMap = false;
 	float EndT = -1.f;
 };

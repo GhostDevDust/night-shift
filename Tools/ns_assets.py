@@ -351,6 +351,25 @@ def import_textures():
 
 
 # ---------------------------------------------------------------------------------------------- decals + grime
+def plastic_master():
+    """M_Plastic: see-through tinted plastic (the strip curtains in the refinery's and the lab's doorways): Color,
+    Opacity, Roughness. Translucent, lit per pixel, no depth (so the ink outline leaves it alone)."""
+    m = _fresh("M_Plastic", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    m.set_editor_property("two_sided", True)
+    col = _param(m, unreal.MaterialExpressionVectorParameter, "Color", unreal.LinearColor(0.6, 0.75, 0.8, 1), -600, 0)
+    op = _param(m, unreal.MaterialExpressionScalarParameter, "Opacity", 0.35, -600, 200)
+    rough = _param(m, unreal.MaterialExpressionScalarParameter, "Roughness", 0.2, -600, 350)
+    mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(m)
+    eas.save_loaded_asset(m)
+    unreal.log_warning("plastic built")
+    return m
+
+
 def decal_master():
     """M_Decal (deferred decal, translucent): Tex, Opacity, Tint, Roughness. Created once; edited in place after."""
     path = MAT_DIR + "/M_Decal"

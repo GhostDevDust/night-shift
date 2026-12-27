@@ -14,7 +14,9 @@ http://localhost:8093. See `web/README.md`.
 
 | Key | Does |
 |---|---|
-| WASD / mouse | walk / look (Shift sprints, Space jumps) |
+| WASD / mouse | walk / look (Space jumps) |
+| Shift (hold) | sprint: about six seconds of stamina, then you're winded (controller: click L3) |
+| M | the map: a hand-drawn page, red X = where to go, yellow circle = you (tap: hold it up, tap again to put it away) |
 | E | interact (laptop, pick things up, the painting = quest board) |
 | Left mouse | hold to mop a mess · snap a photo with the Polaroid |
 | 1 / 2 / 3 / 4 | mop (or Mop-Driver) / Polaroid / Tape Light / empty hands |
@@ -68,6 +70,28 @@ dropped in a crater at four. Get the three photos in the case file through the l
 manhole. **`docs/STREET.md`** has the rules, the case file and the building blocks (the route is data:
 `Data/jobs/tail.json`).
 
+## The plant's new wings: the refinery and the flavour lab (Dec 26)
+Two rooms off the plant floor, full of working machinery, each a process you can walk from start to finish
+(**`docs/MACHINES.md`** has the tour and how they're made):
+- **The seed oil refinery**, through the strip curtain in the west wall (follow the walkway): nine numbered steps round
+  the room. Eight seed bins (canola, corn, cottonseed, soybean, sunflower, safflower, grapeseed, rice bran: "TODAY'S
+  BLEND: whatever's cheapest") feed a screw and a bucket elevator; geared rollers flake the seeds; a stack cooker
+  steams them; a screw press squeezes out the crude oil (the press cake goes back to the cows); hexane gets the rest;
+  then degum (lye, a spinning separator, soapstock), bleach (clay, a filter press whose plates open one by one),
+  deodorize (240 C, a vacuum pump with a flywheel) and bottle (fill, cap, label, case: Heart Smart(TM), cholesterol
+  free, it never had any). Colour-coded pipes with glowing sight glasses show the oil turning from black to gold, and
+  a gold pipe carries it out across the hall into the meat pipe over the filling line.
+- **The Natural Flavors lab**, through the strip curtain in the north wall by the flavour doser: a spray dryer
+  filling sacks of flavour powder (and a pneumatic tube out through the wall to the doser on the line), a copper still,
+  a rotary evaporator and a centrifuge, the flavour library (NATURAL STRAWBERRY FLAVOR: contains no strawberries...),
+  Dr. Feld and Doreen, and **Natural Flavor #9** in its railed-off corner. Overhear the techs, photograph #9's cabinet:
+  the lens shows what's really in there (questline `Data/quests/flavor9.json`; pass the photo to the Underground).
+
+Machines are `NSMachine` actors put together from data (`Data/machines/*.json`, written by `Tools/make_machines.py`;
+`ns.Machines reload` re-reads them while the game runs); their meshes are `Tools/factory_meshes.py`
+(`python Tools/preview_factory.py` builds them and renders previews), the rooms and pipes `Tools/build_wings.py`, the
+signs `Tools/make_factory_art.py`, the machine sounds `Tools/make_machine_sounds.py`.
+
 ## The tunnels
 Every sewer grate is a stop on the Underground's tunnels: crouch at one, **Take the tunnels... [T]**, and come up at
 any grate you've been to, in the plant or the bank. Everything you've got comes with you (`docs/QUESTS.md`).
@@ -80,6 +104,39 @@ Recipes use up items and can need a tool you already own (laptop: Craft). Crafte
   back off). Anyone who can see it walks over to look ("Who left a light on?") - a distraction for later stealth.
 - **Polaroid** = Busted Polaroid + Duct Tape (story). **Tinfoil Hat** = Tinfoil + Duct Tape (for fun).
 The duct tape roll in the closet has 3 uses. Recipes live in `UNSStory::OnWorldBeginPlay`.
+
+## Dec 24: the janitor as the disguise, heat, music
+- **Look busy:** in the restricted wing, hold LMB with the mop out and mop the floor (you walk slowly). A guard some
+  way off (over about 3 m) takes you for the night cleaner ("Oh. The cleaner."): he glances ("?") but it goes no
+  further. Up close it doesn't help, and if he'd already spotted you sneaking, mopping won't undo it.
+- **Running is loud:** sprinting in the restricted wing within about 7 m of a guard makes him turn and look.
+- **Heat (0-5):** being caught or made, and posting what the lens sees, raise it; a job done clean lowers it. Each
+  point makes guards notice you about 12% quicker. Shown on the end cards; a toast when it changes. Kept across the
+  nights of a session (like everything else: nothing is saved to disk yet).
+- **Caught with the photo:** they really take it now (the print goes blank, "Confiscated.").
+- **The Tinfoil Hat** does something now: with it you hear conversations from much further off.
+- **The duct tape roll** has four uses (four recipes need it).
+- **The alert sound** (S_Boop: caught, "Who's there?!", "HE MADE YOU") was never generated, so those moments were
+  silent; it is now (`Tools/make_sounds.py alert`).
+- **Music** (music-lab, `Art/music`, imported as `M_GraveyardShift` and `M_LightsOut` by `Tools/assets.ps1 sounds`):
+  Graveyard Shift in the plant, Lights Out on the jobs, swelling as the guards grow suspicious (`UNSStory::Tick`).
+- Test: `ns.Sus [label]` logs each guard's suspicion, whether you look busy, and the heat.
+- Not done yet: saves to disk, a main menu and settings in the Unreal build; the web port doesn't have these changes.
+
+## Dec 27: running, chases, the map, the bank's east wing
+**`docs/CHASES.md`** has all of it.
+- **Sprint with stamina** (Shift, or click L3): faster than before, about six seconds of it, a wider view and a
+  running bob; empty, you're winded and puffing until it's back to 40%.
+- **Chases** (`NSChase`): photograph Plimpton and his executives come for the camera (lose them, hide in a locker:
+  six round the plant now); the bank's counting room (HIDE! Hale's coming for the night count); the bank's lockdown
+  after the Chairman's photo (alarm, red beacons, the STAFF ONLY door locked, every guard hunting you: out through
+  duct A or the new drain in the loading dock); Main Street after the third photo (run for the alley's manhole).
+  Caught: it starts over from where it began; you keep the photos.
+- **The map**: a page from the janitor's notebook, sketched in ballpoint from each level's real walls, in the corner
+  (M to hold it up). Red X: where you want to go. Yellow circle: you. `Tools/maps.ps1` redraws them.
+- **The bank's east wing** (`docs/BANK.md`): the counting room with a money press (the lens shows what's printed
+  on the bills: a new questline, `Data/quests/press.json`), the guards' break room (Hale), the loading dock with an
+  armoured truck, a roll-up door and the Underground's second drain (a tunnel stop too).
 
 ## How it's built
 - **Engine:** Unreal 5.8, C++ gameplay (`Source/NightShift`), tuned for a GTX 970 (no Lumen/Nanite/VSM).
@@ -112,6 +169,7 @@ The duct tape roll in the closet has 3 uses. Recipes live in `UNSStory::OnWorldB
 | `NSGrate` | sewer grates and the Underground's eyes; crouch and pass things down |
 | `NSStealth` | stealth jobs: restricted/duct zones, hiding lockers, vents, the mission (caught, objectives, end card) |
 | `NSTail` | tailing someone (night three): the route from Data/jobs, being made or losing him, blend-in spots, manhole ladders |
+| `NSMachine` | machines from data (the refinery and the lab): parts that spin, slide, rock, pulse; things riding paths; steam, drips, pours; cycle-timed sounds. Also `NSStripCurtain` |
 
 ## Test commands (console or `-ExecCmds`)
 `ns.Stage n`, `ns.Give Item`, `ns.Equip 0|1|2`, `ns.Laptop 0-3|close`, `ns.Photo`, `ns.Post`, `ns.Boss [dist]`,

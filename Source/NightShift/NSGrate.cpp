@@ -10,7 +10,6 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 
-static void NoCollide(UPrimitiveComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 
 ANSGrate::ANSGrate()
 {

@@ -1,0 +1,31 @@
+{
+  "id": "press",
+  "title": "The Night Count",
+  "solved": "Unity Credit: backed by nothing at all.",
+  "objectives": [
+    { "until": "press_photo", "text": "The money press in the bank's counting room: get it through the lens" }
+  ],
+  "conversations": [],
+  "cards": [
+    {
+      "id": "press_photo",
+      "kind": "photo",
+      "text": "the money press",
+      "found": "Those aren't presidents on the bills.",
+      "detail": "The press in Unity Savings & Loan's counting room runs all night. To the eye, fresh twenties. Through the lens: no eagle, no 'In God We Trust', just a ring of their writing round a face with too many eyes. Hale counts it every night like it's real money.",
+      "learn": { "photo": "photo:press", "range": 900 },
+      "tilt": 4
+    },
+    {
+      "id": "press_fake",
+      "kind": "note",
+      "paper": "white",
+      "ink": "red",
+      "text": "they PRINT it. who's paying who??",
+      "detail": "Whatever they're printing in the counting room, it goes out in the armoured truck every night. (Show the Underground.)",
+      "learn": { "after": "press_photo" },
+      "links": ["press_photo"],
+      "tilt": -6
+    }
+  ]
+}

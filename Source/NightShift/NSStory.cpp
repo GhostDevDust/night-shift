@@ -5,6 +5,9 @@
 #include "NSCarry.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
+#include "Components/AudioComponent.h"
+#include "NSPlant.h"
+#include "EngineUtils.h"
 
 UNSStory* UNSStory::Get(const UObject* WorldContext)
 {
@@ -15,6 +18,11 @@ UNSStory* UNSStory::Get(const UObject* WorldContext)
 void UNSStory::OnWorldBeginPlay(UWorld& World)
 {
 	Super::OnWorldBeginPlay(World);
+	{
+		const FString Map = UNSCarry::MapOf(&World);
+		const TCHAR* Track = Map.Contains(TEXT("Lvl_Bank")) || Map.Contains(TEXT("Lvl_Street")) ? TEXT("M_LightsOut") : Map.Contains(TEXT("Lvl_Plant")) ? TEXT("M_GraveyardShift") : nullptr;
+		if (Track) if (USoundBase* Snd = NS::Sound(Track)) { Music = UGameplayStatics::SpawnSound2D(&World, Snd, 0.01f, 1.f, 0.f, nullptr, false, false); MusicVol = 0.f; }
+	}
 	Recipes.Add({ TEXT("Polaroid"), ENSTool::Polaroid, { TEXT("BustedPolaroid"), TEXT("DuctTape") },
 		TEXT("Tape the cracked case shut. The lens still works... and it sees more than it should.") });
 	Recipes.Add({ TEXT("MopDriver"), ENSTool::MopDriver, { TEXT("Screwdriver"), TEXT("DuctTape") },
@@ -46,6 +54,15 @@ void UNSStory::Tick(float Dt)
 		if (Toasts[i].Time <= 0.f) Toasts.RemoveAt(i);
 	}
 	FlashT = FMath::Max(0.f, FlashT - Dt);
+	if (Music) // the music: a fade in, then louder the more suspicious the nearest guard is
+	{
+		float Tension = 0.f;
+		for (TActorIterator<ANSSupervisor> It(GetWorld()); It; ++It) if (It->bGuard) Tension = FMath::Max(Tension, It->Suspicion);
+		Tension = FMath::Max(Tension, ChaseHeat);
+		const float Want = 0.32f + 0.4f * Tension;
+		MusicVol = FMath::FInterpTo(MusicVol, Want, Dt, 1.5f);
+		Music->SetVolumeMultiplier(FMath::Max(0.01f, MusicVol));
+	}
 	if (ShowPhotoT > 0.f) { ShowPhotoT -= Dt; if (ShowPhotoT <= 0.f) ShowPhoto = -1; }
 
 	// the underground grows while there are posts out there
@@ -93,6 +110,7 @@ void UNSStory::SetStage(ENSStage S)
 
 FText UNSStory::ObjectiveText() const
 {
+	if (!ChaseObjective.IsEmpty()) return FText::FromString(ChaseObjective);
 	if (!MissionObjective.IsEmpty()) return FText::FromString(MissionObjective);
 	switch (Stage)
 	{
@@ -246,6 +264,7 @@ void UNSStory::Post(int32 Photo, const FString& Caption)
 	if (Photos[Photo].bAlien)
 	{
 		FollowerAccum += 3.f;
+		UNSCarry::AddHeat(this, 1, this); // (the truth gets out, and they notice who's putting it there)
 		if (Stage == ENSStage::PostIt) SetStage(ENSStage::Done);
 	}
 	Toast(TEXT("Posted to The Underground"), FLinearColor(.6f, 1.f, .6f));

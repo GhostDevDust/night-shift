@@ -60,17 +60,21 @@ def make(mesh_fn, image_fn):
         return decal(name, (x, y, 2), (-90, yaw, 0), (30, w / 2, h / 2))
 
     # ---------------------------------------------------------------- baseboards + grime along every wall
-    doors = ((735, 865), (1590, 1720))          # the closet door and the restroom door (build_plant RX_DOOR)
+    import build_wings
+    # the closet door, the restroom door (build_plant RX_DOOR) and the flavour lab's doorway; the refinery's is in W
+    doors = ((735, 865), (1590, 1720), build_wings.L_DOOR[:2])
+    wdoor = build_wings.O_DOOR[:2]
     near_door = lambda a, m: any(d0 - m < a < d1 + m for (d0, d1) in doors)
+    near_wdoor = lambda a, m: wdoor[0] - m < a < wdoor[1] + m
     for wall, (a0, a1) in (("N", (HX0, HX1)), ("S", (HX0, HX1)), ("W", (HY0, HY1)), ("E", (HY0, HY1))):
         a = a0 + 100
         while a < a1 - 50:
-            if not (wall == "N" and near_door(a, 100)):
+            if not (wall == "N" and near_door(a, 100)) and not (wall == "W" and near_wdoor(a, 100)):
                 on_wall("SM_Baseboard", wall, a, 0)
             a += 200
         a = a0 + 200
         while a < a1 - 100:
-            if not (wall == "N" and near_door(a, 150)) and not (wall == "E" and 560 < a < 1000):   # (the conveyor port)
+            if not (wall == "N" and near_door(a, 150)) and not (wall == "E" and 560 < a < 1000) and                     not (wall == "W" and near_wdoor(a, 220)):   # (the conveyor port, the refinery's doorway)
                 wall_decal("Grime", wall, a + random.uniform(-40, 40), 40 + random.uniform(-6, 10),
                            random.uniform(340, 460), random.uniform(70, 110), roll=0)
             a += random.uniform(330, 420)
@@ -120,7 +124,7 @@ def make(mesh_fn, image_fn):
     sign("T_SignCustodian", "N", 800, 252, 42, 12, glow=0.05)
     sign("T_SignWashHands", "N", 600, 160, 34, 46)
     sign("T_SignHairnets", "N", 1150, 175, 40, 52)
-    sign("T_SignNoSmoking", "N", 3150, 300, 40, 52)
+    sign("T_SignNoSmoking", "N", 2850, 300, 40, 52)
     sign("T_SignQuota", "N", 3600, 330, 120, 50)
     sign("T_SignHappyViolations", "W", -700, 300, 90, 60)
     sign("T_SignMachinery", "S", 3250, 320, 110, 48)
@@ -139,7 +143,7 @@ def make(mesh_fn, image_fn):
             wall_decal("StainDrip", "S", a + random.uniform(60, 300), 700, random.uniform(60, 100), random.uniform(160, 260))
     for a in (1300, 2450, 3550):                           # drips under the wall pipes
         wall_decal("StainDrip", "N", a, 960, 70, 200)
-    for (wall, a, z) in (("N", 700, 90), ("N", 1000, 70), ("N", 2400, 60), ("W", 200, 80), ("E", 300, 70), ("S", 3500, 60)):
+    for (wall, a, z) in (("N", 700, 90), ("N", 1000, 70), ("N", 2400, 60), ("W", 700, 80), ("E", 300, 70), ("S", 3500, 60)):
         wall_decal("Scuff", wall, a, z, 140, 60)
     wall_decal("StainSplotch", "E", -300, 120, 120, 120)
 
@@ -178,9 +182,12 @@ def seams(span_fn):
     for x in range(300, HX1, 300):
         for (y0, y1) in ((HY1 - 16.5, HY1 - 14.5), (HY0 + 14.5, HY0 + 16.5)):
             span_fn(x - 1.5, x + 1.5, y0, y1, 248, 1500, col, "Dressing/Seams", "Seam", rough=0.9)
+    import build_wings
+    d0, d1, dh = build_wings.O_DOOR
     for y in range(HY0 + 300, HY1, 300):
         for (x0, x1) in ((HX0 + 14.5, HX0 + 16.5), (HX1 - 16.5, HX1 - 14.5)):
-            span_fn(x0, x1, y - 1.5, y + 1.5, 248, 1500, col, "Dressing/Seams", "Seam", rough=0.9)
+            z0 = dh + 80 if (x0 < HX0 + 20 and d0 - 40 < y < d1 + 40) else 248     # (over the refinery's doorway)
+            span_fn(x0, x1, y - 1.5, y + 1.5, z0, 1500, col, "Dressing/Seams", "Seam", rough=0.9)
     span_fn(HX0, HX1, HY1 - 17, HY1 - 14, 798, 803, col, "Dressing/Seams", "Seam", rough=0.9)
     span_fn(HX0 + 14, HX0 + 17, HY0, HY1, 798, 803, col, "Dressing/Seams", "Seam", rough=0.9)
     span_fn(HX1 - 17, HX1 - 14, HY0, HY1, 798, 803, col, "Dressing/Seams", "Seam", rough=0.9)

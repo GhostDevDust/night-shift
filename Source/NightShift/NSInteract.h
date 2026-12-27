@@ -82,6 +82,8 @@ public:
 	virtual void OnConstruction(const FTransform& T) override;
 	virtual void BeginPlay() override { Super::BeginPlay(); OnConstruction(GetActorTransform()); }
 	virtual void Tick(float Dt) override;
+	/** Locked (a lockdown): it won't open for the janitor. People still have keys. */
+	bool bLocked = false;
 private:
 	float Open = 0.f;
 };

@@ -1,4 +1,5 @@
 #include "NSCarry.h"
+#include "NSStory.h"
 #include "NSInteract.h"
 #include "NSPlant.h"
 #include "NSQuests.h"
@@ -182,4 +183,15 @@ void UNSCarry::RestoreWorld(UWorld* W) const
 		}
 	}
 	for (AActor* A : Kill) A->Destroy();
+}
+
+void UNSCarry::AddHeat(const UObject* Ctx, int32 D, UNSStory* Say)
+{
+	UNSCarry* C = Get(Ctx);
+	if (!C) return;
+	const int32 Was = C->Heat;
+	C->Heat = FMath::Clamp(C->Heat + D, 0, 5);
+	if (!Say || C->Heat == Was) return;
+	if (C->Heat > Was) Say->Toast(FString::Printf(TEXT("Heat %d/5: they're watching closer."), C->Heat), FLinearColor(1.f, .55f, .35f), 4.f);
+	else Say->Toast(FString::Printf(TEXT("Heat %d/5: they're losing interest."), C->Heat), FLinearColor(.6f, .9f, 1.f), 4.f);
 }

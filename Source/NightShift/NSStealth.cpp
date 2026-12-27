@@ -1,4 +1,6 @@
 #include "NSStealth.h"
+#include "NSChase.h"
+#include "NSGrate.h"
 #include "NSAssets.h"
 #include "NSCharacter.h"
 #include "NSPlant.h"
@@ -13,7 +15,6 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 
-static void NoCollide(UPrimitiveComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
 
 // ============================================================================================ zone
 ANSZone::ANSZone()
@@ -356,12 +357,14 @@ void ANSMission::SetStep(ENSMissionStep S)
 	case ENSMissionStep::Escape:
 		St->Toast(TEXT("GOT HIM. Now get back to the janitor's closet. Don't get caught with it."), FLinearColor(.7f, 1.f, .6f), 6.f);
 		NS::Play2D(this, TEXT("S_Sparkle"), 0.6f, 1.1f);
+		if (!EscapeChase.IsEmpty()) ANSChase::Start(this, EscapeChase);
 		break;
 	case ENSMissionStep::Done:
 	{
 		St->EndTitle = Title + TEXT(": DONE");
-		St->EndLine = FString::Printf(TEXT("%s, on film.   Caught %d time%s   ·   %d:%02d"), *BossName, TimesCaught, TimesCaught == 1 ? TEXT("") : TEXT("s"),
-			FMath::FloorToInt(Elapsed) / 60, FMath::FloorToInt(Elapsed) % 60);
+		if (TimesCaught == 0) UNSCarry::AddHeat(this, -1); // (a clean job: they lose interest a little)
+		St->EndLine = FString::Printf(TEXT("%s, on film.   Caught %d time%s   ·   %d:%02d   ·   Heat %d/5"), *BossName, TimesCaught, TimesCaught == 1 ? TEXT("") : TEXT("s"),
+			FMath::FloorToInt(Elapsed) / 60, FMath::FloorToInt(Elapsed) % 60, UNSCarry::HeatOf(this));
 		St->EndT = 0.f;
 		St->FollowerAccum += 25.f;
 		NS::Play2D(this, TEXT("S_Sparkle"), 0.7f, 0.9f);
@@ -371,13 +374,53 @@ void ANSMission::SetStep(ENSMissionStep S)
 	}
 }
 
+bool ANSMission::MapTarget(const FVector& From, FVector& Out) const
+{
+	auto Nearest = [&](TFunctionRef<bool(AActor*)> Pred) -> bool {
+		float Best = FLT_MAX;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (!Pred(*It)) continue;
+			const float D = FVector::Dist2D(From, It->GetActorLocation());
+			if (D < Best) { Best = D; Out = It->GetActorLocation(); }
+		}
+		return Best < FLT_MAX;
+	};
+	switch (Step)
+	{
+	case ENSMissionStep::Briefing: return Nearest([](AActor* A) { return A->IsA<ANSGrate>(); });
+	case ENSMissionStep::GetIn:
+		return Nearest([](AActor* A) { const ANSSupervisor* P = Cast<ANSSupervisor>(A); return P && P->bBoss; });
+	case ENSMissionStep::Escape:
+	{
+		Out = Checkpoint;
+		float Best = FVector::Dist2D(From, Checkpoint);
+		for (const FVector& E : ExtraExits) if (FVector::Dist2D(From, E) < Best) { Best = FVector::Dist2D(From, E); Out = E; }
+		return true;
+	}
+	default: return false;
+	}
+}
+
+void ANSMission::OnChaseDone(ANSChase* C, bool bSafe)
+{
+	// out through one of the other exits (the bank's loading-dock drain): the Underground pull you down
+	if (!bSafe || !C || !C->bGotAway || Step != ENSMissionStep::Escape) return;
+	if (UNSStory* S = UNSStory::Get(this))
+	{
+		S->Toast(TEXT("Hands come up through the grate. \"Down here! QUICK!\" ...the lid clangs shut over you."), FLinearColor(.6f, 1.f, .6f), 6.f);
+	}
+	if (ANSCharacter* J = Cast<ANSCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) { J->Crouch(); J->bInputLocked = true; }
+	SetStep(ENSMissionStep::Done);
+}
+
 FString ANSMission::Objective() const
 {
 	switch (Step)
 	{
 	case ENSMissionStep::Briefing: return TEXT("Talk to the eyes in the drain grate (E)");
 	case ENSMissionStep::GetIn: return FString::Printf(TEXT("Sneak into the STAFF ONLY wing and photograph %s"), *BossName);
-	case ENSMissionStep::Escape: return TEXT("Get back to the janitor's closet without being caught");
+	case ENSMissionStep::Escape: return ExtraExits.Num() > 0 ? TEXT("Get out: back to the janitor's closet, or the drain in the loading dock") : TEXT("Get back to the janitor's closet without being caught");
 	default: return TEXT("The Underground has his picture.");
 	}
 }
@@ -388,6 +431,7 @@ void ANSMission::Caught(ANSSupervisor* By)
 	CaughtT = 0.f;
 	CaughtBy = By;
 	++TimesCaught;
+	UNSCarry::AddHeat(this, 1, UNSStory::Get(this));
 	if (By) By->Say(CaughtLine(), 3.f);
 	NS::Play2D(this, TEXT("S_Boop"), 0.8f, 0.6f);
 	if (ANSCharacter* J = Cast<ANSCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) J->bInputLocked = true;
@@ -411,6 +455,12 @@ void ANSMission::SendBack()
 		if (bHavePhoto)
 		{
 			bHavePhoto = false;
+			if (S->Photos.IsValidIndex(JobPhoto)) // they really take it: the print's gone
+			{
+				FNSPhoto& Ph = S->Photos[JobPhoto];
+				Ph.Image = nullptr; Ph.bAlien = false; Ph.Caption = TEXT("Confiscated.");
+			}
+			JobPhoto = -1;
 			SetStep(ENSMissionStep::GetIn);
 			S->Toast(TEXT("They took the photo. \"No cameras past the lobby, custodian.\""), FLinearColor(1.f, .5f, .4f), 6.f);
 		}
@@ -446,6 +496,7 @@ void ANSMission::OnBossPhoto()
 {
 	if (Step != ENSMissionStep::GetIn && Step != ENSMissionStep::Briefing) return;
 	bHavePhoto = true;
+	if (UNSStory* S = UNSStory::Get(this)) JobPhoto = S->Photos.Num() - 1;
 	SetStep(ENSMissionStep::Escape);
 }
 

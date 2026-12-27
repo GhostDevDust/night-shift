@@ -7,6 +7,9 @@ class UMaterialInterface;
 
 /** Runtime lookups for the generated content. Meshes live at /Game/NightShift/Meshes/<Name>/<Name> (Tools/gen_meshes.py
  *  + Tools/assets.ps1), materials at /Game/NightShift/Materials. Missing assets return nullptr and log once. */
+/** Turn a part's collision off (props that shouldn't block anyone). */
+inline void NoCollide(UPrimitiveComponent* C) { C->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+
 namespace NS
 {
 	UStaticMesh* Mesh(const TCHAR* Name);
@@ -30,4 +33,6 @@ namespace NS
 	class USoundBase* Sound(const TCHAR* Name);
 	void Play(const UObject* Ctx, const TCHAR* Name, const FVector& At, float Volume = 1.f, float Pitch = 1.f, float Range = 2500.f);
 	void Play2D(const UObject* Ctx, const TCHAR* Name, float Volume = 1.f, float Pitch = 1.f);
+	/** The soft spherical falloff Play() uses, out to Range cm (shared, made once per range). */
+	class USoundAttenuation* Attenuation(float Range);
 }

@@ -1,0 +1,701 @@
+{
+ "_about": "Written by Tools/make_machines.py (edit that, then run it). Format: docs/MACHINES.md.",
+ "dryer": {
+  "period": 9.0,
+  "parts": [
+   {
+    "mesh": "SM_SprayDryer",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     0.0,
+     0.0,
+     655.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     90.0
+    ],
+    "scale": 0.45,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 1100
+    }
+   },
+   {
+    "mesh": "SM_Gear",
+    "at": [
+     0.0,
+     -24.0,
+     118.0
+    ],
+    "scale": 0.24,
+    "spin": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "rate": 120
+    }
+   },
+   {
+    "mesh": "SM_SackScale",
+    "collide": true
+   },
+   {
+    "mesh": "SM_PowderSack",
+    "at": [
+     0.0,
+     0.0,
+     17.7
+    ],
+    "pulse": {
+     "by": [
+      0.06,
+      0.06,
+      0.1
+     ],
+     "profile": "saw",
+     "window": [
+      0.0,
+      0.94
+     ]
+    }
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     30.0,
+     20.0,
+     8.0
+    ],
+    "at": [
+     0.0,
+     0.0,
+     32.0
+    ],
+    "color": "#f6efe0",
+    "rough": 0.95,
+    "move": {
+     "by": [
+      0.0,
+      0.0,
+      26.0
+     ],
+     "profile": "saw",
+     "window": [
+      0.0,
+      0.94
+     ]
+    }
+   },
+   {
+    "mesh": "SM_Gauge",
+    "at": [
+     0.0,
+     31.0,
+     118.0
+    ],
+    "rot": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "mesh": "SM_GaugeNeedle",
+    "at": [
+     0.0,
+     27.6,
+     118.0
+    ],
+    "rot": [
+     -75.0,
+     0.0,
+     0.0
+    ],
+    "rock": {
+     "axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "angle": 150,
+     "profile": "saw",
+     "window": [
+      0.0,
+      0.94
+     ],
+     "jitter": 2
+    }
+   }
+  ],
+  "fx": [
+   {
+    "kind": "stream",
+    "at": [
+     0.0,
+     0.0,
+     87.0
+    ],
+    "to": [
+     0.0,
+     0.0,
+     56.0
+    ],
+    "width": 3.6,
+    "color": "#f6efe0",
+    "window": [
+     0.03,
+     0.9
+    ],
+    "wobble": 0.3
+   },
+   {
+    "kind": "puff",
+    "at": [
+     0.0,
+     0.0,
+     62.0
+    ],
+    "radius": 6,
+    "dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "speed": 14,
+    "spread": 10,
+    "rate": 3,
+    "life": 1.2,
+    "size": [
+     0.02,
+     0.07
+    ],
+    "color": "#f6efe0"
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Rumble",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     640.0
+    ],
+    "volume": 0.3,
+    "pitch": 2.4,
+    "range": 1500
+   },
+   {
+    "name": "S_Hiss",
+    "t": 0.95,
+    "at": [
+     0.0,
+     0.0,
+     80.0
+    ],
+    "volume": 0.15,
+    "pitch": 1.8,
+    "range": 800
+   }
+  ]
+ },
+ "cyclone": {
+  "period": 3.5,
+  "parts": [
+   {
+    "mesh": "SM_Cyclone",
+    "collide": true
+   }
+  ],
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     0.0,
+     0.0,
+     188.0
+    ],
+    "dir": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "speed": 50,
+    "spread": 12,
+    "rate": 18,
+    "life": 0.9,
+    "size": [
+     0.04,
+     0.16
+    ],
+    "color": "#f6efe0",
+    "window": [
+     0.3,
+     0.36
+    ]
+   }
+  ]
+ },
+ "tubeend": {
+  "period": 7.0,
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "dir": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "speed": 60,
+    "spread": 22,
+    "burst": 10,
+    "life": 0.9,
+    "size": [
+     0.05,
+     0.18
+    ],
+    "color": "#f6efe0",
+    "window": [
+     0.0,
+     0.05
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Hiss",
+    "t": 0.0,
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "volume": 0.14,
+    "pitch": 2.0,
+    "range": 900
+   }
+  ]
+ },
+ "still": {
+  "period": 4.0,
+  "parts": [
+   {
+    "mesh": "SM_Still",
+    "collide": true
+   },
+   {
+    "mesh": "SM_Flask",
+    "at": [
+     238.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     34.0,
+     6.0,
+     18.0
+    ],
+    "at": [
+     0.0,
+     -62.0,
+     30.0
+    ],
+    "color": "#ffb02e",
+    "glow": 4,
+    "pulse": {
+     "by": [
+      0.12,
+      0.0,
+      0.35
+     ],
+     "hz": 3.1
+    }
+   }
+  ],
+  "fx": [
+   {
+    "kind": "drip",
+    "at": [
+     238.0,
+     0.0,
+     62.0
+    ],
+    "rate": 1.4,
+    "size": 0.03,
+    "color": "#c98a3a",
+    "rough": 0.2,
+    "kill_z": 14
+   },
+   {
+    "kind": "puff",
+    "at": [
+     200.0,
+     0.0,
+     192.0
+    ],
+    "radius": 20,
+    "dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "speed": 20,
+    "spread": 6,
+    "rate": 1.2,
+    "life": 2,
+    "size": [
+     0.04,
+     0.2
+    ],
+    "color": "#f4f4f0"
+   }
+  ],
+  "lights": [
+   {
+    "at": [
+     0.0,
+     -95.0,
+     35.0
+    ],
+    "color": "#ff8a2a",
+    "cd": 22,
+    "radius": 380,
+    "flicker": 0.45
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Bubble",
+    "t": 0.25,
+    "at": [
+     0.0,
+     0.0,
+     150.0
+    ],
+    "volume": 0.18,
+    "pitch": 0.6,
+    "range": 900
+   },
+   {
+    "name": "S_Bubble",
+    "t": 0.7,
+    "at": [
+     0.0,
+     0.0,
+     150.0
+    ],
+    "volume": 0.14,
+    "pitch": 0.5,
+    "range": 900
+   },
+   {
+    "name": "S_Drip",
+    "t": 0.5,
+    "at": [
+     238.0,
+     0.0,
+     30.0
+    ],
+    "volume": 0.12,
+    "pitch": 1.3,
+    "range": 600
+   }
+  ]
+ },
+ "rotovap": {
+  "period": 3.0,
+  "parts": [
+   {
+    "mesh": "SM_Rotovap"
+   },
+   {
+    "mesh": "SM_RotoFlask",
+    "at": [
+     0.0,
+     0.0,
+     46.0
+    ],
+    "rot": [
+     -30.0,
+     0.0,
+     0.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "rate": 200
+    }
+   }
+  ],
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     -18.0,
+     0.0,
+     24.0
+    ],
+    "radius": 9,
+    "dir": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "speed": 8,
+    "spread": 3,
+    "rate": 1.5,
+    "life": 1.3,
+    "size": [
+     0.01,
+     0.04
+    ],
+    "color": "#f4f4f0"
+   }
+  ]
+ },
+ "centrifuge": {
+  "period": 7.0,
+  "parts": [
+   {
+    "mesh": "SM_BenchCentrifuge"
+   },
+   {
+    "mesh": "SM_CentRotor",
+    "at": [
+     0.0,
+     0.0,
+     20.0
+    ],
+    "spin": {
+     "axis": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "rate": 1600,
+     "window": [
+      0.05,
+      0.8
+     ],
+     "ease": [
+      0.2,
+      0.3
+     ]
+    }
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Whir",
+    "t": 0.05,
+    "at": [
+     0.0,
+     0.0,
+     20.0
+    ],
+    "volume": 0.12,
+    "pitch": 1.7,
+    "range": 700
+   }
+  ]
+ },
+ "flavor9": {
+  "period": 2.4,
+  "parts": [
+   {
+    "mesh": "SM_Flavor9",
+    "collide": true,
+    "lens": "hide"
+   },
+   {
+    "mesh": "SM_AlienGland",
+    "lens": "only",
+    "pulse": {
+     "by": [
+      0.03,
+      0.03,
+      0.04
+     ],
+     "hz": 0.42
+    }
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     11.0,
+     11.0,
+     128.0
+    ],
+    "at": [
+     -66.0,
+     0.0,
+     360.0
+    ],
+    "color": "#3a3a44",
+    "rough": 0.4,
+    "repeat": {
+     "count": 4,
+     "step": [
+      44.0,
+      0.0,
+      0.0
+     ],
+     "delay": 0.12
+    },
+    "pulse": {
+     "by": [
+      0.35,
+      0.35,
+      0.0
+     ],
+     "window": [
+      0.0,
+      0.35
+     ],
+     "ease": [
+      0.4,
+      0.4
+     ]
+    }
+   },
+   {
+    "shape": "Cube",
+    "size": [
+     178.0,
+     26.0,
+     22.0
+    ],
+    "at": [
+     0.0,
+     0.0,
+     432.0
+    ],
+    "color": "#8f9aa4",
+    "rough": 0.35
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     40.0,
+     40.0,
+     46.0
+    ],
+    "at": [
+     0.0,
+     0.0,
+     466.0
+    ],
+    "color": "#c28fe0",
+    "rough": 0.5,
+    "pulse": {
+     "by": [
+      0.18,
+      0.18,
+      -0.25
+     ],
+     "window": [
+      0.0,
+      0.45
+     ]
+    }
+   },
+   {
+    "shape": "Cylinder",
+    "size": [
+     14.0,
+     14.0,
+     60.0
+    ],
+    "at": [
+     0.0,
+     0.0,
+     520.0
+    ],
+    "color": "#6c7882"
+   },
+   {
+    "mesh": "SM_Beaker",
+    "at": [
+     70.0,
+     -100.0,
+     0.0
+    ]
+   }
+  ],
+  "fx": [
+   {
+    "kind": "drip",
+    "at": [
+     70.0,
+     -99.0,
+     70.0
+    ],
+    "rate": 1.0,
+    "size": 0.04,
+    "color": "#c28fe0",
+    "glow": 1.2,
+    "kill_z": 10
+   }
+  ],
+  "lights": [
+   {
+    "at": [
+     0.0,
+     -140.0,
+     250.0
+    ],
+    "color": "#c28fe0",
+    "cd": 7,
+    "radius": 360,
+    "flicker": 0.3
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Chug",
+    "t": 0.0,
+    "at": [
+     0.0,
+     0.0,
+     466.0
+    ],
+    "volume": 0.16,
+    "pitch": 0.55,
+    "range": 1000
+   },
+   {
+    "name": "S_Song",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     160.0
+    ],
+    "volume": 0.12,
+    "range": 700
+   }
+  ]
+ }
+}

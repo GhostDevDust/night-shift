@@ -1445,6 +1445,9 @@ BUILDERS = {
 # Pool workers, which re-import this file on Windows, see them too)
 from street_meshes import STREET_BUILDERS  # noqa: E402
 BUILDERS.update(STREET_BUILDERS)
+# the refinery and the flavour lab (Dec 26)
+from factory_meshes import FACTORY_BUILDERS  # noqa: E402
+BUILDERS.update(FACTORY_BUILDERS)
 NEW_DETAIL = ["SM_Extinguisher", "SM_ElecBox", "SM_JunctionBox", "SM_Conduit", "SM_ConduitClamp", "SM_Vent",
               "SM_VentCover", "SM_Clock", "SM_FirstAid", "SM_Outlet", "SM_LightSwitch", "SM_HoseReel", "SM_WallFan",
               "SM_PipeBracket", "SM_Baseboard", "SM_FloorDrain", "SM_WetFloorSign", "SM_TrashBin", "SM_Pallet",

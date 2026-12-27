@@ -352,6 +352,7 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class USpotLightComponent> TorchBeam;
 	/** 0 calm .. 1 caught you. */
 	float Suspicion = 0.f;
+	bool bSawCleaner = false; // (said their "just the cleaner" line)
 	/** Something caught their eye at At (a camera flash): this much more suspicious, looking there. */
 	void Notice(const FVector& At, float Amount);
 	/** Forget all about it (after they've walked you out). */
@@ -383,12 +384,22 @@ public:
 	/** Wander over to look at something odd (a Tape Light). False if busy. */
 	bool Investigate(const FVector& P);
 
+	// --- chases (ANSChase, Dec 27): run after the janitor along the navmesh. While a chase owns them they don't do
+	// their own guarding (the chase decides who sees what).
+	void ChaseTo(const FVector& P, float InSpeed);
+	void ChaseStop();
+	bool IsChasing() const { return bChasing; }
+	bool bChaseOwned = false;
+
 	// --- INSInteractable (talk to Gus)
 	virtual FText GetPrompt(ANSCharacter* By) const override;
 	virtual bool CanInteract(ANSCharacter* By) const override;
 	virtual void Interact(ANSCharacter* By) override;
 private:
 	bool bScripted = false, bScriptStraight = false, bGrabbed = false, bFalling = false, bInvestigating = false;
+	bool bChasing = false;
+	FVector ChaseGoal = FVector::ZeroVector;
+	float ChaseSpeed = 450.f;
 	float BlockedT = 0.f, ExcuseT = 0.f;      // waiting on the janitor in the way, and when they last said so
 	FVector InvestigateAt = FVector::ZeroVector;
 	TArray<FVector> ScriptPath;

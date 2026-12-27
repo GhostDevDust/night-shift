@@ -1,4 +1,5 @@
 #include "NSUI.h"
+#include "NSMap.h"
 #include "NSStory.h"
 #include "NSQuests.h"
 #include "NSQuestBoard.h"
@@ -280,7 +281,7 @@ void SNSHud::Construct(const FArguments& Args)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4, 0, 0)
 				[
-					SNew(STextBlock).Font(Font(17, true)).ColorAndOpacity(FSlateColor(FLinearColor::White))
+					SNew(STextBlock).Font(Font(17, true)).ColorAndOpacity(FSlateColor(FLinearColor::White)).WrapTextAt(520.f)
 					.Text_Lambda([this] { UNSStory* S = Story(); return S ? S->ObjectiveText() : FText::GetEmpty(); })
 				]
 			]
@@ -469,15 +470,15 @@ void SNSHud::Construct(const FArguments& Args)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 8, 0, 0)
 			[
 				SNew(SBorder)
-				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->Detect > 0.01f); })
+				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && FMath::Max(S->Detect, S->ChaseHeat) > 0.01f); })
 				.BorderImage(Round(FLinearColor(0.06f, 0.05f, 0.07f, 0.75f), 10.f)).Padding(FMargin(12, 5))
 				[
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 10, 0)
 					[
 						SNew(STextBlock).Font(Font(18, true))
-						.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FSlateColor(S && S->Detect > 0.6f ? FLinearColor(1.f, .3f, .3f) : Sun); })
-						.Text_Lambda([this] { UNSStory* S = Story(); return Str(S && S->Detect > 0.6f ? TEXT("!") : TEXT("?")); })
+						.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FSlateColor(S && FMath::Max(S->Detect, S->ChaseHeat) > 0.6f ? FLinearColor(1.f, .3f, .3f) : Sun); })
+						.Text_Lambda([this] { UNSStory* S = Story(); return Str(S && FMath::Max(S->Detect, S->ChaseHeat) > 0.6f ? TEXT("!") : TEXT("?")); })
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					[
@@ -488,11 +489,11 @@ void SNSHud::Construct(const FArguments& Args)
 							+ SOverlay::Slot().HAlign(HAlign_Left)
 							[
 								SNew(SBox).HeightOverride(10)
-								.WidthOverride_Lambda([this] { UNSStory* S = Story(); return FOptionalSize(S ? 200.f * FMath::Clamp(S->Detect, 0.f, 1.f) : 0.f); })
+								.WidthOverride_Lambda([this] { UNSStory* S = Story(); return FOptionalSize(S ? 200.f * FMath::Clamp(FMath::Max(S->Detect, S->ChaseHeat), 0.f, 1.f) : 0.f); })
 								[
 									SNew(SImage)
 									.Image(Round(FLinearColor::White, 5.f))
-									.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); const float D = S ? S->Detect : 0.f; return FSlateColor(FMath::Lerp(Sun, FLinearColor(1.f, .2f, .2f), FMath::Clamp((D - 0.3f) / 0.6f, 0.f, 1.f))); })
+									.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); const float D = S ? FMath::Max(S->Detect, S->ChaseHeat) : 0.f; return FSlateColor(FMath::Lerp(Sun, FLinearColor(1.f, .2f, .2f), FMath::Clamp((D - 0.3f) / 0.6f, 0.f, 1.f))); })
 								]
 							]
 						]
@@ -525,6 +526,75 @@ void SNSHud::Construct(const FArguments& Args)
 				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
 				[ SNew(STextBlock).Font(Font(16, true)).ColorAndOpacity(FSlateColor(FLinearColor(0.12f, 0.08f, 0.04f))).Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(S->WatchText) : FText::GetEmpty(); }) ]
 			]
+			// a chase: RUN! / HIDE! 6 / SEARCHING FOR YOU...
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 8, 0, 0)
+			[
+				SNew(SBorder)
+				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && !S->ChaseText.IsEmpty() && !Ending(S)); })
+				.BorderImage(Round(FLinearColor(0.05f, 0.03f, 0.04f, 0.8f), 12.f)).Padding(FMargin(20, 6))
+				.RenderTransform_Lambda([this] { const float T = (float)FPlatformTime::Seconds(); UNSStory* S = Story(); const float H = S ? S->ChaseHeat : 0.f; return FSlateRenderTransform(1.f + (0.03f + 0.07f * H) * FMath::Abs(FMath::Sin(T * (6.f + 6.f * H)))); })
+				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+				[
+					SNew(STextBlock).Font(Font(24, true))
+					.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FSlateColor(S ? S->ChaseColor : FLinearColor::White); })
+					.Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(S->ChaseText) : FText::GetEmpty(); })
+				]
+			]
+		]
+
+		// stamina: how much run is left in you (only while it isn't full)
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(FMargin(0, 0, 0, 22))
+		[
+			SNew(SVerticalBox)
+			.Visibility_Lambda([this, Vis] { ANSCharacter* J = Janitor(); return Vis(J && (J->Stamina < 0.995f || J->IsSprinting()) && !Ending(Story())); })
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+			[
+				SNew(STextBlock).Font(HandFont(20))
+				.ColorAndOpacity_Lambda([this] { ANSCharacter* J = Janitor(); return FSlateColor(J && J->bWinded ? FLinearColor(1.f, .5f, .45f) : FLinearColor(1, 1, 1, .85f)); })
+				.Text_Lambda([this] { ANSCharacter* J = Janitor(); return Str(J && J->bWinded ? TEXT("*huff* ...*puff*...") : TEXT("run")); })
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 0)
+			[
+				SNew(SBox).WidthOverride(220).HeightOverride(9)
+				[
+					SNew(SOverlay)
+					+ SOverlay::Slot()[ SNew(SImage).Image(Round(FLinearColor(0, 0, 0, .45f), 4.5f)) ]
+					+ SOverlay::Slot().HAlign(HAlign_Left)
+					[
+						SNew(SBox).HeightOverride(9)
+						.WidthOverride_Lambda([this] { ANSCharacter* J = Janitor(); return FOptionalSize(J ? 220.f * FMath::Clamp(J->Stamina, 0.f, 1.f) : 0.f); })
+						[
+							SNew(SImage).Image(Round(FLinearColor::White, 4.5f))
+							.ColorAndOpacity_Lambda([this] { ANSCharacter* J = Janitor(); return FSlateColor(J && J->bWinded ? FLinearColor(1.f, .35f, .3f) : J && J->Stamina < 0.3f ? Sun : Mint); })
+						]
+					]
+				]
+			]
+		]
+
+		// the map: a scrap of paper in the corner (M holds it up big)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(26, 0, 0, 26))
+		[
+			SNew(SVerticalBox)
+			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && !S->bBigMap && !Ending(S) && NSMap::HasPage(PC.Get()) && FMath::Max(S->Blackout, S->TravelBlack) < 0.5f); })
+			.RenderTransform(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(-1.6f))))
+			.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SBorder).BorderImage(Round(FLinearColor(0, 0, 0, .35f), 4.f)).Padding(FMargin(0, 0, 4, 4))
+				[ SNew(SNSMap).PC(PC).Big(false) ]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 2, 8, 0)
+			[ SNew(STextBlock).Font(HandFont(16)).ColorAndOpacity(FSlateColor(FLinearColor(1, 1, 1, .7f))).Text(Str(TEXT("M: the map"))) ]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->bBigMap && !Ending(S) && NSMap::HasPage(PC.Get())); })
+			.BorderImage(Round(FLinearColor(0, 0, 0, .45f), 6.f)).Padding(FMargin(0, 0, 8, 8))
+			.RenderTransform(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(0.8f))))
+			.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+			[ SNew(SNSMap).PC(PC).Big(true) ]
 		]
 
 		// caught: out, walked back, in
