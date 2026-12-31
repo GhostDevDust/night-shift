@@ -383,9 +383,34 @@ lab["flavor9"] = {"period": 2.4, "parts": [
     "sounds": [{"name": "S_Chug", "t": 0.0, "at": v(0, 0, 466), "volume": 0.16, "pitch": 0.55, "range": 1000},
                {"name": "S_Song", "loop": True, "at": v(0, 0, 160), "volume": 0.12, "range": 700}]}
 
+# =================================================================================================== the other floors (Dec 30)
+floors = {}
+# Sub-level B's decontamination arch: mist from the nozzles every few seconds, a green lamp on top
+floors["decon"] = {"period": 5.0, "parts": [
+    {"mesh": "SM_DeconArch"},
+    {"shape": "Sphere", "size": v(13, 13, 13), "at": v(0, 0, 266), "color": "#7dff8a", "glow": 3.0, "rough": 0.3,
+     "blink": {"hz": 0.9}},
+], "fx": [
+    # (fine wisps, not a cloud: it's a quick spritz as you walk through)
+    {"kind": "puff", "at": v(0, -82, 160), "dir": v(0, 1, -0.25), "speed": 120, "spread": 22, "rate": 12, "life": 0.9,
+     "size": v(0.03, 0.15), "color": "#f2fff6", "window": v(0.0, 0.28)},
+    {"kind": "puff", "at": v(0, 82, 160), "dir": v(0, -1, -0.25), "speed": 120, "spread": 22, "rate": 12, "life": 0.9,
+     "size": v(0.03, 0.15), "color": "#f2fff6", "window": v(0.0, 0.28)},
+    {"kind": "puff", "at": v(0, 0, 242), "dir": v(0, 0, -1), "speed": 100, "spread": 26, "rate": 10, "life": 1.0,
+     "size": v(0.03, 0.17), "color": "#f2fff6", "window": v(0.02, 0.3)},
+], "sounds": [{"name": "S_Hiss", "t": 0.0, "at": v(0, 0, 170), "volume": 0.32, "pitch": 0.85, "range": 1400}],
+    "lights": [{"at": v(0, 0, 215), "color": "#9dffb0", "cd": 7, "radius": 380}]}
+# Level 2's uplink mast in the signal room: a slow red beacon on top and a hum
+floors["uplink"] = {"period": 2.4, "parts": [
+    {"mesh": "SM_UplinkMast", "collide": True},
+    {"shape": "Sphere", "size": v(16, 16, 16), "at": v(0, 0, 334), "color": "#ff3b30", "glow": 4.0, "rough": 0.3,
+     "blink": {"window": v(0.0, 0.5)}},
+], "lights": [{"at": v(0, 0, 334), "color": "#ff4a3a", "cd": 9, "radius": 520, "blink": {"window": v(0.0, 0.5)}}],
+    "sounds": [{"name": "S_Hum", "loop": True, "at": v(0, 0, 60), "volume": 0.2, "pitch": 0.7, "range": 900}]}
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for name, d in (("oil", oil), ("lab", lab)):
+    for name, d in (("oil", oil), ("lab", lab), ("floors", floors)):
         d = {"_about": "Written by Tools/make_machines.py (edit that, then run it). Format: docs/MACHINES.md.", **d}
         with open(os.path.join(OUT, name + ".json"), "w", encoding="utf-8") as f:
             json.dump(d, f, indent=1)

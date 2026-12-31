@@ -1,0 +1,192 @@
+{
+ "id": "promotion",
+ "title": "The Promotion",
+ "solved": "Head of Custodial is a one-way ticket to Line 3. Friday. Gus, Ray, Dot... me.",
+ "objectives": [
+  {
+   "until": "hatch_phone",
+   "text": "Keep an ear out around Ms. Hatch's office (Level 2)"
+  },
+  {
+   "until": "personnel_file",
+   "text": "Personnel keeps a file on everybody. Including you (Level 2)"
+  }
+ ],
+ "conversations": [
+  {
+   "id": "promotion",
+   "speakers": [
+    "Hatch"
+   ],
+   "names": [
+    "Ms. Hatch"
+   ],
+   "direct": true,
+   "manual": true,
+   "hear": 900,
+   "lines": [
+    {
+     "who": 0,
+     "say": "Gloria Hatch. Facilities. You're the one who mops."
+    },
+    {
+     "who": 0,
+     "say": "Congratulations, custodian. You've been promoted."
+    },
+    {
+     "who": 0,
+     "say": "Head of Custodial Services. Effective immediately."
+    },
+    {
+     "who": 0,
+     "say": "It comes with keys."
+    },
+    {
+     "who": 0,
+     "say": "These were Gus's. He won't be needing them."
+    },
+    {
+     "who": 0,
+     "say": "The freight lift is by your closet. Sub-level B. Level 2. You go where the mess is."
+    },
+    {
+     "who": 0,
+     "say": "Your first work order is on your laptop. Arena 1."
+    },
+    {
+     "who": 0,
+     "say": "There's a little light on the ring. The lower levels are... dim."
+    },
+    {
+     "who": 0,
+     "say": "Don't make me come looking for you."
+    }
+   ]
+  },
+  {
+   "id": "hatch_phone",
+   "speakers": [
+    "Hatch"
+   ],
+   "names": [
+    "Ms. Hatch (on the phone)"
+   ],
+   "requires": [
+    "stage:ArenaJob",
+    "flag:hatch_office"
+   ],
+   "hear": 720,
+   "too_close": "Custodian. Is my floor mopped? Then why are you in my office?",
+   "lines": [
+    {
+     "who": 0,
+     "say": "...yes, he took the keys. They always take the keys."
+    },
+    {
+     "who": 0,
+     "say": "No. He doesn't know. They never know."
+    },
+    {
+     "who": 0,
+     "say": "Friday. Line three. Same as the last one."
+    },
+    {
+     "who": 0,
+     "say": "And the one before that. Personnel has the paperwork."
+    },
+    {
+     "who": 0,
+     "say": "...yes. I'll promote the next one on Monday."
+    }
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "id": "promoted",
+   "kind": "note",
+   "text": "PROMOTED?! an hour after Gus",
+   "found": "...promoted. An hour after they put Gus through the grinder.",
+   "detail": "Ms. Hatch from Facilities came down in the freight lift and promoted me to Head of Custodial, about an hour after Gus went into the grinder. She handed me GUS'S keys. \"He won't be needing them.\"",
+   "learn": {
+    "heard": "promotion"
+   },
+   "tilt": -3
+  },
+  {
+   "id": "gus_keys",
+   "kind": "note",
+   "paper": "white",
+   "text": "Gus's keys. Gus's job. where did the LAST one go?",
+   "detail": "Gus had these keys before me. Did Gus get promoted too? What happened to whoever had them before Gus?",
+   "learn": {
+    "after": "promoted"
+   },
+   "links": [
+    "promoted"
+   ],
+   "tilt": 4
+  },
+  {
+   "id": "hatch_phone",
+   "kind": "note",
+   "ink": "red",
+   "text": "FRIDAY. line three. \"same as the last one\"",
+   "found": "\"Friday. Line three. Same as the last one.\"",
+   "detail": "Overheard Ms. Hatch on her phone: \"He took the keys. They always take the keys. He doesn't know. Friday. Line three. Same as the last one. And the one before that. I'll promote the next one on Monday.\"",
+   "learn": {
+    "heard": "hatch_phone"
+   },
+   "links": [
+    "promoted"
+   ],
+   "tilt": 6
+  },
+  {
+   "id": "gus_note",
+   "kind": "note",
+   "paper": "blue",
+   "text": "GUS knew. \"2nd floor threw out a camera\"",
+   "found": "Gus's handwriting. He knew something.",
+   "detail": "Marker on the end stall's wall in the restroom: GUS WAS HERE. 2nd FLOOR THREW OUT A CAMERA THAT SEES 'EM AS-IS. DON'T TRUST HATCH. Lots of tally marks. Lots of nights.",
+   "learn": {
+    "read": "gus_graffiti"
+   },
+   "links": [
+    "gus_keys"
+   ],
+   "tilt": -5
+  },
+  {
+   "id": "personnel_file",
+   "kind": "note",
+   "paper": "pink",
+   "text": "my FILE: transfer to Line 3. FRIDAY.",
+   "found": "That's my file. And that's my transfer date.",
+   "detail": "My personnel file, open on a desk in Personnel: HEAD OF CUSTODIAL (promoted tonight). Previous holder: GUS, TRANSFERRED (LINE 3). Before him: RAY, transferred, Line 3. Before him: DOT, transferred, Line 3. Status: TEMPORARY. Transfer date: FRIDAY. Approved, G.H.",
+   "learn": {
+    "read": "personnel_file"
+   },
+   "links": [
+    "hatch_phone"
+   ],
+   "tilt": -2
+  },
+  {
+   "id": "setup",
+   "kind": "note",
+   "paper": "white",
+   "ink": "red",
+   "text": "the PROMOTION is a TRANSFER. Gus, Ray, Dot... ME",
+   "detail": "Every Head of Custodial gets \"transferred\" to Line 3. Into the grinder. Gus was promoted too. I'm next, on Friday. Unless I get the truth out first.",
+   "learn": {
+    "after": "personnel_file"
+   },
+   "links": [
+    "personnel_file",
+    "promoted"
+   ],
+   "tilt": 3
+  }
+ ]
+}

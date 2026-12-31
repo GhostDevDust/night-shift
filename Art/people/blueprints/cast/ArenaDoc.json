@@ -1,0 +1,32 @@
+{
+  "_about": "Dr. Voss, the arena scientist who runs the bioweapon trials from the observation gallery: lanky and hunched, slicked-back black hair with a grey streak, round steel glasses, a big chin, a long white lab coat over a dark shirt, black rubber gloves and a dark rubber apron. True form: a blood-red cyclops with fangs.",
+  "extends": "base/exec",
+  "name": "ArenaDoc",
+  "skin": "#e4c8ad",
+  "build": { "height_cm": 188, "neck": 0.32, "arm": 0.66, "hand": 0.96, "shoulder": 0.62, "belly": 0.9, "chest": 0.88, "limb": 0.88 },
+  "head": {
+    "shape": "bean",
+    "w": 26.0,
+    "h": 43.0,
+    "d": 26.0,
+    "chin": 2.0,
+    "fwd": 5.5,
+    "hair": { "style": "slick", "color": "#141418", "streak": { "color": "#bfbfc8", "x": 5.0, "w": 5.0 } },
+    "brows": { "color": "#141418", "angle": 12, "thick": 1.4 },
+    "glasses": { "style": "round", "color": "#8a9098" },
+    "nose": { "type": "hook", "size": 4.6 },
+    "mouth": { "smile": 0.4, "w": 4.4 },
+    "eyes": { "lid": 0.82 },
+    "bags": true,
+    "blush": 0.12
+  },
+  "outfit": {
+    "top": { "type": "jacket", "color": "#f2f4f2", "sleeves": "long", "shirt": "#2c2a36", "drop": 19.0, "v_bottom": 21.0 },
+    "bottoms": { "type": "pants", "color": "#2a2c34" },
+    "shoes": { "type": "shoe", "color": "#16161a", "sole": "#26262a" },
+    "gloves": "#18181c",
+    "apron": "#2f343c",
+    "extras": { "tie": null }
+  },
+  "alien": { "species": "cyclops", "skin": "#d42a3a", "belly": "#4a0c1e", "glow": "#b6ff3a", "iris": "#a6ff2a", "head": { "lid": 0.3, "teeth": "fangs", "smile": 0.7 } }
+}

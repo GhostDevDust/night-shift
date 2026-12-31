@@ -64,13 +64,23 @@ public:
 	virtual void Interact(ANSCharacter* By) override;
 };
 
-/** A door that swings open as the janitor walks up (the broom closet door). */
+/** A door that swings open as the janitor walks up (the broom closet door). Some are locked to him: NeedItem (Gus's
+ *  key ring opens the custodial closets) or bStaffOnly (a badge reader: never for the janitor, though people walking
+ *  through still open it, and a quick janitor can slip through behind them). Looking at a locked one says why. */
 UCLASS()
-class NIGHTSHIFT_API ANSDoor : public AActor
+class NIGHTSHIFT_API ANSDoor : public AActor, public INSInteractable
 {
 	GENERATED_BODY()
 public:
 	ANSDoor();
+	UPROPERTY(EditAnywhere) FName NeedItem;
+	UPROPERTY(EditAnywhere) bool bStaffOnly = false;
+	UPROPERTY(EditAnywhere) FString LockedText;
+	/** It won't open for the janitor right now (and why). */
+	bool LockedFor(const class ANSCharacter* By, FString* Why = nullptr) const;
+	virtual FText GetPrompt(ANSCharacter* By) const override;
+	virtual bool CanInteract(ANSCharacter* By) const override;
+	virtual void Interact(ANSCharacter* By) override;
 	UPROPERTY(EditAnywhere) float Width = 110.f;
 	UPROPERTY(EditAnywhere) float Height = 220.f;
 	UPROPERTY(EditAnywhere) FLinearColor Color = FLinearColor(0.95f, 0.55f, 0.25f);

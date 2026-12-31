@@ -412,6 +412,28 @@ void SNSHud::Construct(const FArguments& Args)
 			+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ HotSlot(ENSTool::Polaroid, TEXT("2"), TEXT("Polaroid")) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ HotSlot(ENSTool::TapeLight, TEXT("3"), TEXT("Tape Light")) ]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)[ HotSlot(ENSTool::None, TEXT("4"), TEXT("Hands")) ]
+			// the keychain flashlight (Dec 30): not a tool in hand, a light you flick on
+			+ SHorizontalBox::Slot().AutoWidth().Padding(12, 0, 4, 0)
+			[
+				SNew(SBorder)
+				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->HasKeyRing()); })
+				.BorderImage_Lambda([this] { UNSStory* S = Story(); return Round(S && S->bTorchOn ? FLinearColor(1.f, .93f, .7f, 1.f) : FLinearColor(0.08f, 0.08f, 0.11f, 0.6f), 12.f); })
+				.Padding(FMargin(12, 6))
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 8, 0)
+					[
+						SNew(SBorder).BorderImage(Round(FLinearColor(1, 1, 1, .9f), 6.f)).Padding(FMargin(6, 1))
+						[ Text(Str(TEXT("F")), 11, true, Ink) ]
+					]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+					[
+						SNew(STextBlock).Font(Font(13, true))
+						.Text_Lambda([this] { UNSStory* S = Story(); return Str(S && S->bTorchOn ? TEXT("Light: ON") : TEXT("Light")); })
+						.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FSlateColor(S && S->bTorchOn ? Ink : FLinearColor::White); })
+					]
+				]
+			]
 		]
 
 		// photo pop-up: a Polaroid print
@@ -538,6 +560,48 @@ void SNSHud::Construct(const FArguments& Args)
 					SNew(STextBlock).Font(Font(24, true))
 					.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FSlateColor(S ? S->ChaseColor : FLinearColor::White); })
 					.Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(S->ChaseText) : FText::GetEmpty(); })
+				]
+			]
+			// a scene's own chip (the arena: TRIAL IN 12)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 8, 0, 0)
+			[
+				SNew(SBorder)
+				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && !S->SceneText.IsEmpty() && !Ending(S)); })
+				.BorderImage(Round(FLinearColor(0.05f, 0.03f, 0.04f, 0.8f), 12.f)).Padding(FMargin(20, 6))
+				.RenderTransform_Lambda([this] { const float T = (float)FPlatformTime::Seconds(); return FSlateRenderTransform(1.f + 0.04f * FMath::Abs(FMath::Sin(T * 5.f))); })
+				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+				[
+					SNew(STextBlock).Font(Font(22, true))
+					.ColorAndOpacity_Lambda([this] { UNSStory* S = Story(); return FSlateColor(S ? S->SceneColor : FLinearColor::White); })
+					.Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(S->SceneText) : FText::GetEmpty(); })
+				]
+			]
+		]
+
+		// reading something (ANSClue): the page held up in front of you
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->IsReading() && !Ending(S)); })
+			.BorderImage(Round(FLinearColor::FromSRGBColor(FColor(246, 241, 226)), 6.f)).Padding(FMargin(34, 26, 34, 20))
+			.RenderTransform(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(-1.2f))))
+			.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+			[
+				SNew(SBox).WidthOverride(620.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
+					[
+						SNew(STextBlock).Font(Font(20, true)).ColorAndOpacity(FSlateColor(Ink)).AutoWrapText(true)
+						.Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(S->ReadTitle) : FText::GetEmpty(); })
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Font(HandFont(21)).ColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(36, 44, 96)))).AutoWrapText(true)
+						.Text_Lambda([this] { UNSStory* S = Story(); return S ? Str(S->ReadBody) : FText::GetEmpty(); })
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(0, 14, 0, 0)
+					[ Text(Str(TEXT("E: put it down")), 11, true, FLinearColor(0.35f, 0.33f, 0.3f, 1.f)) ]
 				]
 			]
 		]
@@ -1036,6 +1100,156 @@ TSharedRef<SWidget> SNSLaptop::BuildGear()
 		];
 	}
 	return SNew(SScrollBox) + SScrollBox::Slot()[ Box ];
+}
+
+// ============================================================================================ pause menu (Dec 31)
+static ANSPlayerController* PausePC(const TWeakObjectPtr<APlayerController>& PC) { return Cast<ANSPlayerController>(PC.Get()); }
+
+void SNSPause::Construct(const FArguments& Args)
+{
+	PC = Args._PC;
+	ChildSlot
+	[
+		SNew(SOverlay)
+		+ SOverlay::Slot()[ SNew(SImage).Image(Round(FLinearColor(0, 0, 0, .6f), 0.f)) ]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+		[
+			SNew(SBorder).BorderImage(Round(Paper, 26.f)).Padding(FMargin(40, 26, 40, 22))
+			[
+				SAssignNew(Body, SBox)
+			]
+		]
+	];
+	Rebuild();
+}
+
+void SNSPause::ShowTravel()
+{
+	Page = 1;
+	Sel = 0;
+	Rebuild();
+}
+
+int32 SNSPause::Count() const
+{
+	return Page == 0 ? 3 : ANSPlayerController::WarpSpots().Num() + 1;     // (+ Back)
+}
+
+TSharedRef<SWidget> SNSPause::Row(int32 I, const FString& Name, const FString& Blurb, bool bBig)
+{
+	static const FLinearColor Clear(1, 1, 1, 0);
+	TSharedRef<SHorizontalBox> Line = SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(SBox).MinDesiredWidth(bBig ? 320.f : 290.f)[ Text(Str(Name), bBig ? 22 : 16, true, Ink) ]
+		];
+	if (!Blurb.IsEmpty())
+	{
+		Line->AddSlot().FillWidth(1.f).VAlign(VAlign_Center).Padding(12, 0, 0, 0)
+		[
+			Text(Str(Blurb), 13, false, FLinearColor(.25f, .25f, .3f))
+		];
+	}
+	return SNew(SButton).ButtonStyle(ButtonStyle(Clear)).ContentPadding(FMargin(0))
+		.OnHovered_Lambda([this, I] { Sel = I; })
+		.OnClicked_Lambda([this, I] { Activate(I); return FReply::Handled(); })
+		[
+			SNew(SBorder).Padding(bBig ? FMargin(22, 12) : FMargin(16, 6))
+			.BorderImage_Lambda([this, I] { return Round(Sel == I ? Sun : FLinearColor(1, 1, 1, .7f), 10.f); })
+			[
+				Line
+			]
+		];
+}
+
+void SNSPause::Rebuild()
+{
+	if (!Body.IsValid()) return;
+	TSharedRef<SVerticalBox> Box = SNew(SVerticalBox);
+	if (Page == 0)
+	{
+		Box->AddSlot().AutoHeight().HAlign(HAlign_Center)[ Text(Str(TEXT("PAUSED")), 36, true, Pink) ];
+		Box->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 18)[ Text(Str(TEXT("Night Shift")), 14, false, Ink) ];
+		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(0, TEXT("Resume"), FString(), true) ];
+		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(1, TEXT("Travel..."), TEXT("any night, any floor"), true) ];
+		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(2, TEXT("Quit the game"), FString(), true) ];
+	}
+	else
+	{
+		Box->AddSlot().AutoHeight().HAlign(HAlign_Center)[ Text(Str(TEXT("TRAVEL")), 30, true, Pink) ];
+		Box->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 8)
+		[
+			Text(Str(TEXT("Starts that spot fresh, set up and ready to show (what you've done so far doesn't come along)")), 13, false, Ink)
+		];
+		const TArray<FNSWarpSpot>& Spots = ANSPlayerController::WarpSpots();
+		FString Group;
+		for (int32 i = 0; i < Spots.Num(); ++i)
+		{
+			if (Spots[i].Group != Group)
+			{
+				Group = Spots[i].Group;
+				Box->AddSlot().AutoHeight().Padding(4, 10, 0, 3)[ Text(Str(Group), 12, true, Pink) ];
+			}
+			Box->AddSlot().AutoHeight().Padding(0, 1)[ Row(i, Spots[i].Name, Spots[i].Blurb, false) ];
+		}
+		Box->AddSlot().AutoHeight().Padding(0, 12, 0, 0)[ Row(Spots.Num(), TEXT("Back"), FString(), false) ];
+	}
+	Box->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 14, 0, 0)
+	[
+		Text(Str(TEXT("Arrows / W S / d-pad: choose     Enter / A: go     Esc / B: back")), 11, false, FLinearColor(.4f, .4f, .45f))
+	];
+	Body->SetContent(Box);
+}
+
+void SNSPause::Move(int32 D)
+{
+	Sel = (Sel + D + Count()) % Count();
+	if (ANSPlayerController* P = PausePC(PC)) NS::Play2D(P, TEXT("S_Click"), 0.25f, 1.2f);
+}
+
+void SNSPause::Activate(int32 I)
+{
+	ANSPlayerController* P = PausePC(PC);
+	if (!P) return;
+	if (Page == 0)
+	{
+		if (I == 0) P->ClosePause();
+		else if (I == 1) ShowTravel();
+		else P->ConsoleCommand(TEXT("quit"));
+		return;
+	}
+	if (I >= ANSPlayerController::WarpSpots().Num()) { Back(); return; }
+	P->WarpTo(I);
+}
+
+void SNSPause::Back()
+{
+	if (Page == 1) { Page = 0; Sel = 1; Rebuild(); return; }
+	if (ANSPlayerController* P = PausePC(PC)) P->ClosePause();
+}
+
+FReply SNSPause::OnKeyDown(const FGeometry& G, const FKeyEvent& K)
+{
+	const FKey Key = K.GetKey();
+	if (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right || Key == EKeys::Gamepad_Special_Right || Key == EKeys::P || Key == EKeys::BackSpace)
+	{
+		if ((Key == EKeys::Gamepad_Special_Right || Key == EKeys::P) && Page == 1) { if (ANSPlayerController* P = PausePC(PC)) P->ClosePause(); return FReply::Handled(); }
+		Back();
+		return FReply::Handled();
+	}
+	if (Key == EKeys::Enter || Key == EKeys::SpaceBar || Key == EKeys::E || Key == EKeys::Gamepad_FaceButton_Bottom) { Activate(Sel); return FReply::Handled(); }
+	if (Key == EKeys::W) { Move(-1); return FReply::Handled(); }
+	if (Key == EKeys::S) { Move(1); return FReply::Handled(); }
+	return FReply::Unhandled();
+}
+
+FNavigationReply SNSPause::OnNavigation(const FGeometry& G, const FNavigationEvent& E)
+{
+	// arrows, the d-pad and the stick all come through here
+	const EUINavigation N = E.GetNavigationType();
+	if (N == EUINavigation::Up || N == EUINavigation::Previous) Move(-1);
+	else if (N == EUINavigation::Down || N == EUINavigation::Next) Move(1);
+	return FNavigationReply::Stop();
 }
 
 // ============================================================================================ rock, paper, scissors

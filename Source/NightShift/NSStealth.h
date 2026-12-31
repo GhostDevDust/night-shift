@@ -132,6 +132,8 @@ public:
 	virtual FString Objective() const;
 	/** Where the red X goes on the map (false: nowhere in particular). */
 	virtual bool MapTarget(const FVector& From, FVector& Out) const;
+	/** The map's red X is this job's to say (false: the story's, like night one; the plant's security). */
+	virtual bool OwnsMap() const { return true; }
 	/** A chase (ANSChase) is over: bSafe = you got to one of its safe points. */
 	virtual void OnChaseDone(class ANSChase* C, bool bSafe);
 	bool HasPhoto() const { return bHavePhoto; }

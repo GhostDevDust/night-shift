@@ -50,6 +50,24 @@ void UNSCarry::Go(UWorld* From, const FString& Map, const FString& ArriveId)
 	UGameplayStatics::OpenLevel(From, FName(*Map));
 }
 
+void UNSCarry::Warp(UWorld* From, const FString& Map, const FString& Name, const TArray<FString>& Cmds)
+{
+	if (!From) return;
+	// a clean start: nothing carried over, no grates visited, no heat
+	bHave = false;
+	Stops.Reset();
+	Gone.Reset();
+	Jobs.Reset();
+	Photos.Reset();
+	Heat = 0;
+	ArriveAt.Reset();
+	bArriving = false;
+	WarpCmds = Cmds;
+	WarpName = Name;
+	bWarping = true;
+	UGameplayStatics::OpenLevel(From, FName(*Map));
+}
+
 void UNSCarry::MarkGone(const AActor* A)
 {
 	// only things placed in the level have a name that's the same next time it loads
@@ -94,6 +112,9 @@ void UNSCarry::Save(UWorld* W)
 	FollowerAccum = S->FollowerAccum;
 	bGusGone = S->bGusGone;
 	bTravelled = S->bTravelled;
+	bTorchOn = S->bTorchOn;
+	Orders = S->Orders;
+	Flags = S->Flags;
 
 	if (Q)
 	{
@@ -129,6 +150,14 @@ void UNSCarry::RestoreStory(UNSStory* S) const
 	S->FollowerAccum = FollowerAccum;
 	S->bGusGone = bGusGone;
 	S->bTravelled = bTravelled;
+	S->bTorchOn = bTorchOn;
+	S->Flags = Flags;
+	// (orders carry their progress; ones added to the file since keep their fresh state)
+	for (const FNSOrder& O : Orders)
+	{
+		const int32 I = S->FindOrder(O.Id);
+		if (S->Orders.IsValidIndex(I)) { S->Orders[I].bGiven = O.bGiven; S->Orders[I].bDone = O.bDone; S->Orders[I].Cleaned = O.Cleaned; S->Orders[I].Total = O.Total; }
+	}
 	// night one's already over: don't show its end card (or leave for the bank) again
 	S->bEndSeen = bTravelled && Stage == ENSStage::Done;
 }

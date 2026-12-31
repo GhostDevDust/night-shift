@@ -121,6 +121,7 @@ void UNSQuests::LoadFile(const FString& Path)
 			C.Seen = Str(*Learn, TEXT("seen"));
 			C.Talked = Str(*Learn, TEXT("talked"));
 			C.PassedOf = Str(*Learn, TEXT("passed"));
+			C.Read = Str(*Learn, TEXT("read"));
 		}
 		if (C.Id.IsEmpty()) { UE_LOG(LogNightShift, Warning, TEXT("quests: a card in %s has no id"), *Path); continue; }
 		Cards.Add(C);
@@ -137,6 +138,9 @@ void UNSQuests::LoadFile(const FString& Path)
 		C.Hear = (float)Num(O, TEXT("hear"), C.Hear);
 		C.Spread = (float)Num(O, TEXT("spread"), C.Spread);
 		C.TooClose = Str(O, TEXT("too_close"), C.TooClose);
+		bool bFlag = false;
+		if (O->TryGetBoolField(TEXT("direct"), bFlag)) C.bDirect = bFlag;
+		if (O->TryGetBoolField(TEXT("manual"), bFlag)) C.bManual = bFlag;
 		for (const TSharedPtr<FJsonObject>& L : Objs(O, TEXT("lines"))) C.Lines.Add({ (int32)Num(L, TEXT("who"), 0), Str(L, TEXT("say")) });
 		Convos.Add(C);
 	}
@@ -378,6 +382,27 @@ bool UNSQuests::MetAll(const TArray<FString>& Requires) const
 			const UNSStory* S = UNSStory::Get(this);
 			if (!S || !S->HasMop()) return false;
 		}
+		else if (R.StartsWith(TEXT("item:")))
+		{
+			const UNSStory* S = UNSStory::Get(this);
+			if (!S || S->Items.FindRef(FName(*R.Mid(5))) <= 0) return false;
+		}
+		else if (R.StartsWith(TEXT("order:")))
+		{
+			const UNSStory* S = UNSStory::Get(this);
+			if (!S || !S->OrderDone(R.Mid(6))) return false;
+		}
+		else if (R.StartsWith(TEXT("flag:")))
+		{
+			const UNSStory* S = UNSStory::Get(this);
+			if (!S || !S->Flags.Contains(R.Mid(5))) return false;
+		}
+		else if (R.StartsWith(TEXT("stage:")))
+		{
+			const UNSStory* S = UNSStory::Get(this);
+			const int64 V = StaticEnum<ENSStage>()->GetValueByNameString(R.Mid(6));
+			if (!S || V == INDEX_NONE || (int64)S->Stage < V) return false;
+		}
 		else if (R.StartsWith(TEXT("known:")) || R.StartsWith(TEXT("pinned:")))
 		{
 			const bool bPin = R.StartsWith(TEXT("pinned:"));
@@ -425,6 +450,7 @@ void UNSQuests::StartConvo(int32 I)
 	FNSConvo& C = Convos[I];
 	if (!ResolveSpeakers(C)) { UE_LOG(LogNightShift, Warning, TEXT("quests: can't find the speakers for %s"), *C.Id); return; }
 	C.State = FNSConvo::EState::Playing;
+	UE_LOG(LogNightShift, Log, TEXT("conversation %s: start"), *C.Id);
 	C.Line = -1;
 	C.LineT = 0.f;
 	C.Cool = 0.f;
@@ -449,12 +475,14 @@ void UNSQuests::TickConvo(FNSConvo& C, float Dt)
 		C.CheckT -= Dt;
 		if (C.CheckT > 0.f) return;
 		C.CheckT = 0.25f;
-		if (!Met(C)) { C.MetT = 0.f; return; }
+		if (C.bManual || !Met(C)) { C.MetT = 0.f; return; }
 		C.MetT += 0.25f;
 		if (C.MetT < 4.f || bBoardOpen) return;          // let whatever just happened finish first
+		if (Convos.ContainsByPredicate([](const FNSConvo& X) { return X.State == FNSConvo::EState::Playing; })) return;
 		if (!ResolveSpeakers(C) || !Centre(C, Mid, Spread) || Spread > C.Spread) return;
-		if (FVector::Dist2D(P->GetActorLocation(), Mid) > C.Hear * HatK()) return;
+		if (FVector::Dist2D(P->GetActorLocation(), Mid) > C.Hear * HatK() || FMath::Abs(P->GetActorLocation().Z - 92.f - Mid.Z) > 300.f) return;
 		C.State = FNSConvo::EState::Playing;
+		UE_LOG(LogNightShift, Log, TEXT("conversation %s: overheard"), *C.Id);
 		C.Line = -1;
 		C.LineT = 0.f;
 		return;
@@ -463,13 +491,13 @@ void UNSQuests::TickConvo(FNSConvo& C, float Dt)
 	// playing
 	if (!ResolveSpeakers(C) || !Centre(C, Mid, Spread)) { EndConvo(C, false); return; }
 	const float D = FVector::Dist2D(P->GetActorLocation(), Mid);
-	if (D > C.Hear * 1.5f * HatK())
+	if (D > C.Hear * 1.5f * HatK() || FMath::Abs(P->GetActorLocation().Z - 92.f - Mid.Z) > 400.f)
 	{
 		EndConvo(C, false, TEXT("...too far away to hear the rest."));
 		return;
 	}
 	// right up in their faces: they clam up
-	if (ANSSupervisor* Lead = C.Who[0].Get())
+	if (ANSSupervisor* Lead = C.bDirect ? nullptr : C.Who[0].Get())
 	{
 		const FVector To = (P->GetActorLocation() - Lead->GetActorLocation()).GetSafeNormal2D();
 		if (D < 230.f && FVector::DotProduct(Lead->GetActorForwardVector().GetSafeNormal2D(), To) > 0.2f)
@@ -501,17 +529,22 @@ void UNSQuests::SayLine(FNSConvo& C)
 	FVector Mid;
 	float Spread;
 	Centre(C, Mid, Spread);
+	const APawn* Jp = UGameplayStatics::GetPlayerPawn(this, 0);
 	for (int32 k = 0; k < C.Who.Num(); ++k)
 	{
 		ANSSupervisor* S = C.Who[k].Get();
 		if (!S) continue;
-		const FVector Look = (k == L.Who || !Who) ? Mid + (Mid - S->GetActorLocation()) : Who->GetActorLocation();
+		FVector Look = (k == L.Who || !Who) ? Mid + (Mid - S->GetActorLocation()) : Who->GetActorLocation();
+		if (C.bDirect && Jp) Look = Jp->GetActorLocation();                                          // (talking to you)
+		else if (C.Who.Num() == 1) Look = S->GetActorLocation() + S->GetActorForwardVector() * 100.f;   // (on the phone: as they were)
 		S->Hold(Secs + 1.5f, Look);
 	}
 }
 
 void UNSQuests::EndConvo(FNSConvo& C, bool bHeard, const FString& Why)
 {
+	UE_LOG(LogNightShift, Log, TEXT("conversation %s: %s at line %d%s%s"), *C.Id, bHeard ? TEXT("heard") : TEXT("broke off"), C.Line,
+		Why.IsEmpty() ? TEXT("") : TEXT(": "), *Why);
 	for (const TWeakObjectPtr<ANSSupervisor>& W : C.Who)
 	{
 		if (W.IsValid()) W->Hold(0.8f, W->GetActorLocation() + W->GetActorForwardVector() * 100.f);
@@ -533,6 +566,12 @@ void UNSQuests::EndConvo(FNSConvo& C, bool bHeard, const FString& Why)
 	{
 		if (Cards[i].Heard == C.Id) Learn(i);
 	}
+}
+
+void UNSQuests::OnRead(const FString& ClueId)
+{
+	if (ClueId.IsEmpty()) return;
+	for (int32 i = 0; i < Cards.Num(); ++i) if (Cards[i].Read == ClueId) Learn(i);
 }
 
 // --------------------------------------------------------------------------------------------- contacts

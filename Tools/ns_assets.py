@@ -263,7 +263,10 @@ EXACT_COLLISION = {"SM_Toilet", "SM_Sink",
                    # the street (night three): a lamp's or a film light's hull would be a wedge of air you can't walk or see through,
                    # and you step into the phone booth and stand behind the kiosk's counter
                    "SM_StreetLamp", "SM_TrafficLight", "SM_FilmLight", "SM_TVCamera", "SM_PhoneBooth", "SM_Kiosk", "SM_Bench",
-                   "SM_ParkingMeter", "SM_Ladder", "SM_Meteor", "SM_NewsVan"}
+                   "SM_ParkingMeter", "SM_Ladder", "SM_Meteor", "SM_NewsVan",
+                   # the plant's other floors (Dec 30): the camera sits down inside the reject bin (a hull would cover it),
+                   # you see between the tripod's legs and the uplink mast's lattice, the backdrop's sheet is thin
+                   "SM_RejectBin", "SM_BadgeCam", "SM_UplinkMast", "SM_Backdrop", "SM_DummyRack"}
 
 
 def ensure_collision(names=None):

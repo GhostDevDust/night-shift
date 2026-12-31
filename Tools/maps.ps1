@@ -10,4 +10,6 @@ if (-not $DrawOnly) {
     Where-Object { $_.Line -notmatch 'LogInit: Display' } |
     ForEach-Object { $_.Line -replace '^\[.*?\]\[.*?\]', '' }
 }
-python "$p\Tools\make_maps.py" $Maps.Split(',')
+# (the plant's other floors are pages of the same dump)
+$draw = $Maps.Split(',') | ForEach-Object { $_; if ($_ -eq 'Lvl_Plant') { 'Lvl_Plant_B'; 'Lvl_Plant_2' } }
+python "$p\Tools\make_maps.py" $draw

@@ -1,0 +1,28 @@
+{
+  "_about": "Ms. Gloria Hatch, Facilities Manager: the janitor's new boss, who 'promotes' him and hands over the dead janitor's keys. Tall, thin, severe and immaculate, a strict 1960s office manager: a tall bun of dark hair with grey streaks at the temples, square glasses, thin painted lips in a slightly smug smile, pearls, a mustard skirt suit over a cream blouse, sensible oxblood shoes. True form: a tall porcelain squid with red slit eyes and a curtain of feelers.",
+  "extends": "base/exec",
+  "name": "Hatch",
+  "skin": "#f1d0bb",
+  "build": { "height_cm": 194, "hip": 0.74, "shoulder": 0.6, "belly": 0.9, "chest": 0.9, "hips": 0.8, "limb": 0.86, "arm_spread": 2, "leg_spread": 3 },
+  "head": {
+    "shape": "egg",
+    "w": 24.5,
+    "h": 44.0,
+    "d": 25.0,
+    "jaw": 0.94,
+    "hair": { "style": "bun", "color": "#2a2024", "volume": 1.5, "streak": { "color": "#c9c6cc", "x": [-8.0, 8.0], "w": 3.0 } },
+    "brows": { "color": "#2a2024", "angle": 7, "thick": 0.95, "arch": 1.4, "lift": 1.5 },
+    "glasses": { "style": "square", "color": "#2a1414", "thick": 0.6 },
+    "nose": { "type": "pointy", "size": 4.2 },
+    "mouth": { "smile": 0.4, "w": 3.6, "lips": "#a3243a", "lip": 0.5 },
+    "eyes": { "lid": 0.72 },
+    "blush": 0.18
+  },
+  "outfit": {
+    "top": { "type": "jacket", "color": "#c9941f", "sleeves": "long", "shirt": "#f4ecd8", "drop": 3.0 },
+    "bottoms": { "type": "skirt", "color": "#c9941f", "length": -3.0 },
+    "shoes": { "type": "shoe", "color": "#4a1c18", "sole": "#241210" },
+    "extras": { "tie": null, "pearls": "#fbf6ec" }
+  },
+  "alien": { "species": "squid", "skin": "#ebe5f3", "belly": "#4e2466", "iris": "#e8142e", "spots": 0.11, "head": { "w": 25.5, "h": 46.0, "lid": 0.4, "feelers": 5, "feeler_len": 14.0 } }
+}

@@ -56,6 +56,21 @@ ANSCharacter::ANSCharacter()
 	HeldLight->SetCastShadows(false);
 	HeldLight->SetVisibility(false);
 
+	// the keychain flashlight: low on the left, a narrow warm beam (it casts shadows: it's the light in the dark rooms)
+	Torch = CreateDefaultSubobject<USpotLightComponent>(TEXT("Torch"));
+	Torch->SetupAttachment(Camera);
+	Torch->SetRelativeLocation(FVector(12.f, -14.f, -12.f));
+	Torch->SetIntensityUnits(ELightUnits::Candelas);
+	Torch->SetIntensity(55.f);
+	Torch->SetAttenuationRadius(1500.f);
+	Torch->SetOuterConeAngle(24.f);
+	Torch->SetInnerConeAngle(9.f);
+	Torch->SetLightColor(FLinearColor(1.f, .94f, .82f));
+	Torch->SetCastShadows(true);
+	Torch->SetVolumetricScatteringIntensity(1.2f);
+	Torch->SetSourceRadius(2.f);
+	Torch->SetVisibility(false);
+
 	PhotoCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("PhotoCapture"));
 	PhotoCapture->SetupAttachment(Camera);
 	PhotoCapture->bCaptureEveryFrame = false;
@@ -125,6 +140,8 @@ void ANSCharacter::BuildInput()
 	IA_Tool3 = MakeAction(this, TEXT("IA_Tool3"), EInputActionValueType::Boolean);
 	IA_Crouch = MakeAction(this, TEXT("IA_Crouch"), EInputActionValueType::Boolean);
 	IA_Aim = MakeAction(this, TEXT("IA_Aim"), EInputActionValueType::Boolean);
+	IA_Torch = MakeAction(this, TEXT("IA_Torch"), EInputActionValueType::Boolean);
+	IA_Pause = MakeAction(this, TEXT("IA_Pause"), EInputActionValueType::Boolean);
 
 	auto Swz = [this](FEnhancedActionKeyMapping& M) {
 		UInputModifierSwizzleAxis* S = NewObject<UInputModifierSwizzleAxis>(IMC);
@@ -137,9 +154,17 @@ void ANSCharacter::BuildInput()
 	{ FEnhancedActionKeyMapping& M = IMC->MapKey(IA_Move, EKeys::S); Swz(M); Neg(M); }
 	{ IMC->MapKey(IA_Move, EKeys::D); }
 	{ FEnhancedActionKeyMapping& M = IMC->MapKey(IA_Move, EKeys::A); Neg(M); }
-	{ IMC->MapKey(IA_Move, EKeys::Gamepad_Left2D); }
+	// (a dead zone on both sticks: a worn stick that rests a little off centre would otherwise walk and turn you)
+	auto Dead = [this](FEnhancedActionKeyMapping& M) {
+		UInputModifierDeadZone* D = NewObject<UInputModifierDeadZone>(IMC);
+		D->LowerThreshold = 0.2f;
+		D->UpperThreshold = 1.f;
+		D->Type = EDeadZoneType::Radial;
+		M.Modifiers.Add(D);
+	};
+	{ FEnhancedActionKeyMapping& M = IMC->MapKey(IA_Move, EKeys::Gamepad_Left2D); Dead(M); }
 	{ FEnhancedActionKeyMapping& M = IMC->MapKey(IA_Look, EKeys::Mouse2D); (void)M; }
-	{ FEnhancedActionKeyMapping& M = IMC->MapKey(IA_Look, EKeys::Gamepad_Right2D);
+	{ FEnhancedActionKeyMapping& M = IMC->MapKey(IA_Look, EKeys::Gamepad_Right2D); Dead(M);
 	  UInputModifierScalar* Sc = NewObject<UInputModifierScalar>(IMC); Sc->Scalar = FVector(3.f, 3.f, 1.f); M.Modifiers.Add(Sc); }
 	IMC->MapKey(IA_Jump, EKeys::SpaceBar);
 	IMC->MapKey(IA_Jump, EKeys::Gamepad_FaceButton_Bottom);
@@ -164,6 +189,11 @@ void ANSCharacter::BuildInput()
 	IMC->MapKey(IA_Map, EKeys::Gamepad_Special_Left);      // (the View button)
 	IMC->MapKey(IA_Aim, EKeys::RightMouseButton);
 	IMC->MapKey(IA_Aim, EKeys::Gamepad_LeftTrigger);
+	IMC->MapKey(IA_Torch, EKeys::F);
+	IMC->MapKey(IA_Torch, EKeys::Gamepad_FaceButton_Top);
+	IMC->MapKey(IA_Pause, EKeys::Escape);
+	IMC->MapKey(IA_Pause, EKeys::P);
+	IMC->MapKey(IA_Pause, EKeys::Gamepad_Special_Right);   // (the Menu / Start button)
 }
 
 void ANSCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
@@ -191,6 +221,13 @@ void ANSCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
 	EIC->BindAction(IA_Crouch, ETriggerEvent::Started, this, &ANSCharacter::ToggleCrouch);
 	EIC->BindAction(IA_Aim, ETriggerEvent::Started, this, &ANSCharacter::AimOn);
 	EIC->BindAction(IA_Aim, ETriggerEvent::Completed, this, &ANSCharacter::AimOff);
+	EIC->BindAction(IA_Torch, ETriggerEvent::Started, this, &ANSCharacter::ToggleTorch);
+	EIC->BindAction(IA_Pause, ETriggerEvent::Started, this, &ANSCharacter::PausePressed);
+}
+
+void ANSCharacter::PausePressed()
+{
+	if (ANSPlayerController* PC = Cast<ANSPlayerController>(Controller)) PC->OpenPause();
 }
 
 void ANSCharacter::Move(const FInputActionValue& V)
@@ -219,6 +256,8 @@ void ANSCharacter::InteractPressed()
 	if (bInputLocked) return;
 	// in a locker, E always means "step out", whatever you're looking at
 	if (ANSHideCloset* Spot = HideSpot.Get()) { Spot->Leave(this); return; }
+	// reading something: E puts it down
+	if (UNSStory* S = UNSStory::Get(this); S && S->IsReading()) { S->StopReading(); return; }
 	if (Blend.IsValid()) { StopBlending(); return; }
 	if (Focus)
 	{
@@ -262,6 +301,38 @@ void ANSCharacter::PlaceTapeLight()
 }
 
 void ANSCharacter::UseStopped() { bUseHeld = false; }
+
+// --------------------------------------------------------------------------------------------- the keychain light
+bool ANSCharacter::IsTorchOn() const
+{
+	const UNSStory* S = UNSStory::Get(this);
+	return S && S->bTorchOn && S->HasKeyRing();
+}
+
+void ANSCharacter::ToggleTorch()
+{
+	if (bInputLocked) return;
+	UNSStory* S = UNSStory::Get(this);
+	if (!S) return;
+	if (!S->HasKeyRing())
+	{
+		S->Toast(TEXT("You don't have a flashlight."), FLinearColor(1, 1, 1), 1.5f);
+		return;
+	}
+	S->bTorchOn = !S->bTorchOn;
+	NS::Play2D(this, TEXT("S_Click"), 0.6f, S->bTorchOn ? 1.f : 0.85f);
+}
+
+bool ANSCharacter::TorchSpot(FVector& Out) const
+{
+	if (!Torch) return false;
+	FHitResult H;
+	FCollisionQueryParams Q(TEXT("NSTorchSpot"), false, this);
+	const FVector From = Torch->GetComponentLocation();
+	if (!GetWorld()->LineTraceSingleByChannel(H, From, From + Torch->GetForwardVector() * 1400.f, ECC_Visibility, Q)) return false;
+	Out = H.ImpactPoint + H.ImpactNormal * 4.f;
+	return true;
+}
 
 void ANSCharacter::Tool1() { if (UNSStory* S = UNSStory::Get(this)) S->Equip(S->OwnedTools.Contains(ENSTool::MopDriver) ? ENSTool::MopDriver : ENSTool::Mop); }
 void ANSCharacter::Tool3() { if (UNSStory* S = UNSStory::Get(this)) S->Equip(ENSTool::TapeLight); }
@@ -446,6 +517,7 @@ void ANSCharacter::UpdateViewModel(float Dt)
 void ANSCharacter::UpdateFocus()
 {
 	Focus = nullptr;
+	FocusComp = nullptr;
 	FocusPrompt = FText::GetEmpty();
 	ScrubTarget = nullptr;
 	FHitResult Hit;
@@ -455,6 +527,7 @@ void ANSCharacter::UpdateFocus()
 	if (GetWorld()->SweepSingleByChannel(Hit, From, From + Dir * 260.f, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(6.f), Q))
 	{
 		AActor* A = Hit.GetActor();
+		FocusComp = Hit.GetComponent();
 		if (A && A->Implements<UNSInteractable>())
 		{
 			INSInteractable* I = Cast<INSInteractable>(A);
@@ -500,7 +573,7 @@ void ANSCharacter::UpdateFocus()
 			if (It->IsClean()) continue;
 			const FVector To = It->GetActorLocation() - GetActorLocation();
 			const float D = To.Size2D();
-			if (D > 230.f) continue;
+			if (D > 230.f || FMath::Abs(To.Z + 90.f) > 160.f) continue;      // (on this floor: the mop doesn't reach through it)
 			const float Facing = FVector::DotProduct(To.GetSafeNormal2D(), Dir.GetSafeNormal2D());
 			if (Facing < 0.55f) continue;
 			if (D < Best) { Best = D; ScrubTarget = *It; }
@@ -574,6 +647,7 @@ void ANSCharacter::Tick(float Dt)
 		if (Mi && Mi->IsTrespassing(GetActorLocation())) { ActionProgress = 0.f; ActionLabel = FText::FromString(bMoppingFloor ? TEXT("Mopping. Nothing to see here.") : TEXT("Hold  LMB  to mop  (look busy)")); }
 	}
 	UpdateViewModel(Dt);
+	if (Torch) Torch->SetVisibility(IsTorchOn());
 	PhotoCooldown = FMath::Max(0.f, PhotoCooldown - Dt);
 	FlashLight->SetIntensity(FMath::Max(0.f, FlashLight->Intensity - Dt * 110000.f));
 }

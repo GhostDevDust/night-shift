@@ -28,11 +28,26 @@ def _hairline(h, front_up=4.6, nape=0.20, side_drop=0.0, burns=3.0):
     return f
 
 
-def hair_paint(col, seed=3.0):
+def hair_paint(col, seed=3.0, streak=None):
     c = hexcol(col) if isinstance(col, str) else np.asarray(col, float)
+    st = streak if isinstance(streak, dict) else ({"color": streak} if streak else None)
 
     def paint(p, base):
-        return base * (0.86 + 0.28 * fbm(p * np.array([1.0, 1.0, 2.2]), 2.2, seed)[:, None])
+        grain = 0.86 + 0.28 * fbm(p * np.array([1.0, 1.0, 2.2]), 2.2, seed)[:, None]
+        out = base * grain
+        if st:
+            # streaks of another colour (a grey streak) combed front to back: soft bands across the head at each x
+            # (cm from the middle, + = their left), their edges a little ragged along the comb
+            hw = st.get("w", 3.0) * 0.5
+            xs = st.get("x", 5.0)
+            xs = xs if isinstance(xs, (list, tuple)) else [xs]
+            x = p[:, 0] + (noise(p * np.array([1.0, 0.25, 1.0]), 1.4, seed + 7.0) - 0.5) * hw * 0.9
+            t = np.zeros(len(p))
+            for x0 in xs:
+                t = np.maximum(t, np.clip(1.6 * (1 - np.abs(x - x0) / hw), 0, 1))
+            t = (t * t * (3 - 2 * t))[:, None]
+            out = out * (1 - t) + hexcol(st.get("color", "#c9c9cf")) * grain * t
+        return out
     return paint
 
 
@@ -43,7 +58,7 @@ def add_hair(h):
         return
     S, W, H, D, C = h.solid, h.W, h.H, h.D, h.C
     col = hr.get("color", "#2b1d16")
-    hp = hair_paint(col)
+    hp = hair_paint(col, streak=hr.get("streak"))
     vol = hr.get("volume", 1.0)
     add = lambda name, fn, k=0.6, bias=0.2, c=col: S.add(name, fn, c, mat=MATTE, k=k, paint=hp, bias=bias)
     line = _hairline(h)

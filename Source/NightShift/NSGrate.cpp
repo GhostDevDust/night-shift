@@ -139,7 +139,7 @@ bool ANSGrate::Watched() const
 	for (TActorIterator<ANSSupervisor> It(GetWorld()); It; ++It)
 	{
 		if (It->bHuman || It->IsGrabbed()) continue;
-		if (FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < WatchRange) return true;
+		if (FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < WatchRange && FMath::Abs(It->GetActorLocation().Z - GetActorLocation().Z) < 250.f) return true;
 	}
 	return false;
 }
@@ -194,7 +194,8 @@ void ANSGrate::Tick(float Dt)
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	const APawn* P = PC ? PC->GetPawn() : nullptr;
 	const FVector Cam = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : GetActorLocation() + FVector(0, 0, 150.f);
-	const float D = P ? FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) : 1e9f;
+	// (only from this floor: the plant's other floors are right over and under the closet's drain)
+	const float D = P && FMath::Abs(P->GetActorLocation().Z - 92.f - GetActorLocation().Z) < 300.f ? FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) : 1e9f;
 	const bool bWatched = Watched();
 	DuckT = FMath::Max(0.f, DuckT - Dt);
 	PsstT = FMath::Max(0.f, PsstT - Dt);

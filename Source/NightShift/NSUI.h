@@ -146,6 +146,31 @@ private:
 	void CatchNotes();
 };
 
+/** The pause menu (Dec 31): Resume, Travel (ANSPlayerController::WarpSpots: any night, any floor, set up for a
+ *  demo), Quit. Arrows / W S / d-pad / stick to choose, Enter / Space / A to go, Esc / B / Start to go back. */
+class SNSPause : public SCompoundWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SNSPause) {}
+		SLATE_ARGUMENT(TWeakObjectPtr<APlayerController>, PC)
+	SLATE_END_ARGS()
+	void Construct(const FArguments& Args);
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyDown(const FGeometry& G, const FKeyEvent& K) override;
+	virtual FNavigationReply OnNavigation(const FGeometry& G, const FNavigationEvent& E) override;
+	void ShowTravel();
+private:
+	TWeakObjectPtr<APlayerController> PC;
+	int32 Page = 0, Sel = 0;
+	TSharedPtr<SBox> Body;
+	void Rebuild();
+	int32 Count() const;
+	void Move(int32 D);
+	void Activate(int32 I);
+	void Back();
+	TSharedRef<SWidget> Row(int32 I, const FString& Name, const FString& Blurb, bool bBig);
+};
+
 /** Rock, paper, scissors with Gus. Whatever you pick, Gus picks what beats it. */
 class SNSRps : public SCompoundWidget
 {

@@ -62,7 +62,7 @@ def make(mesh_fn, image_fn):
     # ---------------------------------------------------------------- baseboards + grime along every wall
     import build_wings
     # the closet door, the restroom door (build_plant RX_DOOR) and the flavour lab's doorway; the refinery's is in W
-    doors = ((735, 865), (1590, 1720), build_wings.L_DOOR[:2])
+    doors = ((735, 865), (1590, 1720), build_wings.L_DOOR[:2], (1050, 1360))      # (the last: the freight lift)
     wdoor = build_wings.O_DOOR[:2]
     near_door = lambda a, m: any(d0 - m < a < d1 + m for (d0, d1) in doors)
     near_wdoor = lambda a, m: wdoor[0] - m < a < wdoor[1] + m
@@ -123,7 +123,7 @@ def make(mesh_fn, image_fn):
     # ---------------------------------------------------------------- signs
     sign("T_SignCustodian", "N", 800, 252, 42, 12, glow=0.05)
     sign("T_SignWashHands", "N", 600, 160, 34, 46)
-    sign("T_SignHairnets", "N", 1150, 175, 40, 52)
+    sign("T_SignHairnets", "N", 1500, 150, 40, 52)
     sign("T_SignNoSmoking", "N", 2850, 300, 40, 52)
     sign("T_SignQuota", "N", 3600, 330, 120, 50)
     sign("T_SignHappyViolations", "W", -700, 300, 90, 60)
@@ -179,9 +179,17 @@ def seams(span_fn):
     """Upper-wall cladding: thin vertical seams every 3 m and a horizontal seam at 8 m, so the big cream walls read
     as panels."""
     col = "#D9CBB0"
+    import build_floors
+    wins = build_floors.L2_WINDOWS
     for x in range(300, HX1, 300):
         for (y0, y1) in ((HY1 - 16.5, HY1 - 14.5), (HY0 + 14.5, HY0 + 16.5)):
-            span_fn(x - 1.5, x + 1.5, y0, y1, 248, 1500, col, "Dressing/Seams", "Seam", rough=0.9)
+            # (round Level 2's windows in the north wall, and not down the lift's door frame)
+            z0 = 300 if (y0 > 0 and build_floors.DX0 - 40 < x < build_floors.DX1 + 40) else 248
+            if y0 > 0 and any(a - 10 < x < b + 10 for (a, b) in wins):
+                span_fn(x - 1.5, x + 1.5, y0, y1, z0, build_floors.Z2 + 60, col, "Dressing/Seams", "Seam", rough=0.9)
+                span_fn(x - 1.5, x + 1.5, y0, y1, build_floors.Z2 + 300, 1500, col, "Dressing/Seams", "Seam", rough=0.9)
+            else:
+                span_fn(x - 1.5, x + 1.5, y0, y1, z0, 1500, col, "Dressing/Seams", "Seam", rough=0.9)
     import build_wings
     d0, d1, dh = build_wings.O_DOOR
     for y in range(HY0 + 300, HY1, 300):

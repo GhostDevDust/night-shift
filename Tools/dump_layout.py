@@ -18,7 +18,8 @@ MARKERS = {"NSDoor": "door", "NSHideCloset": "locker", "NSDuctVent": "vent", "NS
 
 
 NOT_THINGS = {"NSSupervisor", "NSCow", "NSPickup", "NSMission", "NSTailJob", "NSScene", "NSPoop", "NSClaw", "NSTapeLight",
-              "NSVent", "NSBlendSpot", "NSProxSpot", "NSMachineSteam"}
+              "NSVent", "NSBlendSpot", "NSProxSpot", "NSMachineSteam", "NSClue", "NSPromotion", "NSArena", "NSPlantWatch",
+              "NSSpecimen"}
 
 
 def dump(name):

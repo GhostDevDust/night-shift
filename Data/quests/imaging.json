@@ -1,0 +1,113 @@
+{
+ "id": "imaging",
+ "title": "Signal & Imaging",
+ "solved": "Cow 221 goes out on Channel 6. Every home in town. 98.7%. And the badge camera shows them as they are.",
+ "objectives": [
+  {
+   "until": "si_heard",
+   "text": "Signal & Imaging (Level 2) is guarded: listen from the corridor (mopping helps)"
+  },
+  {
+   "until": "uplink",
+   "text": "Find out what the signal room sends out (and where)"
+  }
+ ],
+ "conversations": [
+  {
+   "id": "si_guard",
+   "speakers": [
+    "SecGuard",
+    "SignalTech"
+   ],
+   "names": [
+    "Officer Kemp",
+    "Wes"
+   ],
+   "requires": [
+    "stage:ArenaJob"
+   ],
+   "hear": 760,
+   "spread": 900,
+   "too_close": "HEY. Staff only, custodian.",
+   "lines": [
+    {
+     "who": 1,
+     "say": "Somebody's been in the duct again. I heard knocking."
+    },
+    {
+     "who": 0,
+     "say": "Rats. It's always rats."
+    },
+    {
+     "who": 1,
+     "say": "Rats don't knock, Kemp."
+    },
+    {
+     "who": 0,
+     "say": "Then it's the new janitor. Hatch gave him Gus's keys."
+    },
+    {
+     "who": 1,
+     "say": "Did R&D ever come for the old badge camera? The one that shows everybody... as-is?"
+    },
+    {
+     "who": 0,
+     "say": "It's in the reject bin in Imaging. Nobody looks through it. Hatch's orders."
+    },
+    {
+     "who": 1,
+     "say": "...I looked through it once."
+    },
+    {
+     "who": 0,
+     "say": "And?"
+    },
+    {
+     "who": 1,
+     "say": "And I don't look in mirrors any more."
+    }
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "id": "si_heard",
+   "kind": "note",
+   "text": "REJECT BIN, Imaging: a camera that shows them \"as-is\"",
+   "found": "The camera Gus wrote about. It's in a bin.",
+   "detail": "Overheard Officer Kemp and Wes in Signal & Imaging: the old badge camera, the one that shows everybody \"as-is\", is in the reject bin in Imaging. \"Nobody looks through it. Hatch's orders.\" Somebody's been knocking in the duct.",
+   "learn": {
+    "heard": "si_guard"
+   },
+   "tilt": 3
+  },
+  {
+   "id": "uplink",
+   "kind": "note",
+   "paper": "white",
+   "ink": "red",
+   "text": "221 -> CHANNEL 6 -> ALL HOMES (98.7%)",
+   "found": "Cow 221 isn't just broadcasting. She's on TV. Everybody's TV.",
+   "detail": "The main screen in the signal room: UPLINK LIVE. SOURCE: HERD UNIT 221 (BOVINE RELAY). Relay tower, then Channel 6, then all homes: 98.7%. UNBROADCAST: 1.3% (SEWERS?).",
+   "learn": {
+    "read": "uplink"
+   },
+   "tilt": -5
+  },
+  {
+   "id": "rejects",
+   "kind": "note",
+   "paper": "blue",
+   "text": "their BADGE PHOTOS: none of the faces are faces",
+   "found": "Plimpton. Grell. Vonn. Hatch. None of them are... them.",
+   "detail": "A tray of rejected staff ID badges by the bin in Imaging, all taken with the defective camera: Plimpton, Grell, Vonn, Feld, Hatch. Every photo shows something that isn't a face. REJECT, REJECT, REJECT.",
+   "learn": {
+    "read": "reject_badges"
+   },
+   "links": [
+    "si_heard"
+   ],
+   "tilt": 6
+  }
+ ]
+}

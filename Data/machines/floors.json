@@ -1,0 +1,199 @@
+{
+ "_about": "Written by Tools/make_machines.py (edit that, then run it). Format: docs/MACHINES.md.",
+ "decon": {
+  "period": 5.0,
+  "parts": [
+   {
+    "mesh": "SM_DeconArch"
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     13.0,
+     13.0,
+     13.0
+    ],
+    "at": [
+     0.0,
+     0.0,
+     266.0
+    ],
+    "color": "#7dff8a",
+    "glow": 3.0,
+    "rough": 0.3,
+    "blink": {
+     "hz": 0.9
+    }
+   }
+  ],
+  "fx": [
+   {
+    "kind": "puff",
+    "at": [
+     0.0,
+     -82.0,
+     160.0
+    ],
+    "dir": [
+     0.0,
+     1.0,
+     -0.25
+    ],
+    "speed": 120,
+    "spread": 22,
+    "rate": 12,
+    "life": 0.9,
+    "size": [
+     0.03,
+     0.15
+    ],
+    "color": "#f2fff6",
+    "window": [
+     0.0,
+     0.28
+    ]
+   },
+   {
+    "kind": "puff",
+    "at": [
+     0.0,
+     82.0,
+     160.0
+    ],
+    "dir": [
+     0.0,
+     -1.0,
+     -0.25
+    ],
+    "speed": 120,
+    "spread": 22,
+    "rate": 12,
+    "life": 0.9,
+    "size": [
+     0.03,
+     0.15
+    ],
+    "color": "#f2fff6",
+    "window": [
+     0.0,
+     0.28
+    ]
+   },
+   {
+    "kind": "puff",
+    "at": [
+     0.0,
+     0.0,
+     242.0
+    ],
+    "dir": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "speed": 100,
+    "spread": 26,
+    "rate": 10,
+    "life": 1.0,
+    "size": [
+     0.03,
+     0.17
+    ],
+    "color": "#f2fff6",
+    "window": [
+     0.02,
+     0.3
+    ]
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Hiss",
+    "t": 0.0,
+    "at": [
+     0.0,
+     0.0,
+     170.0
+    ],
+    "volume": 0.32,
+    "pitch": 0.85,
+    "range": 1400
+   }
+  ],
+  "lights": [
+   {
+    "at": [
+     0.0,
+     0.0,
+     215.0
+    ],
+    "color": "#9dffb0",
+    "cd": 7,
+    "radius": 380
+   }
+  ]
+ },
+ "uplink": {
+  "period": 2.4,
+  "parts": [
+   {
+    "mesh": "SM_UplinkMast",
+    "collide": true
+   },
+   {
+    "shape": "Sphere",
+    "size": [
+     16.0,
+     16.0,
+     16.0
+    ],
+    "at": [
+     0.0,
+     0.0,
+     334.0
+    ],
+    "color": "#ff3b30",
+    "glow": 4.0,
+    "rough": 0.3,
+    "blink": {
+     "window": [
+      0.0,
+      0.5
+     ]
+    }
+   }
+  ],
+  "lights": [
+   {
+    "at": [
+     0.0,
+     0.0,
+     334.0
+    ],
+    "color": "#ff4a3a",
+    "cd": 9,
+    "radius": 520,
+    "blink": {
+     "window": [
+      0.0,
+      0.5
+     ]
+    }
+   }
+  ],
+  "sounds": [
+   {
+    "name": "S_Hum",
+    "loop": true,
+    "at": [
+     0.0,
+     0.0,
+     60.0
+    ],
+    "volume": 0.2,
+    "pitch": 0.7,
+    "range": 900
+   }
+  ]
+ }
+}

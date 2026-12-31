@@ -33,8 +33,18 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneCaptureComponent2D> PhotoCapture;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> FlashLight;
 
-	/** What the crosshair is on (an INSInteractable), for the HUD. */
+	/** What the crosshair is on (an INSInteractable), for the HUD; and the very part of it (a lift's buttons). */
 	UPROPERTY() TObjectPtr<AActor> Focus;
+	UPROPERTY() TObjectPtr<UPrimitiveComponent> FocusComp;
+	/** The little flashlight on Gus's key ring (Dec 30): F (controller Y) turns it on and off. Guards in a restricted
+	 *  area see you from further with it on, and notice where its beam lands. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class USpotLightComponent> Torch;
+	bool IsTorchOn() const;
+	void ToggleTorch();
+	/** Esc / Start: the pause menu (Dec 31). */
+	void PausePressed();
+	/** Where the beam lands (false: on nothing near). */
+	bool TorchSpot(FVector& Out) const;
 	FText FocusPrompt;
 	/** Mop target under the crosshair and how hard we're scrubbing (0..1) for the HUD. */
 	UPROPERTY() TObjectPtr<class ANSPoop> ScrubTarget;
@@ -117,6 +127,8 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> IA_Tool3;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Crouch;
 	UPROPERTY() TObjectPtr<UInputAction> IA_Aim;
+	UPROPERTY() TObjectPtr<UInputAction> IA_Torch;
+	UPROPERTY() TObjectPtr<UInputAction> IA_Pause;
 	void BuildInput();
 
 	void Move(const FInputActionValue& V);

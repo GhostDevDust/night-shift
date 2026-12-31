@@ -61,7 +61,9 @@ bodies need more so hands clear hips and shoes clear each other.
 - `mouth`: `w`, `smile` (+ up, - down), `open`, `lips` (a colour, for lipstick), `teeth` (`buck`, `grin`).
 - `ears`: `size`, `out`.
 - `hair`: `style` (`none`, `buzz`, `short`, `side_part`, `quiff`, `slick`, `bun`, `pony`, `bob`, `long`, `balding`,
-  `combover`, `afro`, `curls`, `curly_top`, `mop`), `color`, `volume`.
+  `combover`, `afro`, `curls`, `curly_top`, `mop`), `color`, `volume`, and an optional `streak` of another colour
+  combed front to back: `{ "color": "#bfbfc8", "x": 5.0, "w": 5.0 }` (`x` cm from the middle, + = their left, or a
+  list for several; `w` its width in cm). Dr. Voss (`ArenaDoc`) and Ms. Hatch wear one.
 - `facial`: `style` (`stache`, `walrus`, `handlebar`, `beard`, `goatee`, `chinstrap`, `soul`), `color`, `size`.
 - `glasses`: `style` (`round`, `square`), `color`.
 - `hat`: `style` (`hardhat`, `cap`, `hairnet`, `beanie`, `toque`), `color`.

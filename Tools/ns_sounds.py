@@ -1,4 +1,4 @@
-"""Imports Art/sounds/*.wav into /Game/NightShift/Sounds (S_Hum, S_Rumble, S_Rattle and S_Song loop), and Art/music/*.wav (music-lab's loops)
+"""Imports Art/sounds/*.wav into /Game/NightShift/Sounds (S_Hum, S_Rumble, S_Rattle, S_Song, S_Alarm and S_LiftMotor loop), and Art/music/*.wav (music-lab's loops)
 as M_<Name> in the same folder, looping. Run via assets.ps1 sounds."""
 import os
 import unreal
@@ -32,7 +32,7 @@ def import_sounds():
         if s is None:
             unreal.log_error("sound import failed: " + name)
             continue
-        if name in ("S_Hum", "S_Rumble", "S_Rattle", "S_Song", "S_Alarm") or name.startswith("M_"):
+        if name in ("S_Hum", "S_Rumble", "S_Rattle", "S_Song", "S_Alarm", "S_LiftMotor") or name.startswith("M_"):
             s.set_editor_property("looping", True)
             eas.save_loaded_asset(s)
     unreal.log_warning("sounds built: %d" % len(tasks))

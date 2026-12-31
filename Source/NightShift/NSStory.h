@@ -15,8 +15,10 @@ enum class ENSStage : uint8
 	RockPaper,       // settle who mops with Gus
 	GrabMop,
 	CleanMess,       // 3 piles by the grinder
+	Promoted,        // Dec 30: a little later Ms. Hatch (Facilities) comes over: promoted, Gus's keys (ANSPromotion)
+	ArenaJob,        // work order: clean up Arena 1 on Sub-level B (ANSArena)
 	BackToCloset,    // the Underground called: come to the drain in your closet
-	FindCamera,      // they left something behind the toilet in the restroom
+	FindCamera,      // sneak into Signal & Imaging (Level 2): the camera they threw out
 	CraftCamera,     // the note on the busted Polaroid: fix it
 	EquipCamera,
 	PhotoBoss,
@@ -30,6 +32,21 @@ struct FNSEmail
 	GENERATED_BODY()
 	FString From, Subject, Body;
 	bool bRead = false;
+};
+
+/** A work order ("go clean up this mess", Dec 30): Data/jobs/orders.json. The messes for it are ANSPoop actors with
+ *  Job = Id; cleaning them all completes it. */
+USTRUCT()
+struct FNSOrder
+{
+	GENERATED_BODY()
+	FString Id, Title, Objective, Floor;
+	FString From, Subject, Body;                    // the mail it comes in
+	FString DoneToast, DoneFrom, DoneSubject, DoneBody;
+	FString Next;                                   // the order after this one
+	float NextDelay = 10.f;
+	bool bGiven = false, bDone = false;
+	int32 Cleaned = 0, Total = 0;
 };
 
 USTRUCT()
@@ -69,8 +86,47 @@ public:
 	ENSStage Stage = ENSStage::CheckLaptop;
 	void SetStage(ENSStage S);
 	FText ObjectiveText() const;
+	/** The stage's own line (no work orders, no chase or job overriding it). */
+	FString StageObjective() const;
+	FText ObjectiveTextOld() const;
 	int32 MessTotal = 3, MessCleaned = 0;
-	void OnMessCleaned();
+	/** A mess was mopped: Job = its work order (empty: one of the opening's three). */
+	void OnMessCleaned(const FString& Job = FString());
+
+	// --- work orders (Data/jobs/orders.json)
+	UPROPERTY() TArray<FNSOrder> Orders;
+	int32 FindOrder(const FString& Id) const;
+	/** Hand it out: the mail, the objective, the count of its messes. */
+	void GiveOrder(const FString& Id);
+	bool OrderDone(const FString& Id) const { const int32 I = FindOrder(Id); return Orders.IsValidIndex(I) && Orders[I].bDone; }
+	bool OrderGiven(const FString& Id) const { const int32 I = FindOrder(Id); return Orders.IsValidIndex(I) && Orders[I].bGiven; }
+	/** The given, unfinished orders the stage's objective doesn't already cover: "Work order: ...  (1/3)". */
+	FString OrderLines() const;
+	/** Count each order's messes in this level (the ones still dirty plus the ones done). */
+	void CountOrders();
+	/** All its messes are clean: the toast, the thank-you mail, the next order. */
+	void CompleteOrder(int32 I);
+	void LoadOrders();
+	FString NextOrder;
+	float NextOrderT = -1.f;
+
+	// --- things the story remembers happened ("trial": Arena 1's trial is over)
+	TSet<FString> Flags;
+
+	// --- reading something (ANSClue): the paper on screen
+	FString ReadTitle, ReadBody;
+	TWeakObjectPtr<AActor> ReadFrom;
+	void Read(AActor* From, const FString& Title, const FString& Body);
+	void StopReading();
+	bool IsReading() const { return !ReadBody.IsEmpty(); }
+
+	// --- the keychain flashlight on Gus's key ring (F)
+	bool bTorchOn = false;
+	bool HasKeyRing() const { const int32* N = Items.Find(TEXT("KeyRing")); return N && *N > 0; }
+
+	// --- a scene's own chip and objective (the arena's countdown)
+	FString SceneText, SceneObjective;
+	FLinearColor SceneColor = FLinearColor::White;
 
 	// --- toasts (short lines at the bottom of the screen)
 	struct FToast { FString Text; float Time; FLinearColor Color; };

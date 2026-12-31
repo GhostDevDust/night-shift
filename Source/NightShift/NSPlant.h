@@ -285,6 +285,11 @@ private:
 };
 
 // ============================================================================================ the mess
+/** What a mess is (Dec 30: the work orders brought new ones): cow pats, alien goo, a shredded dummy's stuffing,
+ *  scorch marks, a puddle from the leaky water cooler, spilt coffee. */
+UENUM()
+enum class ENSMessKind : uint8 { Poop, Goo, Stuffing, Scorch, Water, Coffee };
+
 UCLASS()
 class NIGHTSHIFT_API ANSPoop : public AActor
 {
@@ -296,6 +301,9 @@ public:
 	virtual void Tick(float Dt) override;
 	UPROPERTY(EditAnywhere) bool bHasPrize = false;    // the busted Polaroid is in this one
 	UPROPERTY(EditAnywhere) float Size = 1.f;
+	UPROPERTY(EditAnywhere) ENSMessKind Kind = ENSMessKind::Poop;
+	/** The work order it belongs to (Data/jobs/orders.json); empty = one of the opening's three by the grinder. */
+	UPROPERTY(EditAnywhere) FString Job;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Pile;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Splat;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Flies;

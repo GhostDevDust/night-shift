@@ -1,0 +1,31 @@
+{
+  "_about": "Brick, the arena's specimen handler: huge and slow, gentle-looking but rough. Very wide shoulders and belly, thick limbs, a small head for his size with a buzz cut and stubble, an orange hard hat, blaze-orange coveralls, thick black gloves and a black rubber apron. True form: a royal-blue tri with an orange lure.",
+  "extends": "base/janitor",
+  "name": "Handler",
+  "skin": "#cf9168",
+  "build": { "leg": 0.4, "spine": 0.8, "neck": 0.2, "arm": 0.58, "hand": 1.15, "hip": 1.12, "shoulder": 1.05, "foot": 0.84, "belly": 1.5, "chest": 1.35, "hips": 1.15, "limb": 1.35, "height_cm": 192, "arm_spread": 13, "leg_spread": 9 },
+  "head": {
+    "shape": "block",
+    "n": 3.6,
+    "crown": 0.9,
+    "w": 28.0,
+    "h": 32.0,
+    "d": 27.0,
+    "jowls": 0.5,
+    "hair": { "style": "buzz", "color": "#2a1e18" },
+    "hat": { "style": "hardhat", "color": "#f26522" },
+    "brows": { "color": "#2a1e18", "angle": -5, "thick": 1.7 },
+    "nose": { "type": "potato", "size": 5.0 },
+    "mouth": { "smile": 0.2, "w": 4.2 },
+    "eyes": { "lid": 0.84, "r": 4.6 },
+    "stubble": 0.85
+  },
+  "outfit": {
+    "top": { "type": "coveralls", "color": "#e5581c", "sleeves": "long" },
+    "shoes": { "type": "boot", "color": "#2a201a", "sole": "#141210" },
+    "gloves": "#1c1c20",
+    "apron": "#1f2125",
+    "extras": { "patch": null }
+  },
+  "alien": { "species": "tri", "skin": "#3f63e6", "belly": "#151c5c", "glow": "#ff8a1a", "iris": "#ffd23a", "head": { "w": 30.0, "h": 40.0, "smile": 0.1, "lid": 0.3 } }
+}

@@ -999,8 +999,14 @@ ANSPoop::ANSPoop()
 void ANSPoop::OnConstruction(const FTransform& Tr)
 {
 	Super::OnConstruction(Tr);
-	Pile->SetStaticMesh(NS::Mesh(TEXT("SM_Poop")));
-	Splat->SetStaticMesh(NS::Mesh(TEXT("SM_PoopSplat")));
+	// each kind is a heap (it shrinks as you scrub) over a flat splat (it fades out)
+	const TCHAR* Meshes[][2] = {
+		{ TEXT("SM_Poop"), TEXT("SM_PoopSplat") }, { TEXT("SM_GooPuddle"), TEXT("SM_GooSplat") },
+		{ TEXT("SM_Stuffing"), TEXT("SM_StuffingScatter") }, { TEXT("SM_ScorchBits"), TEXT("SM_Scorch") },
+		{ nullptr, TEXT("SM_WaterPuddle") }, { TEXT("SM_CoffeeCup"), TEXT("SM_CoffeeSpill") } };
+	const int32 K = FMath::Clamp((int32)Kind, 0, 5);
+	Pile->SetStaticMesh(Meshes[K][0] ? NS::Mesh(Meshes[K][0]) : nullptr);
+	Splat->SetStaticMesh(NS::Mesh(Meshes[K][1]));
 	Splat->SetRelativeLocation(FVector(0, 0, 0.3f));
 	Pile->SetRelativeLocation(FVector(0, 0, 1.f));
 	Flies->SetStaticMesh(NS::Shape(TEXT("Sphere")));
@@ -1022,7 +1028,7 @@ void ANSPoop::Scrub(float Dt)
 	if (Dirt <= 0.f) return;
 	Dirt = FMath::Max(0.f, Dirt - Dt / 2.4f);
 	ScrubSfx -= Dt;
-	if (ScrubSfx <= 0.f) { ScrubSfx = 0.42f; NS::Play(this, TEXT("S_Scrub"), GetActorLocation(), 0.7f, FMath::FRandRange(0.9f, 1.15f), 1200.f); }
+	if (ScrubSfx <= 0.f) { ScrubSfx = 0.42f; NS::Play(this, Kind == ENSMessKind::Goo || Kind == ENSMessKind::Water ? TEXT("S_Squelch") : TEXT("S_Scrub"), GetActorLocation(), 0.7f, FMath::FRandRange(0.9f, 1.15f), 1200.f); }
 	Wobble = 1.f;
 	SudsAmt = FMath::Min(1.f, SudsAmt + Dt * 4.f);
 	if (Dirt <= 0.f)
@@ -1032,7 +1038,7 @@ void ANSPoop::Scrub(float Dt)
 		if (UNSCarry* C = UNSCarry::Get(this)) C->MarkGone(this);
 		if (UNSStory* S = UNSStory::Get(this))
 		{
-			S->OnMessCleaned();
+			S->OnMessCleaned(Job);
 			S->Toast(TEXT("Sparkling!"), FLinearColor(.7f, .95f, 1.f), 2.f);
 		}
 		if (bHasPrize)
@@ -1067,7 +1073,7 @@ void ANSPoop::Tick(float Dt)
 	Splat->SetVisibility(D > 0.f);
 
 	Flies->ClearInstances();
-	if (D > 0.f)
+	if (D > 0.f && Kind == ENSMessKind::Poop)
 	{
 		for (int32 i = 0; i < 3; ++i)
 		{
@@ -1108,6 +1114,9 @@ ANSSupervisor::ANSSupervisor()
 	Capsule->SetRelativeLocation(FVector(0, 0, 94.f));
 	Capsule->SetCollisionProfileName(TEXT("BlockAllDynamic"));     // the janitor bumps into people
 	Capsule->SetCanEverAffectNavigation(false);                    // they walk about: they're not part of the navmesh
+	// ...but never stands on them (someone walking into you would lift you onto their shoulders)
+	Capsule->SetWalkableSlopeOverride(FWalkableSlopeOverride(EWalkableSlopeBehavior::WalkableSlope_Unwalkable, 0.f));
+	Capsule->CanCharacterStepUpOn = ECB_No;
 	Driver = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Driver"));
 	Driver->SetupAttachment(RootComponent);
 	Driver->SetRelativeRotation(FRotator(0, -90.f, 0));          // the mannequin faces +Y
@@ -1387,13 +1396,14 @@ void ANSSupervisor::Say(const FString& Line, float Secs)
 	// someone close by already talking: stack this line above theirs rather than over it
 	bool bBusy = false;
 	for (TActorIterator<ANSSupervisor> It(GetWorld()); It && !bBusy; ++It)
-		bBusy = *It != this && It->BarkT > 0.f && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < 260.f;
+		bBusy = *It != this && It->BarkT > 0.f && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < 260.f && FMath::Abs(It->GetActorLocation().Z - GetActorLocation().Z) < 200.f;
 	Bark->SetRelativeLocation(FVector(0, 0, HeadTop() + 22.f + (bBusy ? 34.f : 0.f)));
 	// near enough to hear: a subtitle too (the words over their head get small across the floor), unless something
 	// you're overhearing has the subtitle
 	UNSQuests* Q = UNSQuests::Get(this);
 	const APawn* J = UGameplayStatics::GetPlayerPawn(this, 0);
-	if (Q && J && Q->SubT <= 0.f && !DisplayName.IsEmpty() && FVector::Dist2D(J->GetActorLocation(), GetActorLocation()) < 1500.f)
+	if (Q && J && Q->SubT <= 0.f && !DisplayName.IsEmpty() && FVector::Dist2D(J->GetActorLocation(), GetActorLocation()) < 1500.f
+		&& FMath::Abs(J->GetActorLocation().Z - 92.f - GetActorLocation().Z) < 400.f)
 		Q->Subtitle(DisplayName, Line, Secs);
 }
 
@@ -1509,7 +1519,9 @@ bool ANSSupervisor::Steer(const FVector& Goal, float MaxSpeed, bool bStraight, b
 
 static bool MovesAbout(const AActor* A)
 {
-	return A && (A->IsA<APawn>() || A->IsA<ANSSupervisor>() || A->IsA<ANSCow>() || A->IsA<ANSDoor>() || A->IsA<ANSPickup>() || A->IsA<ANSTapeLight>());
+	// (the janitor isn't one of these: a follower slides round him, never through him)
+	const APawn* P = Cast<APawn>(A);
+	return A && ((P && !P->IsPlayerControlled()) || A->IsA<ANSSupervisor>() || A->IsA<ANSCow>() || A->IsA<ANSDoor>() || A->IsA<ANSPickup>() || A->IsA<ANSTapeLight>());
 }
 
 void ANSSupervisor::MoveSwept(const FVector& Delta)
@@ -1707,7 +1719,8 @@ void ANSSupervisor::Tick(float Dt)
 		{
 			const FVector D = (Jp->GetActorLocation() - GetActorLocation()) * FVector(1, 1, 0);
 			const float Dj = D.Size();
-			if (Dj < 140.f && FVector::DotProduct(GetActorForwardVector(), D) / FMath::Max(Dj, 1.f) > 0.35f)
+			const bool bLevel = FMath::Abs(Jp->GetActorLocation().Z - 92.f - GetActorLocation().Z) < 150.f;
+			if (bLevel && Dj < 140.f && FVector::DotProduct(GetActorForwardVector(), D) / FMath::Max(Dj, 1.f) > 0.35f)
 			{
 				BlockedT += Dt;
 				if (!(bScripted && BlockedT > 2.2f)) WantSpeed = 0.f;     // someone on a job (Gus) squeezes past in the end
@@ -1733,7 +1746,7 @@ void ANSSupervisor::Tick(float Dt)
 		{
 			const FVector To = Player->GetActorLocation() - GetActorLocation();
 			const float Rel = FRotator::NormalizeAxis(To.Rotation().Yaw - GetActorRotation().Yaw);
-			if (To.Size2D() < 650.f && FMath::Abs(Rel) < 100.f) WantLook = LookTo(Player->GetActorLocation());
+			if (To.Size2D() < 650.f && FMath::Abs(To.Z) < 300.f && FMath::Abs(Rel) < 100.f) WantLook = LookTo(Player->GetActorLocation());
 		}
 		if (WantLook == 0.f && Speed < 30.f && Alert <= 0.f && HoldT <= 0.f)
 		{
@@ -1817,13 +1830,16 @@ void ANSSupervisor::TickGuard(float Dt)
 	// can they see you? A cone in front of their face, clear line of sight, closer and more central = faster;
 	// crouching halves it; right behind them they hear you anyway
 	float Vis = 0.f;
+	// (a flashlight in the dark gives you away: seen from further, and quicker)
+	const bool bLit = J && J->IsTorchOn();
+	const float Range = SightRange * (bLit ? 1.4f : 1.f);
 	if (J && M->CanBeSeen(J))
 	{
 		const FVector Eye = EyePoint();
 		const FVector Tgt = J->GetActorLocation() + FVector(0, 0, J->bIsCrouched ? 10.f : 45.f);
 		const FVector To = Tgt - Eye;
 		const float D = To.Size();
-		if (D < SightRange)
+		if (D < Range)
 		{
 			const float Cos = FVector::DotProduct(GazeDir(), To.GetSafeNormal2D());
 			const float Edge = FMath::Cos(FMath::DegreesToRadians(SightAngle));
@@ -1836,7 +1852,7 @@ void ANSSupervisor::TickGuard(float Dt)
 				if (!GetWorld()->LineTraceSingleByChannel(H, Eye, Tgt, ECC_Visibility, QP))
 				{
 					const float Centre = Cos > Edge ? FMath::Clamp((Cos - Edge) / (1.f - Edge) * 1.6f, 0.35f, 1.f) : 0.f;
-					Vis = FMath::Pow(1.f - D / SightRange, 0.6f) * Centre * (J->bIsCrouched ? 0.5f : 1.f);
+					Vis = FMath::Pow(1.f - D / Range, 0.6f) * Centre * (J->bIsCrouched ? 0.5f : 1.f) * (bLit ? 1.5f : 1.f);
 					if (bClose) Vis = FMath::Max(Vis, J->bIsCrouched ? 0.25f : 0.6f);
 				}
 			}
@@ -1862,6 +1878,27 @@ void ANSSupervisor::TickGuard(float Dt)
 		Suspicion += Dt * 0.35f;
 		LastSeen = J->GetActorLocation();
 		SinceSeen = 0.f;
+	}
+	// the beam: they can't see you, but they can see where your light's landing (and they come to see who's there)
+	FVector Spot;
+	if (Vis <= 0.f && bLit && M->CanBeSeen(J) && J->TorchSpot(Spot))
+	{
+		const FVector Eye = EyePoint();
+		const FVector To = Spot - Eye;
+		const float D = To.Size();
+		if (D < 1600.f && FVector::DotProduct(GazeDir(), To.GetSafeNormal2D()) > FMath::Cos(FMath::DegreesToRadians(SightAngle + 10.f)))
+		{
+			FHitResult H;
+			FCollisionQueryParams QP(TEXT("NSBeamLOS"), false, this);
+			QP.AddIgnoredActor(J);
+			if (!GetWorld()->LineTraceSingleByChannel(H, Eye, Spot, ECC_Visibility, QP) || H.Distance > D - 25.f)
+			{
+				Suspicion += Dt * 0.22f * (1.f + 0.12f * UNSCarry::HeatOf(this));
+				LastSeen = Spot;
+				SinceSeen = 0.f;
+				if (Wary == 0 && Suspicion > 0.18f && ExcuseT <= 0.f) { Say(TEXT("Who's got a light on in here?"), 2.5f); ExcuseT = 6.f; }
+			}
+		}
 	}
 	const float HeatK = 1.f + 0.12f * UNSCarry::HeatOf(this); // (the more they've noticed you before, the quicker)
 	if (Vis > 0.f)
@@ -1943,7 +1980,8 @@ void ANSScene::Start()
 
 bool ANSScene::Watching(const AActor* J) const
 {
-	return J && Gus && J->GetActorLocation().Y < 1390.f && FVector::Dist2D(J->GetActorLocation(), Gus->GetActorLocation()) < 2600.f;
+	return J && Gus && J->GetActorLocation().Y < 1390.f && FMath::Abs(J->GetActorLocation().Z - 92.f - Gus->GetActorLocation().Z) < 300.f
+		&& FVector::Dist2D(J->GetActorLocation(), Gus->GetActorLocation()) < 2600.f;
 }
 
 void ANSScene::Tick(float Dt)
@@ -2039,7 +2077,7 @@ void ANSScene::Tick(float Dt)
 			{
 				S->Toast(TEXT("Mr. Plimpton: \"Custodian! Back to work.\""), FLinearColor(1.f, .85f, .3f), 5.f);
 				S->bGusGone = true;
-				if (S->MessCleaned >= S->MessTotal && S->Stage == ENSStage::CleanMess) S->SetStage(ENSStage::BackToCloset);   // mopped up already
+				if (S->MessCleaned >= S->MessTotal && S->Stage == ENSStage::CleanMess) S->SetStage(ENSStage::Promoted);   // mopped up already: a little later, Ms. Hatch
 			}
 			Go(ENSSceneStep::Done);
 		}

@@ -1,0 +1,27 @@
+{
+  "_about": "Wes, the signal technician who works the broadcast racks upstairs: young, lanky and nervous. A messy black curly mop, chunky square glasses, worried brows, buck teeth, a navy polo with an ID badge, light khakis, red sneakers. True form: a lemon-yellow stalker with big nervous eyes.",
+  "extends": "base/person",
+  "name": "SignalTech",
+  "skin": "#8f5f3f",
+  "build": { "leg": 0.46, "spine": 0.66, "neck": 0.62, "arm": 0.58, "shoulder": 0.6, "belly": 0.88, "chest": 0.88, "hips": 0.94, "limb": 0.9, "height_cm": 182, "arm_spread": 3, "leg_spread": 5 },
+  "head": {
+    "shape": "bean",
+    "w": 27.0,
+    "h": 40.0,
+    "d": 26.0,
+    "hair": { "style": "curls", "color": "#1a1210", "volume": 1.15, "seed": 5 },
+    "brows": { "color": "#1a1210", "angle": -12, "thick": 1.2, "lift": 1.9 },
+    "glasses": { "style": "square", "color": "#1c1c22", "thick": 0.6 },
+    "nose": { "type": "button", "size": 4.0 },
+    "mouth": { "smile": -0.1, "w": 3.8, "open": 0.3, "teeth": "buck" },
+    "eyes": { "lid": 1.0, "r": 5.9 },
+    "blush": 0.2
+  },
+  "outfit": {
+    "top": { "type": "polo", "color": "#22397a", "sleeves": "short" },
+    "bottoms": { "type": "pants", "color": "#cbb68a" },
+    "shoes": { "type": "sneaker", "color": "#e0453a", "sole": "#f4f1ea", "shiny": false },
+    "extras": { "badge": "#3fa7e0" }
+  },
+  "alien": { "species": "stalker", "skin": "#f4e23c", "belly": "#d0731a", "iris": "#8a4dff", "mouth": "#4a1a10", "head": { "eye_r": 6.2, "stalk": 13.0, "smile": 0.45 } }
+}

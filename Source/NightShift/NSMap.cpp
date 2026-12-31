@@ -6,6 +6,7 @@
 #include "NSInteract.h"
 #include "NSGrate.h"
 #include "NSCharacter.h"
+#include "NSFloors.h"
 #include "NightShift.h"
 #include "EngineUtils.h"
 #include "Engine/Texture2D.h"
@@ -45,10 +46,30 @@ namespace
 		B.DrawAs = ESlateBrushDrawType::Image;
 	}
 
+	/** The page for the floor you're on: the plant's other floors (Dec 30) have their own pages, <Level>_B and
+	 *  <Level>_2, when Tools/make_maps.py has drawn them. */
+	FString PageName(const UObject* Ctx)
+	{
+		FString Level = Ctx ? UGameplayStatics::GetCurrentLevelName(Ctx, true) : FString();
+		const APlayerController* PC = Cast<APlayerController>(Ctx);
+		const APawn* J = UGameplayStatics::GetPlayerPawn(Ctx, 0);
+		if (PC && PC->GetPawn()) J = PC->GetPawn();
+		const int32 F = J ? NSFloors::Of(J->GetActorLocation().Z - 90.f) : 1;
+		if (F != 1)
+		{
+			const FString Floor = Level + (F == 0 ? TEXT("_B") : TEXT("_2"));
+			static TMap<FString, bool> Has;
+			bool* Known = Has.Find(Floor);
+			if (!Known) Known = &Has.Add(Floor, FPaths::FileExists(FPaths::ProjectDir() / TEXT("Data/maps") / Floor + TEXT(".json")));
+			if (*Known) return Floor;
+		}
+		return Level;
+	}
+
 	const FPage& PageFor(const UObject* Ctx)
 	{
 		static TMap<FString, FPage> Pages;
-		const FString Level = Ctx ? UGameplayStatics::GetCurrentLevelName(Ctx, true) : FString();
+		const FString Level = PageName(Ctx);
 		if (FPage* P = Pages.Find(Level)) return *P;
 		FPage& P = Pages.Add(Level);
 		const FString Dir = FPaths::ProjectDir();
@@ -98,10 +119,24 @@ bool NSMap::Target(const UObject* Ctx, const FVector& From, FVector& Out)
 	UWorld* W = Ctx ? Ctx->GetWorld() : nullptr;
 	if (!W) return false;
 	if (const ANSChase* C = ANSChase::Running(Ctx)) return C->MapTarget(From, Out);
-	if (const ANSMission* M = ANSMission::Get(Ctx)) return M->MapTarget(From, Out);
-	// night one: the story's objective
+	if (const ANSMission* M = ANSMission::Get(Ctx); M && M->OwnsMap()) return M->MapTarget(From, Out);
+	// night one: the story's objective (on another floor: the X goes on the freight lift)
+	if (!StoryTarget(Ctx, From, Out)) return false;
+	const int32 Here = NSFloors::Of(From.Z - 90.f);
+	if (NSFloors::Of(Out.Z) != Here)
+	{
+		const ANSLift* L = ANSLift::Get(Ctx);
+		if (!L) return false;
+		Out = L->LandingPoint(Here);
+	}
+	return true;
+}
+
+bool NSMap::StoryTarget(const UObject* Ctx, const FVector& From, FVector& Out)
+{
+	UWorld* W = Ctx ? Ctx->GetWorld() : nullptr;
 	const UNSStory* S = UNSStory::Get(Ctx);
-	if (!S) return false;
+	if (!W || !S) return false;
 	auto Laptop = [&] { return Nearest<ANSLaptop>(W, From, Out, [](ANSLaptop*) { return true; }); };
 	switch (S->Stage)
 	{
@@ -109,8 +144,16 @@ bool NSMap::Target(const UObject* Ctx, const FVector& From, FVector& Out)
 	case ENSStage::RockPaper: return Nearest<ANSSupervisor>(W, From, Out, [](ANSSupervisor* P) { return P->bGus; });
 	case ENSStage::GrabMop: return Nearest<ANSPickup>(W, From, Out, [](ANSPickup* P) { return P->Item == TEXT("Mop"); });
 	case ENSStage::CleanMess:
-		if (Nearest<ANSPoop>(W, From, Out, [](ANSPoop* P) { return !P->IsClean(); })) return true;
+		if (Nearest<ANSPoop>(W, From, Out, [](ANSPoop* P) { return !P->IsClean() && P->Job.IsEmpty(); })) return true;
 		return !S->bGusGone && Nearest<ANSSupervisor>(W, From, Out, [](ANSSupervisor* P) { return P->bGus; });
+	case ENSStage::Promoted: return Nearest<ANSSupervisor>(W, From, Out, [](ANSSupervisor* P) { return P->Body == TEXT("Hatch"); });
+	case ENSStage::ArenaJob:
+	{
+		if (Nearest<ANSPoop>(W, From, Out, [](ANSPoop* P) { return !P->IsClean() && P->Job == TEXT("arena"); })) return true;
+		// all clean: back up to the gallery (the trial's coming)
+		for (TActorIterator<ANSArena> It(W); It; ++It) { Out = It->Gallery; return true; }
+		return false;
+	}
 	case ENSStage::BackToCloset: return Nearest<ANSGrate>(W, From, Out, [](ANSGrate*) { return true; });
 	case ENSStage::FindCamera:
 		return Nearest<ANSPickup>(W, From, Out, [](ANSPickup* P) { return P->Item == TEXT("BustedPolaroid"); });

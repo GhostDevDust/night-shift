@@ -16,6 +16,8 @@ namespace NSMap
 	bool Target(const UObject* Ctx, const FVector& From, FVector& Out);
 	/** This level has a page. */
 	bool HasPage(const UObject* Ctx);
+	/** Night one's objective, wherever it is (Target routes it via the freight lift when it's on another floor). */
+	bool StoryTarget(const UObject* Ctx, const FVector& From, FVector& Out);
 }
 
 class SNSMap : public SLeafWidget

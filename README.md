@@ -17,13 +17,21 @@ http://localhost:8093. See `web/README.md`.
 | WASD / mouse | walk / look (Space jumps) |
 | Shift (hold) | sprint: about six seconds of stamina, then you're winded (controller: click L3) |
 | M | the map: a hand-drawn page, red X = where to go, yellow circle = you (tap: hold it up, tap again to put it away) |
-| E | interact (laptop, pick things up, the painting = quest board) |
+| E | interact (laptop, pick things up, the painting = quest board, a lift button, something to read) |
+| F | the keychain flashlight on Gus's key ring (once you're promoted; controller: Y) |
 | Left mouse | hold to mop a mess · snap a photo with the Polaroid |
 | 1 / 2 / 3 / 4 | mop (or Mop-Driver) / Polaroid / Tape Light / empty hands |
+| Esc (or P; controller: Start) | the pause menu: Resume, **Travel** (jump to any night or floor for a demo), Quit |
 | Esc, Tab or E | close the laptop / hang the painting back |
 | Click, A / D, Space | on the quest board: look closer at a card, hurry the writing along |
 | C or Ctrl | crouch (night two: quieter, harder to see, fits through vents) |
 | Right mouse (hold) | with the Polaroid: look through the lens (zoomed in, no flash, nobody notices) |
+
+**Travel (pause menu, Dec 31):** starts a spot fresh and sets it up: the broom closet, the plant floor after Gus, the
+refinery, the flavour lab, the promotion, Sub-level B (Arena 1, or a trial from the gallery), Level 2 (the offices,
+Signal & Imaging from the custodial closet), photographing Plimpton, the bank, Main Street. The list is
+`ANSPlayerController::WarpSpots()` in `NSPlayerController.cpp` (each spot = a level + `ns.*` console commands; add one there).
+Test commands: `ns.Pause [travel]`, `ns.Warp <n>`, `ns.GusGone`, `ns.Met <contact>`.
 
 ## The demo, beat by beat
 1. You start in your broom closet (your base) with Gus, the other janitor. Check the laptop: Mr. Plimpton wants
@@ -36,12 +44,19 @@ http://localhost:8093. See `web/README.md`.
    and stop by stop get a squirt of the green chemical (piped from the mixer), a dash of flavour dust, a dab of meat
    (pumped over from the grinder) and a lid, then go out through a strip curtain in the wall to shipping.
 4. The loose cow made three messes. Mop them up.
-5. Once Gus is gone, the Underground reach out: a whisper up the drains ("we saw what happened to your friend") calls
-   you to the grate in your closet floor. Crouch and talk (E) to Mole and Pip: they left you something behind the
-   toilet in the restroom's end stall (the blue door along the same wall).
-6. It's a busted Polaroid with a note taped to it. Craft it (Busted Polaroid + Duct Tape) and equip it.
-7. Photograph Mr. Plimpton. The lens shows what he really is.
-8. Post the photo to The Underground. End of night one.
+5. **Promoted** (Dec 30). A little later the freight lift comes down and Ms. Hatch from Facilities walks over:
+   "Congratulations, custodian. You've been promoted." She gives you Gus's key ring ("He won't be needing them"), with a
+   little flashlight on it (F). The keys run the freight lift between your closet and the restroom.
+6. **Work order: Arena 1.** Down on Sub-level B, past decontamination and the observation gallery, mop up the arena
+   after tonight's bioweapon trial while Specimen H-7 watches from its pen. Then get out: thirty seconds to the next
+   trial. Watch it from the gallery window.
+7. The Underground reach out ("we saw what they gave you: his keys"). At the grate in your closet floor Mole and Pip send
+   you up to Level 2: Signal & Imaging threw out a camera that shows staff as they really are. Sneak in (past Officer
+   Kemp's flashlight, or through the duct from the custodial closet your keys open) and take it from the reject bin.
+8. It's cracked. Craft it (Busted Polaroid + Duct Tape) and equip it. Photograph Mr. Plimpton. The lens shows what he
+   really is. Post the photo to The Underground. End of night one.
+   Along the way: Ms. Hatch's phone call, your personnel file ("Transfer date: FRIDAY"), the arena's trial log, the
+   uplink screen. **`docs/FLOORS.md`** has all of it.
 
 ## The quest board
 The painting over your desk (a heroic janitor: CLEANLINESS IS GODLINESS) revolves into a cork board when you press E.
@@ -138,6 +153,23 @@ The duct tape roll in the closet has 3 uses. Recipes live in `UNSStory::OnWorldB
   on the bills: a new questline, `Data/quests/press.json`), the guards' break room (Hale), the loading dock with an
   armoured truck, a roll-up door and the Underground's second drain (a tunnel stop too).
 
+## Dec 30: the promotion, the freight lift, the other floors
+**`docs/FLOORS.md`** has the tour and the building blocks.
+- **The freight lift** (`NSLift`): a car you really ride, scissor gates, bi-parting landing doors, floor buttons, call
+  buttons, a lit letter over each door. It runs on Gus's key ring.
+- **Sub-level B: Containment**: the lobby, a misting decontamination arch, the observation gallery (Dr. Voss and Brick,
+  the trial log) over **Arena 1**, a pit with a big drain, a dummy winch and the pen of **Specimen H-7** (`NSSpecimen`,
+  `NSArena`: the trial after you clean up).
+- **Level 2: Administration**: Ms. Hatch's office and Personnel (windows down onto the kill floor), the corridor, a
+  custodial closet your keys open, and **Signal & Imaging**: dark, restricted, guarded (`NSPlantWatch`): the badge
+  station, the reject bin with the camera, the signal room's racks, uplink mast and screens.
+- **Work orders** ("go clean up this mess"): `Data/jobs/orders.json`, messes of new kinds (goo, stuffing, scorch,
+  water, coffee).
+- **Things to read** (`NSClue`): the trial log, your personnel file, the uplink screen, the rejected badges, Gus's
+  writing in the restroom. Three new questlines: *The Promotion*, *Arena 1*, *Signal & Imaging*.
+- **The flashlight**: F. Guards see it (and where it lands).
+- New people: Ms. Hatch, Dr. Voss, Brick, Officer Kemp, Wes.
+
 ## How it's built
 - **Engine:** Unreal 5.8, C++ gameplay (`Source/NightShift`), tuned for a GTX 970 (no Lumen/Nanite/VSM).
 - **Models** are made in code: `Tools/sdf.py` + `Tools/gen_meshes.py` model soft, toy-like shapes with signed
@@ -170,12 +202,15 @@ The duct tape roll in the closet has 3 uses. Recipes live in `UNSStory::OnWorldB
 | `NSStealth` | stealth jobs: restricted/duct zones, hiding lockers, vents, the mission (caught, objectives, end card) |
 | `NSTail` | tailing someone (night three): the route from Data/jobs, being made or losing him, blend-in spots, manhole ladders |
 | `NSMachine` | machines from data (the refinery and the lab): parts that spin, slide, rock, pulse; things riding paths; steam, drips, pours; cycle-timed sounds. Also `NSStripCurtain` |
+| `NSFloors` | the other floors (Dec 30): the freight lift, the promotion, the arena and Specimen H-7, things to read, the plant's security |
 
 ## Test commands (console or `-ExecCmds`)
 `ns.Stage n`, `ns.Give Item`, `ns.Equip 0|1|2`, `ns.Laptop 0-3|close`, `ns.Photo`, `ns.Post`, `ns.Boss [dist]`,
 `ns.Tp x y z`, `ns.Look x y z`, `ns.Use 1|0`, `ns.CleanAll`, `ns.Shot name` (screenshot with UI),
 `ns.After secs command`, quest board: `ns.Board [close]`, `ns.BoardSkip`, `ns.Card n`, `ns.Hear id`, `ns.Talk id`,
-`ns.Learn card`, `ns.Cow tag [dist]`, Underground: `ns.SkipOpening`, `ns.Grate n`, `ns.Sewer open|next|pass card|close`. `Tools/shot.ps1 -Cmds "..."` runs the game and takes scripted screenshots.
+`ns.Learn card`, `ns.Cow tag [dist]`, Underground: `ns.SkipOpening`, `ns.Grate n`, `ns.Sewer open|next|pass card|close`.
+The other floors: `ns.Promote [done]`, `ns.Lift B|1|2 [ride]`, `ns.Floor B|1|2`, `ns.Order id give|clean|done`, `ns.Trial`,
+`ns.Torch 1|0`, `ns.Read clue|close`, `ns.Flag name`. `Tools/shot.ps1 -Cmds "..."` runs the game and takes scripted screenshots.
 For looking at characters (`Lvl_Studio` is an empty photo studio): `ns.Studio`, `ns.Treadmill`, `ns.Face`,
 `ns.Freeze`, `ns.Reveal`, `ns.Cam`, `ns.CamOn`, `ns.CamFace`, `ns.Hud` (see `docs/PEOPLE.md`).
 `Tools/build.ps1` compiles the game code.

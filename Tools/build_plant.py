@@ -4,7 +4,8 @@ Layout (cm, X along the hall): pens X 300-2400 behind the aisle (-Y), the claw's
 X 3250 Y -750, the mixer + three tipping vats at X 3300 Y 250, the filling line along Y 780 from the can hopper at
 X 1500 out through the east wall, and the broom closet off the +Y wall at X 800 (the player starts there).
 Through the west wall (Y 90..390) the seed oil refinery; through the +Y wall at X 3080..3240 the Natural Flavors lab
-(Tools/build_wings.py).
+(Tools/build_wings.py). Between the closet and the restroom, the freight lift down to Sub-level B (the arena) and up to
+Level 2 (offices, Signal & Imaging), whose windows look down from high in the +Y wall (Tools/build_floors.py).
 """
 import os
 import sys
@@ -12,6 +13,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unreal
 import build_wings   # the refinery and the flavour lab (its doorways are gaps in the hall's walls below)
+import build_floors  # the freight lift, Sub-level B and Level 2 (Dec 30): the lift's door and Level 2's windows are gaps too
 
 eas = unreal.EditorAssetLibrary
 mel = unreal.MaterialEditingLibrary
@@ -345,7 +347,7 @@ def filling_line():
     # where the empties come from: the hopper (its chute lands on the belt's first edge) and pallets of cans
     mesh("SM_CanHopper", (LINE_X0 - 200, LINE_Y, 0), folder="Plant/Line")
     image("T_SignCans", (LINE_X0 - 220, LINE_Y - 66, 262), -90, 62, 31, folder="Plant/Line")
-    for (x, y, z, yaw) in ((1290, 985, 0, 0), (1425, 995, 0, 4), (1290, 985, 123.6, -3)):
+    for (x, y, z, yaw) in ((1730, 985, 0, 0), (1865, 995, 0, 4), (1730, 985, 123.6, -3)):     # (clear of the freight lift's door)
         mesh("SM_Pallet", (x, y, z), (0, yaw, 0), folder="Plant/Line")
         mesh("SM_CanStack", (x, y, z + 14), (0, yaw, 0), folder="Plant/Line")
     # the stations
@@ -417,10 +419,15 @@ def restroom():
         cx, cy = hx + math.cos(a) * dw / 2, fy + math.sin(a) * dw / 2
         box((cx, cy, 105), (dw, 3, 180), "#6E97AA", F, "StallDoor", rot=(0, ang, 0), rough=0.4)
         mesh("SM_Toilet", (x0 + SW / 2, RY1 - 37, 0), (0, -90, 0), folder=F)
-    # behind the end stall's toilet, tucked against the wall by the pedestal: what the Underground left you
-    tx = sx0 + 2 * SW + SW / 2
-    spawn("NSPickup", (tx - 36, RY1 - 12, 6), 200, "Camera", F,
-          {"item": "BustedPolaroid", "mesh_name": "SM_PolaroidBusted", "mesh_scale": V(1.6, 1.6, 1.6)})
+    # (Dec 30: the camera's upstairs now, in Signal & Imaging's reject bin.) In the end stall, Gus left words on the
+    # partition: a readable clue (Data/quests/promotion.json)
+    gx = sx0 + 2 * SW + 2.6
+    if eas.does_asset_exist(MAT_DIR + "/MI_GusGraffiti"):
+        image("T_GusGraffiti", (gx, RY1 - 75, 140), 0, 96, 48, folder=F)
+    spawn("NSClue", (gx + 1, RY1 - 75, 140), 0, "Clue_gus_graffiti", F,
+          {"clue_id": "gus_graffiti", "title": "Marker on the end stall's wall",
+           "body": "GUS WAS HERE\n\n2nd FLOOR THREW OUT A CAMERA THAT SEES 'EM AS-IS\n\nDON'T TRUST HATCH\n\n(tally marks: a lot of nights)",
+           "prompt": "Read the writing on the wall", "reach": 150.0})
     mesh("SM_Lamp", (1850, 1630, RZ), (0, 0, 0), (0.8, 0.8, 0.8), folder=F, collide=False)
     # (no shadows: the stall walls would leave the stalls black, and the camera has to be findable)
     point((1850, 1630, 230), 16, (0.9, 1.0, 0.96), radius=900, shadows=False, folder=F, label="RestroomLamp", scatter=0.1)
@@ -431,7 +438,9 @@ def build():
         raise RuntimeError("could not create " + MAP)
 
     # ------------------------------------------------------------------------------------------- shell
-    floor_with_holes(HX0 - 40, HX1 + 40, HY0 - 40, HY1 + 40, -20, 0, FLOOR, GRATES, HOLE, grid=100, grout=GROUT, rough=0.55, line=1.5, grime=0.8)
+    for (fx0, fx1, fy1) in ((HX0 - 40, build_floors.SX0, HY1 + 40), (build_floors.SX0, build_floors.SX1, HY1 + 14),
+                            (build_floors.SX1, HX1 + 40, HY1 + 40)):
+        floor_with_holes(fx0, fx1, HY0 - 40, fy1, -20, 0, FLOOR, GRATES, HOLE, grid=100, grout=GROUT, rough=0.55, line=1.5, grime=0.8)
     span(HX0 - 40, HX1 + 40, HY0 - 40, HY1 + 40, HZ, HZ + 30, CEIL, "Shell", "Ceiling", rough=0.9)
     # ceiling beams
     for x in range(400, HX1, 800):
@@ -445,7 +454,9 @@ def build():
     image("T_NightSky", (HX1 / 2, HY0 - 900, 1000), 90, 6000, 1600, glow=1.2, folder="Shell", label="NightSky")
     # +Y wall with the closet door
     wall_y(HY1, HX0, HX1, [(745, 855, 0, 225), (RX_DOOR - 55, RX_DOOR + 55, 0, 225),
-                           (build_wings.L_DOOR[0], build_wings.L_DOOR[1], 0, build_wings.L_DOOR[2])], face=1, label="WallFront")
+                           (build_wings.L_DOOR[0], build_wings.L_DOOR[1], 0, build_wings.L_DOOR[2]),
+                           (build_floors.DX0, build_floors.DX1, 0, build_floors.DH)] +
+           [(a, b, build_floors.Z2 + 70, build_floors.Z2 + 290) for (a, b) in build_floors.L2_WINDOWS], face=1, label="WallFront")
     for (dx, col) in ((800, "#E07A3F"), (RX_DOOR, "#5A8FB0")):
         span(dx - 65, dx - 55, HY1 - 20, HY1 + 20, 0, 235, col, "Shell", "DoorFrame", rough=0.5)
         span(dx + 55, dx + 65, HY1 - 20, HY1 + 20, 0, 235, col, "Shell", "DoorFrame", rough=0.5)
@@ -582,7 +593,7 @@ def build():
                   {"color": unreal.LinearColor(0.95, 0.75, 0.1, 1), "shape_scale": V(0.2, 0.04, 0.04)})
     spawn("NSPickup", (655, 1715, 64), 70, "Screwdriver", "Closet", driver)
     # a vent high on the plant wall by the closet: only the Mop-Driver reaches it
-    spawn("NSVent", (1180, HY1 - 16, 430), -90, "HighVent", "Crafting")
+    spawn("NSVent", (470, HY1 - 16, 430), -90, "HighVent", "Crafting")
     spawn("NSPickup", (972, 1600, 101), 0, "Foil", "Closet",
           {"item": "Foil", "color": unreal.LinearColor(0.8, 0.82, 0.86, 1), "shape_scale": V(0.25, 0.06, 0.06)})
     mesh("SM_Lamp", (800, 1590, CZ), (0, 0, 0), (0.8, 0.8, 0.8), folder="Closet", collide=False)
@@ -607,6 +618,8 @@ def build():
     importlib_reload = __import__("importlib").reload
     importlib_reload(build_wings)
     build_wings.make(types.SimpleNamespace(**globals()))
+    importlib_reload(build_floors)
+    build_floors.make(types.SimpleNamespace(**globals()))
     # the navmesh: the whole floor, the closet and the restroom
     nav_bounds(HX0 - 40, HX1 + 40, HY0 - 40, RY1 + 30)
 

@@ -1,0 +1,122 @@
+{
+ "id": "arena",
+ "title": "Arena 1",
+ "solved": "The Underground know what's coming down the pipes. Sewer Sweep. Spring.",
+ "objectives": [
+  {
+   "until": "trial_log",
+   "text": "The handlers keep a trial log in the gallery (Sub-level B)"
+  },
+  {
+   "until": "warn_ug",
+   "text": "Warn the Underground (pin it, then pass it down a grate)"
+  }
+ ],
+ "conversations": [
+  {
+   "id": "arena_handlers",
+   "speakers": [
+    "ArenaDoc",
+    "Handler"
+   ],
+   "names": [
+    "Dr. Voss",
+    "Brick"
+   ],
+   "requires": [
+    "stage:ArenaJob"
+   ],
+   "hear": 650,
+   "too_close": "Custodian. The ARENA is that way. Down the stairs. Mop.",
+   "lines": [
+    {
+     "who": 0,
+     "say": "Forty-one seconds on fourteen. Forty-one!"
+    },
+    {
+     "who": 1,
+     "say": "It ate the helmet, Doc. Lamp and everything."
+    },
+    {
+     "who": 0,
+     "say": "Good. Head office wants it in the pipes by spring."
+    },
+    {
+     "who": 1,
+     "say": "The pipes. You mean the sewers?"
+    },
+    {
+     "who": 0,
+     "say": "Where else would they hide? The ones the broadcast doesn't reach."
+    },
+    {
+     "who": 1,
+     "say": "...sewer people. Huh. Never seen one."
+    },
+    {
+     "who": 0,
+     "say": "You won't. H-7 will."
+    }
+   ]
+  }
+ ],
+ "cards": [
+  {
+   "id": "sewer_sweep",
+   "kind": "note",
+   "text": "they're breeding it for the SEWERS",
+   "found": "...the people the broadcast doesn't reach. That's the Underground.",
+   "detail": "Overheard the handlers in the gallery: Specimen H-7 goes \"in the pipes by spring\", to hunt \"the ones the broadcast doesn't reach\". The sewers. Mole and Pip.",
+   "learn": {
+    "heard": "arena_handlers"
+   },
+   "tilt": 4
+  },
+  {
+   "id": "trial_log",
+   "kind": "note",
+   "paper": "white",
+   "ink": "black",
+   "text": "TRIAL LOG: \"DEPLOY: SEWER SWEEP (spring)\"",
+   "found": "Sewer Sweep. They've given it a name.",
+   "detail": "The whiteboard in the gallery: trial 14, H-7 against a dummy dressed as a sewer worker, 41 seconds. \"Tracks SCENT through 2 floors of pipe!\" \"DEPLOY: SEWER SWEEP (spring)\". \"target: the UNBROADCAST\".",
+   "learn": {
+    "read": "trial_log"
+   },
+   "links": [
+    "sewer_sweep"
+   ],
+   "tilt": -4
+  },
+  {
+   "id": "specimen",
+   "kind": "photo",
+   "text": "H-7 \"the Hound\"",
+   "found": "It's still got an ear tag. It used to be one of the cows.",
+   "detail": "Specimen H-7 on film: a horned, many-eyed brute bred from the herd, a ring through its nose and a yellow ear tag still in its ear.",
+   "learn": {
+    "photo": "photo:specimen",
+    "range": 1800
+   },
+   "links": [
+    "trial_log"
+   ],
+   "tilt": 5
+  },
+  {
+   "id": "warn_ug",
+   "kind": "note",
+   "paper": "pink",
+   "ink": "red",
+   "text": "WARNED them: it's coming for them in spring",
+   "detail": "Passed the trial log down the grate. Mole and Pip know about H-7 and Sewer Sweep now. They're going to start moving people.",
+   "learn": {
+    "passed": "trial_log"
+   },
+   "links": [
+    "trial_log"
+   ],
+   "tilt": -6
+  }
+ ]
+}

@@ -10,6 +10,7 @@
 #include "NSTail.h"
 #include "NSChase.h"
 #include "NSCarry.h"
+#include "NSFloors.h"
 #include "Containers/Ticker.h"
 #include "Kismet/GameplayStatics.h"
 #include "NSRig.h"
@@ -48,6 +49,44 @@ void ANSPlayerController::BeginPlay()
 		TravelPhase = 2;
 		TravelT = 0.f;
 		if (UNSStory* S = UNSStory::Get(this)) { S->TravelBlack = 1.f; S->bPauseToasts = true; }
+	}
+	// the pause menu sent us here: set the scene up while it's black, then fade in
+	else if (C && C->bWarping)
+	{
+		C->bWarping = false;
+		WarpToast = C->WarpName;
+		TArray<FString> Cmds = MoveTemp(C->WarpCmds);
+		C->WarpCmds.Reset();
+		TravelStop.Reset();
+		bPlaceOnArrival = false;
+		TravelPhase = 2;
+		TravelT = -0.4f;           // (a little longer in the dark: the commands run at 0.2 s)
+		if (UNSStory* S = UNSStory::Get(this)) { S->TravelBlack = 1.f; S->bPauseToasts = true; }
+		RunWarp(MoveTemp(Cmds));
+	}
+}
+
+void ANSPlayerController::RunWarp(TArray<FString> Cmds)
+{
+	// "+secs cmd" waits; everything else goes at 0.2 s, in order (once every actor in the level has begun play)
+	TMap<float, TArray<FString>> ByTime;
+	for (const FString& Raw : Cmds)
+	{
+		FString Cmd = Raw.TrimStartAndEnd();
+		float At = 0.2f;
+		FString Secs, Rest;
+		if (Cmd.StartsWith(TEXT("+")) && Cmd.Mid(1).Split(TEXT(" "), &Secs, &Rest)) { At = 0.2f + FCString::Atof(*Secs); Cmd = Rest; }
+		ByTime.FindOrAdd(At).Add(Cmd);
+	}
+	TWeakObjectPtr<ANSPlayerController> Self = this;
+	for (const auto& It : ByTime)
+	{
+		TArray<FString> Batch = It.Value;
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, [Self, Batch]() {
+			if (!Self.IsValid()) return;
+			for (const FString& Cmd : Batch) { UE_LOG(LogNightShift, Display, TEXT("warp: %s"), *Cmd); Self->ConsoleCommand(Cmd, true); }
+		}, It.Key, false);
 	}
 }
 
@@ -118,6 +157,7 @@ void ANSPlayerController::PlayerTick(float Dt)
 			TravelPhase = 0;
 			if (S) { S->TravelBlack = 0.f; S->bPauseToasts = false; }
 			if (ANSCharacter* J = Cast<ANSCharacter>(GetPawn())) J->bInputLocked = false;
+			if (S && !WarpToast.IsEmpty()) { S->Toast(WarpToast, FLinearColor(1.f, .85f, .45f), 4.f); WarpToast.Reset(); }
 			if (UNSCarry* Cr = UNSCarry::Get(this))
 			{
 				if (const FNSStop* Stop = Cr->FindStop(TravelStop); Stop && S) S->Toast(FString::Printf(TEXT("Up through the grate: %s"), *Stop->Name), FLinearColor(.6f, 1.f, .7f), 4.f);
@@ -134,7 +174,9 @@ void ANSPlayerController::EndPlay(const EEndPlayReason::Type Why)
 		if (LaptopWidget.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(LaptopWidget.ToSharedRef());
 		if (BoardWidget.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(BoardWidget.ToSharedRef());
 		if (GrateWidget.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(GrateWidget.ToSharedRef());
+		if (PauseWidget.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(PauseWidget.ToSharedRef());
 	}
+	PauseWidget.Reset();
 	GrateWidget.Reset();
 	HudWidget.Reset();
 	LaptopWidget.Reset();
@@ -289,6 +331,88 @@ void ANSPlayerController::CloseGrate()
 	}, 0.45f, false);
 }
 
+// ============================================================================================ pause menu (Dec 31)
+// Esc / Start. Resume, Travel (any night, any floor, set up for a demo), Quit.
+const TArray<FNSWarpSpot>& ANSPlayerController::WarpSpots()
+{
+	static const FString Plant = TEXT("/Game/NightShift/Maps/Lvl_Plant");
+	static const FString Bank = TEXT("/Game/NightShift/Maps/Lvl_Bank");
+	static const FString Street = TEXT("/Game/NightShift/Maps/Lvl_Street");
+	static const FString N1 = TEXT("NIGHT ONE: THE MEAT PLANT"), N2 = TEXT("NIGHT TWO: THE BANK"), N3 = TEXT("NIGHT THREE: MAIN STREET");
+	// after Gus: he's gone, the mop's yours
+	static const TArray<FNSWarpSpot> Spots = {
+		{ N1, TEXT("The broom closet"), TEXT("The start: the laptop, Gus, rock-paper-scissors"), Plant, {} },
+		{ N1, TEXT("The plant floor"), TEXT("After Gus: mop in hand, three messes by the grinder"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess"), TEXT("ns.Equip 1"), TEXT("ns.Tp 2200 600 0"), TEXT("ns.Look 2600 -800 200") } },
+		{ N1, TEXT("The seed oil refinery"), TEXT("Seed to bottle, through the hall's west wall"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess"), TEXT("ns.Equip 1"), TEXT("ns.Tp -250 240 0"), TEXT("ns.Look -1600 240 250") } },
+		{ N1, TEXT("The Natural Flavors lab"), TEXT("The spray dryer, the still and Natural Flavor #9"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess"), TEXT("ns.Equip 1"), TEXT("ns.Tp 3010 1470 0"), TEXT("ns.Look 3700 2350 160") } },
+		{ N1, TEXT("The promotion"), TEXT("Ms. Hatch rides the lift down with Gus's keys"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Equip 1"), TEXT("ns.Tp 1200 650 0"), TEXT("ns.Look 1200 1400 140"), TEXT("ns.Promote") } },
+		{ N1, TEXT("Sub-level B: Arena 1"), TEXT("Work order: mop the arena while H-7 watches"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage ArenaJob"), TEXT("ns.Equip 1"), TEXT("ns.Floor B") } },
+		{ N1, TEXT("Sub-level B: a trial"), TEXT("Watch H-7 from the gallery window"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage ArenaJob"), TEXT("ns.Equip 0"), TEXT("ns.Tp 1700 150 -1500"), TEXT("ns.Look 1600 -700 -1800"),
+			  TEXT("ns.Order arena clean"), TEXT("+0.5 ns.Trial 9") } },
+		{ N1, TEXT("Level 2: the offices"), TEXT("Work order #2208, Hatch's office, Personnel"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage FindCamera"), TEXT("ns.Met underground"), TEXT("ns.Order corridor give"), TEXT("ns.Equip 1"), TEXT("ns.Floor 2") } },
+		{ N1, TEXT("Level 2: Signal & Imaging"), TEXT("From the custodial closet: crawl the duct (C) or try the badge door; the camera's in the reject bin"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage FindCamera"), TEXT("ns.Met underground"), TEXT("ns.Equip 0"), TEXT("ns.Tp 300 2650 1080"), TEXT("ns.Look 300 2910 1110") } },
+		{ N1, TEXT("Photograph Mr. Plimpton"), TEXT("The camera's fixed: the end of night one"), Plant,
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage EquipCamera"), TEXT("ns.Met underground"), TEXT("ns.Equip 2"), TEXT("ns.Boss 450") } },
+		{ N2, TEXT("Unity Savings & Loan"), TEXT("The bank job, from the start"), Bank, {} },
+		{ N3, TEXT("Main Street, 3 AM"), TEXT("Tail Chet Sterling, from the start"), Street, {} },
+	};
+	return Spots;
+}
+
+void ANSPlayerController::OpenPause()
+{
+	if (PauseWidget.IsValid() || LaptopWidget.IsValid() || BoardWidget.IsValid() || GrateWidget.IsValid() || RpsWidget.IsValid()
+		|| TravelPhase != 0 || !GEngine || !GEngine->GameViewport) return;
+	SAssignNew(PauseWidget, SNSPause).PC(this);
+	GEngine->GameViewport->AddViewportWidgetContent(PauseWidget.ToSharedRef(), 40);
+	NS::Play2D(this, TEXT("S_Laptop"), 0.5f, 0.7f);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(PauseWidget);
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
+	SetInputMode(Mode);
+	bShowMouseCursor = true;
+	SetPause(true);
+}
+
+void ANSPlayerController::ClosePause()
+{
+	if (!PauseWidget.IsValid()) return;
+	TSharedPtr<SNSPause> W = PauseWidget;
+	PauseWidget.Reset();
+	// (off the engine's ticker, not the world's timers: we may be inside the widget's own click handler, or paused)
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([W](float) {
+		if (GEngine && GEngine->GameViewport && W.IsValid()) GEngine->GameViewport->RemoveViewportWidgetContent(W.ToSharedRef());
+		return false;
+	}), 0.f);
+	SetPause(false);
+	SetInputMode(FInputModeGameOnly());
+	bShowMouseCursor = false;
+}
+
+void ANSPlayerController::WarpTo(int32 Index)
+{
+	const TArray<FNSWarpSpot>& Spots = WarpSpots();
+	UNSCarry* C = UNSCarry::Get(this);
+	if (!Spots.IsValidIndex(Index) || !C) return;
+	ClosePause();
+	const FNSWarpSpot& S = Spots[Index];
+	UE_LOG(LogNightShift, Display, TEXT("warp: to %s (%s)"), *S.Name, *S.Map);
+	C->Warp(GetWorld(), S.Map, S.Name, S.Cmds);
+}
+
+void ANSPlayerController::PauseTravelPage()
+{
+	if (PauseWidget.IsValid()) PauseWidget->ShowTravel();
+}
+
 // ============================================================================================ dev / test commands
 // Used by Tools/shot.ps1 for scripted screenshots: -ExecCmds="ns.After 6 ns.Shot plant,ns.After 9 quit"
 // (no commas inside a command; -ExecCmds splits on them).
@@ -326,9 +450,120 @@ static FAutoConsoleCommandWithWorldAndArgs GNsStage(TEXT("ns.Stage"), TEXT("ns.S
 		if (!Args[0].IsNumeric() && ByName == INDEX_NONE) { UE_LOG(LogNightShift, Warning, TEXT("ns.Stage: no stage called %s"), *Args[0]); return; }
 		const int32 N = ByName != INDEX_NONE ? (int32)ByName : FCString::Atoi(*Args[0]);
 		if (N >= (int32)ENSStage::CleanMess) { S->OwnedTools.Add(ENSTool::Mop); }
+		if (N >= (int32)ENSStage::Promoted) { S->bGusGone = true; S->MessCleaned = S->MessTotal; }
+		// past the promotion: Gus's keys, the first work order (and past that, the arena's done with)
+		if (N >= (int32)ENSStage::ArenaJob)
+		{
+			if (!S->HasKeyRing()) S->Items.Add(TEXT("KeyRing"), 1);
+			S->GiveOrder(TEXT("arena"));
+			for (TActorIterator<ANSPromotion> It(W); It; ++It) It->Step = ANSPromotion::EStep::Done;
+			S->Flags.Add(TEXT("hatch_office"));
+		}
+		if (N >= (int32)ENSStage::BackToCloset)
+		{
+			const int32 I = S->FindOrder(TEXT("arena"));
+			if (S->Orders.IsValidIndex(I) && !S->Orders[I].bDone) S->CompleteOrder(I);
+			S->Flags.Add(TEXT("trial"));
+		}
 		if (N >= (int32)ENSStage::EquipCamera) { S->OwnedTools.Add(ENSTool::Polaroid); }
 		S->SetStage((ENSStage)N);
 	}));
+
+// ------------------------------------------------------------------------------------------------- the other floors (Dec 30)
+static FAutoConsoleCommandWithWorldAndArgs GNsPromote(TEXT("ns.Promote"), TEXT("ns.Promote [done]: Ms. Hatch comes down to promote you now (done: it's happened: keys, work order)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
+		if (!S) return;
+		S->bGusGone = true;
+		S->OwnedTools.Add(ENSTool::Mop);
+		if (S->Stage < ENSStage::CleanMess) S->SetStage(ENSStage::CleanMess);
+		for (TActorIterator<ANSPromotion> It(W); It; ++It)
+		{
+			if (Args.Num() > 0 && Args[0] == TEXT("done")) It->Finish();
+			else It->Begin();
+			return;
+		}
+		UE_LOG(LogNightShift, Warning, TEXT("ns.Promote: no NSPromotion in this level"));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsLift(TEXT("ns.Lift"), TEXT("ns.Lift <B|1|2> [ride]: send the freight lift there (ride: step into it first)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSLift* L = ANSLift::Get(W ? W->GetFirstPlayerController() : nullptr);
+		if (!L || Args.Num() < 1) return;
+		const int32 F = L->FloorIndex(Args[0]);
+		if (F == INDEX_NONE) { UE_LOG(LogNightShift, Warning, TEXT("ns.Lift: no floor %s"), *Args[0]); return; }
+		if (Args.Num() > 1 && Args[1] == TEXT("ride"))
+		{
+			if (APawn* J = W->GetFirstPlayerController()->GetPawn())
+			{
+				J->SetActorLocation(L->CarCentre() + FVector(0, 0, 94.f), false, nullptr, ETeleportType::TeleportPhysics);
+				J->GetController()->SetControlRotation(FRotator(0, L->GetActorRotation().Yaw + (L->FloorRear.IsValidIndex(F) && L->FloorRear[F] ? 180.f : 0.f), 0));
+			}
+		}
+		L->Request(F);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsFloor(TEXT("ns.Floor"), TEXT("ns.Floor <B|1|2>: go to that floor's lift landing (the car's there, open)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSLift* L = ANSLift::Get(W ? W->GetFirstPlayerController() : nullptr);
+		APawn* J = W && W->GetFirstPlayerController() ? W->GetFirstPlayerController()->GetPawn() : nullptr;
+		if (!L || !J || Args.Num() < 1) return;
+		const int32 F = L->FloorIndex(Args[0]);
+		if (F == INDEX_NONE) return;
+		L->Snap(F);
+		const FVector P = L->LandingPoint(F, 170.f);
+		J->SetActorLocation(P + FVector(0, 0, 94.f), false, nullptr, ETeleportType::TeleportPhysics);
+		J->GetController()->SetControlRotation(FRotator(0, (P - L->CarCentre()).Rotation().Yaw, 0));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsOrder(TEXT("ns.Order"), TEXT("ns.Order <id> [give|clean|done]: a work order (clean: scrub all its messes)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
+		if (!S || Args.Num() < 1) return;
+		const FString What = Args.Num() > 1 ? Args[1] : TEXT("give");
+		if (What == TEXT("give")) S->GiveOrder(Args[0]);
+		else if (What == TEXT("done")) { S->GiveOrder(Args[0]); S->CompleteOrder(S->FindOrder(Args[0])); }
+		else if (What == TEXT("clean"))
+		{
+			for (TActorIterator<ANSPoop> It(W); It; ++It) if (It->Job == Args[0]) { for (int32 k = 0; k < 20 && !It->IsClean(); ++k) It->Scrub(0.5f); }
+		}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsTorch(TEXT("ns.Torch"), TEXT("ns.Torch 1|0: the keychain flashlight on or off (gives you the key ring)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
+		if (!S) return;
+		if (!S->HasKeyRing()) S->Items.Add(TEXT("KeyRing"), 1);
+		S->bTorchOn = Args.Num() == 0 || Args[0] != TEXT("0");
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsRead(TEXT("ns.Read"), TEXT("ns.Read <clue id>|close: read it as if you'd walked up to it (E)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
+		if (!S || Args.Num() < 1) return;
+		if (Args[0] == TEXT("close")) { S->StopReading(); return; }
+		for (TActorIterator<ANSClue> It(W); It; ++It)
+		{
+			if (It->ClueId != Args[0]) continue;
+			S->Read(*It, It->Title, It->Body);
+			if (UNSQuests* Q = W->GetSubsystem<UNSQuests>()) Q->OnRead(It->ClueId);
+			return;
+		}
+		UE_LOG(LogNightShift, Warning, TEXT("ns.Read: no clue %s"), *Args[0]);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsTrial(TEXT("ns.Trial"), TEXT("ns.Trial [secs]: the arena's countdown now (default 3 s), then the trial"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		for (TActorIterator<ANSArena> It(W); It; ++It) It->StartCountdown(Args.Num() > 0 ? FCString::Atof(*Args[0]) : 3.f);
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsFlag(TEXT("ns.Flag"), TEXT("ns.Flag <name> [0]: set (or clear) a story flag (trial, ...)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
+		if (!S || Args.Num() < 1) return;
+		if (Args.Num() > 1 && Args[1] == TEXT("0")) S->Flags.Remove(Args[0]); else S->Flags.Add(Args[0]);
+	}));
+
 
 static FAutoConsoleCommandWithWorldAndArgs GNsGive(TEXT("ns.Give"), TEXT("ns.Give <item>: add an item (Mop gives and equips the mop)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
@@ -382,7 +617,8 @@ static FAutoConsoleCommandWithWorldAndArgs GNsTp(TEXT("ns.Tp"), TEXT("ns.Tp x y 
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		ANSPlayerController* PC = FirstPC(W);
 		if (!PC || !PC->GetPawn() || Args.Num() < 3) return;
-		PC->GetPawn()->TeleportTo(FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2]) + 90.f), PC->GetControlRotation());
+		// (straight there: TeleportTo's encroachment check would quietly refuse a spot next to someone)
+		PC->GetPawn()->SetActorLocation(FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2]) + 90.f), false, nullptr, ETeleportType::TeleportPhysics);
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GNsBoss(TEXT("ns.Boss"), TEXT("ns.Boss [dist]: stand in front of Mr. Plimpton facing him"),
@@ -390,8 +626,12 @@ static FAutoConsoleCommandWithWorldAndArgs GNsBoss(TEXT("ns.Boss"), TEXT("ns.Bos
 		ANSPlayerController* PC = FirstPC(W);
 		if (!PC || !PC->GetPawn()) return;
 		const float D = Args.Num() > 0 ? FCString::Atof(*Args[0]) : 400.f;
+		// (Mr. Plimpton: since Dec 30 the plant has other supervisors in it too)
+		ANSSupervisor* Boss = nullptr;
+		for (TActorIterator<ANSSupervisor> It(W); It; ++It) if (!Boss || (It->DisplayName.Contains(TEXT("Plimpton")) && !Boss->DisplayName.Contains(TEXT("Plimpton")))) Boss = *It;
 		for (TActorIterator<ANSSupervisor> It(W); It; ++It)
 		{
+			if (*It != Boss) continue;
 			const FVector B = It->GetActorLocation();
 			const FVector P = B + It->GetActorForwardVector() * D + FVector(0, 0, 90.f);
 			PC->GetPawn()->TeleportTo(P, FRotator::ZeroRotator);
@@ -400,9 +640,9 @@ static FAutoConsoleCommandWithWorldAndArgs GNsBoss(TEXT("ns.Boss"), TEXT("ns.Bos
 		}
 	}));
 
-static FAutoConsoleCommandWithWorldAndArgs GNsCleanAll(TEXT("ns.CleanAll"), TEXT("ns.CleanAll: scrub every mess clean"),
+static FAutoConsoleCommandWithWorldAndArgs GNsCleanAll(TEXT("ns.CleanAll"), TEXT("ns.CleanAll: scrub the opening's messes clean (work orders' messes: ns.Order <id> clean)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
-		for (TActorIterator<ANSPoop> It(W); It; ++It) It->Scrub(10.f);
+		for (TActorIterator<ANSPoop> It(W); It; ++It) if (It->Job.IsEmpty()) It->Scrub(10.f);
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GNsUse(TEXT("ns.Use"), TEXT("ns.Use 1|0: hold or release the use button (mop)"),
@@ -527,6 +767,14 @@ static FAutoConsoleCommandWithWorldAndArgs GNsTalk(TEXT("ns.Talk"), TEXT("ns.Tal
 		if (Q && Args.Num() > 0) Q->StartConvo(Q->FindConvo(Args[0]));
 	}));
 
+static FAutoConsoleCommandWithWorldAndArgs GNsMet(TEXT("ns.Met"), TEXT("ns.Met <contact id>: as if they'd called and you'd met them already (no call)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
+		if (!Q || Args.Num() < 1 || !Q->Contacts.IsValidIndex(Q->FindContact(Args[0]))) return;
+		FNSContact& K = Q->Contacts[Q->FindContact(Args[0])];
+		K.bSpotted = K.bCalled = K.bMet = true;
+	}));
+
 static FAutoConsoleCommandWithWorldAndArgs GNsLearn(TEXT("ns.Learn"), TEXT("ns.Learn <card id>: know it now (a photo card gets your newest photo)"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
 		UNSQuests* Q = W ? W->GetSubsystem<UNSQuests>() : nullptr;
@@ -552,6 +800,35 @@ static FAutoConsoleCommandWithWorldAndArgs GNsCow(TEXT("ns.Cow"), TEXT("ns.Cow <
 			PC->SetControlRotation((Head - (P + FVector(0, 0, 66.f))).Rotation());
 			break;
 		}
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsGusGone(TEXT("ns.GusGone"), TEXT("ns.GusGone: the opening's over: Gus is gone (out of the closet), the scene's done"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		UNSStory* S = W ? W->GetSubsystem<UNSStory>() : nullptr;
+		if (!S) return;
+		S->bGusGone = true;
+		S->OwnedTools.Add(ENSTool::Mop);
+		TArray<AActor*> Kill;
+		for (TActorIterator<AActor> It(W); It; ++It)
+		{
+			if (ANSSupervisor* P = Cast<ANSSupervisor>(*It); P && P->bGus) Kill.Add(P);
+			if (ANSScene* Sc = Cast<ANSScene>(*It)) Sc->Step = ENSSceneStep::Done;
+		}
+		for (AActor* A : Kill) A->Destroy();
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsWarp(TEXT("ns.Warp"), TEXT("ns.Warp <n>: the pause menu's Travel: go to place n (0 = the broom closet...)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		if (ANSPlayerController* PC = FirstPC(W); PC && Args.Num() > 0) PC->WarpTo(FCString::Atoi(*Args[0]));
+	}));
+
+static FAutoConsoleCommandWithWorldAndArgs GNsPause(TEXT("ns.Pause"), TEXT("ns.Pause [travel|close]: open the pause menu (on its Travel page)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W) {
+		ANSPlayerController* PC = FirstPC(W);
+		if (!PC) return;
+		if (Args.Num() > 0 && Args[0] == TEXT("close")) { PC->ClosePause(); return; }
+		PC->OpenPause();
+		if (Args.Num() > 0 && Args[0] == TEXT("travel")) PC->PauseTravelPage();
 	}));
 
 static FAutoConsoleCommandWithWorldAndArgs GNsSkipOpening(TEXT("ns.SkipOpening"), TEXT("ns.SkipOpening: count the opening (Gus) as done, for what waits on it (testing)"),

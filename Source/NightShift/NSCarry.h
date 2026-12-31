@@ -34,6 +34,12 @@ public:
 	void Go(UWorld* From, const FString& Map, const FString& ArriveId = FString());
 	FString ArriveAt;          // put the player by this grate when the next level starts
 	bool bArriving = false;    // ...and fade in from black
+	/** The pause menu's Travel (Dec 31): forget everything carried (like starting the game there) and load Map; once
+	 *  it's up the player controller runs WarpCmds (console commands; "+secs cmd" waits) behind a fade. */
+	void Warp(UWorld* From, const FString& Map, const FString& Name, const TArray<FString>& Cmds);
+	TArray<FString> WarpCmds;
+	FString WarpName;
+	bool bWarping = false;
 
 	// --- carrying over
 	bool HasSave() const { return bHave; }
@@ -65,7 +71,9 @@ private:
 	TArray<FNSPost> Posts;
 	int32 Followers = 0;
 	float FollowerAccum = 0.f;
-	bool bGusGone = false, bTravelled = false;
+	bool bGusGone = false, bTravelled = false, bTorchOn = false;
+	UPROPERTY() TArray<FNSOrder> Orders;     // work orders: given, done, how many mopped
+	TSet<FString> Flags;
 	// what you know
 	struct FCard { uint8 State = 0; int32 Photo = -1; double KnownAt = 0.0; bool bPassed = false; };
 	struct FQuest { bool bStarted = false, bOnBoard = false, bSolved = false; double StartedAt = 0.0; };

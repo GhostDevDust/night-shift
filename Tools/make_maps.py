@@ -62,6 +62,38 @@ LEVELS = {
             ("seed oil", -1450, 150, 30, INK, -5), ("refinery", -1450, 380, 30, INK, -5),
             ("FLAVOR LAB", 3350, 2300, 26, INK, 2), ("#9 ??", 4150, 2420, 22, RED, -8),
             ("shipping", 4620, 300, 20, PENCIL, -90),
+            ("freight lift", 1200, 2010, 20, INK, 0), ("(B down, 2 up)", 1200, 2120, 16, PENCIL, 0),
+        ],
+    },
+    # the plant's other floors (Dec 30): same layout dump, drawn from what's on that floor (floor_z)
+    "Lvl_Plant_B": {
+        "layout": "Lvl_Plant", "floor_z": -1500,
+        "rect": (300, 3500, -1600, 1950),
+        "title": "SUB-LEVEL B  (containment)", "title_at": (2500, 800),
+        "skip": ["Lamps", "Signs", "Floors/Signs", "Floors/Lights", "Floors/B/Lights", "Floors/Clues", "Floors/Mess", "Lighting"],
+        "blocks": [],
+        "sketch": [("circle", 1080, -520, 75)],
+        "labels": [
+            ("lift", 1200, 1640, 26, INK, -3), ("decon", 1200, 640, 20, PENCIL, 0),
+            ("GALLERY", 1600, 190, 30, INK, -2), ("(window over the pit)", 1600, 60, 16, PENCIL, 0),
+            ("ARENA 1", 1500, -900, 46, RED, -4), ("the pit: 4 m down", 1500, -1150, 18, PENCIL, 0),
+            ("stairs", 560, -560, 18, PENCIL, -90), ("drain", 1080, -380, 16, PENCIL, 0),
+            ("H-7 !!", 3080, -740, 30, RED, 6), ("gate", 2650, -1050, 16, PENCIL, 0),
+            ("trial log", 2300, 300, 16, PENCIL, 0),
+        ],
+    },
+    "Lvl_Plant_2": {
+        "layout": "Lvl_Plant", "floor_z": 1080,
+        "rect": (0, 2600, 1150, 3550),
+        "title": "LEVEL 2  (admin)", "title_at": (1300, 1250),
+        "skip": ["Lamps", "Signs", "Floors/Signs", "Floors/Lights", "Floors/2/Lights", "Floors/2/SignalImaging/Lights",
+                 "Floors/Clues", "Floors/Mess", "Lighting"],
+        "blocks": [],
+        "labels": [
+            ("lift", 1200, 1640, 24, INK, -3), ("HATCH", 560, 1600, 30, RED, -3), ("Personnel", 1900, 1600, 24, INK, 2),
+            ("corridor", 700, 2390, 18, PENCIL, 0), ("custodial", 290, 2730, 18, INK, -4), ("(my keys)", 290, 2820, 14, PENCIL, -4),
+            ("IMAGING", 820, 2760, 24, INK, 2), ("camera?!", 950, 2520, 16, RED, -6),
+            ("SIGNAL", 1800, 3150, 28, INK, -2), ("STAFF ONLY", 2100, 2680, 18, RED, 0), ("duct", 720, 3170, 14, PENCIL, 0),
         ],
     },
     "Lvl_Bank": {
@@ -188,15 +220,17 @@ class Page:
 
 # --------------------------------------------------------------------------------------------- the drawing
 def classify(cfg, solids):
-    """Walls (tall and thin), things (counters, machines, cars) and blocks (buildings), de-duplicated."""
+    """Walls (tall and thin), things (counters, machines, cars) and blocks (buildings), de-duplicated. Only what's on
+    the page's floor (floor_z: the plant's other floors are stacked over and under it)."""
     walls, things, blocks, seen = [], [], [], set()
+    fz = cfg.get("floor_z", 0)
     # (walls are built in two heights with the same footprint: keep the tallest piece of each)
-    for s in sorted(solids, key=lambda s: -(s["z1"] - min(max(s["z0"], -50), 230))):
+    for s in sorted(solids, key=lambda s: -(s["z1"] - min(max(s["z0"], fz - 50), fz + 230))):
         f = s["folder"]
         if any(f == k or f.startswith(k + "/") for k in cfg["skip"]):
             continue
         dx, dy, dz = s["x1"] - s["x0"], s["y1"] - s["y0"], s["z1"] - s["z0"]
-        if s["z1"] < -100 or s["z0"] > 230 or dz < 25:
+        if s["z1"] < fz - 100 or s["z0"] > fz + 230 or dz < 25:
             continue
         if s.get("machine"):
             # (some actors' bounds run back to the world origin: a component left at 0,0. Those are drawn by hand: "sketch")
@@ -213,7 +247,7 @@ def classify(cfg, solids):
             continue
         if dz >= 170 and min(dx, dy) <= 60 and max(dx, dy) >= 40:
             walls.append(s)
-        elif dx * dy >= 2200 and s["z1"] > 45 and max(dx, dy) < 3000:
+        elif dx * dy >= 2200 and s["z1"] > fz + 45 and max(dx, dy) < 3000:
             things.append(s)
     return walls, things, blocks
 
@@ -296,7 +330,7 @@ def torn_edges(img, rng):
 
 def draw_level(name):
     cfg = LEVELS[name]
-    lay = json.load(open(os.path.join(DATA, name + ".layout.json")))
+    lay = json.load(open(os.path.join(DATA, cfg.get("layout", name) + ".layout.json")))
     rng = random.Random(hash(name) & 0xFFFF)
     page = Page(name, cfg, rng)
     paper(page)
@@ -320,7 +354,7 @@ def draw_level(name):
     # the markers
     for m in lay["marks"]:
         x, y, k = m["x"], m["y"], m["kind"]
-        if m.get("z", 0) < -300:
+        if abs(m.get("z", 0) - cfg.get("floor_z", 0)) > 300:
             continue
         if k == "locker":
             yaw = math.radians(m["yaw"])
@@ -440,7 +474,7 @@ if __name__ == "__main__":
     names = [a for a in sys.argv[1:] if a in LEVELS] or list(LEVELS)
     sprites()
     for n in names:
-        if os.path.exists(os.path.join(DATA, n + ".layout.json")):
+        if os.path.exists(os.path.join(DATA, LEVELS[n].get("layout", n) + ".layout.json")):
             draw_level(n)
         else:
             print("no layout for", n, "(run Tools/maps.ps1)")

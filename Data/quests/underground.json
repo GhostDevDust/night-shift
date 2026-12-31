@@ -21,12 +21,18 @@
       ],
       "requires": [
         "opening",
-        "mop"
+        "mop",
+        "order:arena",
+        "flag:trial"
       ],
       "call": [
         {
           "who": 0,
           "say": "Psst. Custodian. We saw what happened to your friend."
+        },
+        {
+          "who": 0,
+          "say": "And we saw what they gave you. His keys."
         },
         {
           "who": 0,
@@ -70,15 +76,31 @@
         },
         {
           "who": 0,
-          "say": "We left you a little something. Behind the toilet in the restroom. The end stall."
-        },
-        {
-          "who": 1,
-          "say": "Don't flush it!"
+          "say": "Gus had keys like yours. He went places we can't."
         },
         {
           "who": 0,
-          "say": "Find things out. Write them on that board of yours. Then pass them down to us."
+          "say": "Up on two there's a room called Imaging. They take the badge pictures there."
+        },
+        {
+          "who": 0,
+          "say": "Gus said they threw out a camera. One that shows them the way they really are."
+        },
+        {
+          "who": 1,
+          "say": "In a bin, he said. In the dark. With a guard walking round."
+        },
+        {
+          "who": 1,
+          "say": "He was going to get it for us. Then... the claw."
+        },
+        {
+          "who": 0,
+          "say": "Get the camera. Tape it up. Point it at your boss."
+        },
+        {
+          "who": 0,
+          "say": "And whatever you find out, write it on that board of yours. Then pass it down to us."
         },
         {
           "who": 0,
@@ -188,6 +210,159 @@
             {
               "who": 1,
               "say": "...Natural rats."
+            }
+          ]
+        },
+        {
+          "card": "trial_log",
+          "lines": [
+            {
+              "who": 1,
+              "say": "Sewer Sweep? In the SPRING?"
+            },
+            {
+              "who": 0,
+              "say": "...that's us. 'The unbroadcast'. That's what they call us."
+            },
+            {
+              "who": 0,
+              "say": "Something that follows a scent through two floors of pipe."
+            },
+            {
+              "who": 1,
+              "say": "We'll have to start moving people. Tonight."
+            },
+            {
+              "who": 0,
+              "say": "Thank you, custodian. You might've just saved a lot of us."
+            }
+          ]
+        },
+        {
+          "card": "sewer_sweep",
+          "lines": [
+            {
+              "who": 0,
+              "say": "A hound. For the sewers."
+            },
+            {
+              "who": 1,
+              "say": "Bred from COWS? Can it even climb a ladder?"
+            },
+            {
+              "who": 0,
+              "say": "Bring us more than a rumour. They'll have it written down somewhere."
+            }
+          ]
+        },
+        {
+          "card": "specimen",
+          "lines": [
+            {
+              "who": 1,
+              "say": "THAT'S the hound?!"
+            },
+            {
+              "who": 0,
+              "say": "It's got an ear tag. They made it out of one of the herd."
+            },
+            {
+              "who": 0,
+              "say": "Good picture. Folks down here need to know what it looks like."
+            }
+          ]
+        },
+        {
+          "card": "setup",
+          "lines": [
+            {
+              "who": 1,
+              "say": "Friday?! That's... that's this Friday!"
+            },
+            {
+              "who": 0,
+              "say": "Then you've got till Friday. That's more than Gus got."
+            },
+            {
+              "who": 0,
+              "say": "We'll keep a drain open for you. Just in case. Now get us that camera."
+            }
+          ]
+        },
+        {
+          "card": "personnel_file",
+          "lines": [
+            {
+              "who": 0,
+              "say": "Gus. Ray. Dot. We knew Dot."
+            },
+            {
+              "who": 1,
+              "say": "She used to leave us sandwiches."
+            },
+            {
+              "who": 0,
+              "say": "Every one of them got promoted first. Watch your back, custodian."
+            }
+          ]
+        },
+        {
+          "card": "gus_note",
+          "lines": [
+            {
+              "who": 1,
+              "say": "That's Gus's writing! He always wrote on walls."
+            },
+            {
+              "who": 0,
+              "say": "He found the camera before they found him. Go and get it."
+            }
+          ]
+        },
+        {
+          "card": "uplink",
+          "lines": [
+            {
+              "who": 0,
+              "say": "Channel 6. That's the one everybody watches. EVERYBODY."
+            },
+            {
+              "who": 1,
+              "say": "So 221 talks, the tower listens, and the whole town nods along."
+            },
+            {
+              "who": 0,
+              "say": "Except down here. One point three percent. That's us, custodian."
+            }
+          ]
+        },
+        {
+          "card": "rejects",
+          "lines": [
+            {
+              "who": 1,
+              "say": "Their badge photos... of their REAL faces?"
+            },
+            {
+              "who": 0,
+              "say": "If those ever got out, nobody could unsee them."
+            },
+            {
+              "who": 0,
+              "say": "Keep that in mind. One day."
+            }
+          ]
+        },
+        {
+          "card": "hatch_phone",
+          "lines": [
+            {
+              "who": 0,
+              "say": "'Same as the last one.' She said that? Out loud?"
+            },
+            {
+              "who": 1,
+              "say": "She's a monster. Like, a real one, probably."
             }
           ]
         }

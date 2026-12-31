@@ -160,15 +160,52 @@ void ANSDoor::OnConstruction(const FTransform& Tr)
 	Label->SetRelativeRotation(FRotator(0, 0, 0));
 }
 
+bool ANSDoor::LockedFor(const ANSCharacter* By, FString* Why) const
+{
+	FString W;
+	bool bLock = false;
+	if (bLocked) { bLock = true; W = TEXT("Locked."); }
+	else if (bStaffOnly) { bLock = true; W = LockedText.IsEmpty() ? FString(TEXT("Badge access only. (It opens for staff...)")) : LockedText; }
+	else if (!NeedItem.IsNone())
+	{
+		const UNSStory* S = UNSStory::Get(this);
+		if (!S || S->Items.FindRef(NeedItem) <= 0) { bLock = true; W = LockedText.IsEmpty() ? FString(TEXT("Locked. It needs a key.")) : LockedText; }
+	}
+	if (Why) *Why = W;
+	return bLock;
+}
+
+FText ANSDoor::GetPrompt(ANSCharacter* By) const
+{
+	FString Why;
+	LockedFor(By, &Why);
+	return FText::FromString(Why);
+}
+
+bool ANSDoor::CanInteract(ANSCharacter* By) const
+{
+	// (only to say why it won't open: an unlocked door just opens as you walk up)
+	return Open < 0.3f && LockedFor(By);
+}
+
+void ANSDoor::Interact(ANSCharacter* By)
+{
+	FString Why;
+	if (!LockedFor(By, &Why)) return;
+	NS::Play(this, TEXT("S_Clank"), GetActorLocation() + FVector(0, 0, 100.f), 0.4f, 1.7f, 1200.f);
+	if (UNSStory* S = UNSStory::Get(this)) S->Toast(Why, FLinearColor(1, 1, 1), 2.5f);
+}
+
 void ANSDoor::Tick(float Dt)
 {
 	Super::Tick(Dt);
 	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
-	bool bNear = !bLocked && P && FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) < 260.f;
+	auto Level = [this](const AActor* A, float Up) { return FMath::Abs(A->GetActorLocation().Z - Up - GetActorLocation().Z) < 200.f; };
+	bool bNear = P && !LockedFor(Cast<ANSCharacter>(P)) && Level(P, 92.f) && FVector::Dist2D(P->GetActorLocation(), GetActorLocation()) < 260.f;
 	// people open doors too (otherwise they'd walk through them)
 	for (TActorIterator<ANSSupervisor> It(GetWorld()); It && !bNear; ++It)
 	{
-		bNear = !It->IsGrabbed() && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < 190.f;
+		bNear = !It->IsGrabbed() && Level(*It, 0.f) && FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < 190.f;
 	}
 	Open = FMath::FInterpTo(Open, bNear ? 1.f : 0.f, Dt, 6.f);
 	Hinge->SetRelativeRotation(FRotator(0, -100.f * NS::Smooth(Open), 0));

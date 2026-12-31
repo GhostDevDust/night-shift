@@ -26,6 +26,7 @@ struct FNSCard
 	FString Seen;                 // a contact id: first time you spot their eyes in a grate
 	FString Talked;               // a contact id: first time you talk to them
 	FString PassedOf;             // a card id: passing that card down to a contact
+	FString Read;                 // a clue id (ANSClue): reading it
 	// where it goes
 	FVector2D At = FVector2D::ZeroVector;   // cm from the board's centre, x to the right, y up
 	bool bHasAt = false;
@@ -57,10 +58,14 @@ struct FNSConvo
 	TArray<FString> Names;        // how the subtitles name them
 	struct FLine { int32 Who = 0; FString Say; };
 	TArray<FLine> Lines;
-	TArray<FString> Requires;     // "opening" (Gus is gone), "mop" (he has his mop), "known:<card>", "pinned:<card>"
+	TArray<FString> Requires;     // "opening" (Gus is gone), "mop", "known:<card>", "pinned:<card>", "item:<Id>", "order:<id>" (done), "stage:<Name>" (reached), "flag:<name>"
 	float Hear = 650.f;           // starts when you're this close to them
 	float Spread = 520.f;         // ...and they're standing this close together
 	FString TooClose = TEXT("Do you MIND, custodian?");
+	/** Said to you (the promotion): no clamming up when you're close, and they look at you. */
+	bool bDirect = false;
+	/** Never starts by itself: something in the story starts it (StartConvo). */
+	bool bManual = false;
 	// runtime
 	enum class EState : uint8 { Waiting, Playing, Done };
 	EState State = EState::Waiting;
@@ -120,6 +125,8 @@ public:
 	int32 NumPinned() const;
 	/** On the board now (the board calls this as the pin goes in). Cards it makes you think of become Known. */
 	void Pin(int32 Card);
+	/** Read something (ANSClue): cards with learn.read = ClueId come to mind. */
+	void OnRead(const FString& ClueId);
 	/** The Polaroid just took photo N from Eye looking along Fwd: is anything a quest wants in it? */
 	void OnPhoto(int32 Photo, const FVector& Eye, const FVector& Fwd, float HalfAngle = 31.f, float RangeScale = 1.f);
 

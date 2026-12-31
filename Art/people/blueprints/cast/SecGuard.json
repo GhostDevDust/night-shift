@@ -1,0 +1,29 @@
+{
+  "_about": "Officer Kemp, plant security: patrols the upstairs tech floor with a flashlight. Medium build, wary heavy-lidded eyes, a big ginger walrus moustache, a maroon cap and polo with a silver badge and a gold patch, khaki trousers. Not the bank's guards (they wear navy). True form: a jade squid whose two feelers droop like his moustache.",
+  "extends": "base/person",
+  "name": "SecGuard",
+  "skin": "#e8b094",
+  "build": { "belly": 1.18, "chest": 1.06, "shoulder": 0.74, "limb": 1.08, "height_cm": 178, "arm_spread": 6, "leg_spread": 7 },
+  "head": {
+    "shape": "pear",
+    "w": 29.5,
+    "h": 38.0,
+    "d": 27.5,
+    "jowls": 0.45,
+    "hair": { "style": "short", "color": "#6a3e22" },
+    "hat": { "style": "cap", "color": "#6e1f2c" },
+    "brows": { "color": "#6a3e22", "angle": 5, "thick": 1.6, "droop": 0.3 },
+    "facial": { "style": "walrus", "color": "#9a5226", "size": 1.3 },
+    "nose": { "type": "bulb", "size": 5.0, "tone": 0.92 },
+    "mouth": { "smile": -0.1, "w": 4.2 },
+    "eyes": { "lid": 0.64 },
+    "bags": true
+  },
+  "outfit": {
+    "top": { "type": "polo", "color": "#7a2333", "sleeves": "short" },
+    "bottoms": { "type": "pants", "color": "#b29c6c", "pockets": true },
+    "shoes": { "type": "shoe", "color": "#2a1e18", "sole": "#1a1410" },
+    "extras": { "badge": "#c9ced6", "patch": "#e2b84a" }
+  },
+  "alien": { "species": "squid", "skin": "#2fc48e", "belly": "#0d4d4f", "iris": "#ffb21f", "head": { "lid": 0.42, "feelers": 2, "feeler_len": 13.0 } }
+}
