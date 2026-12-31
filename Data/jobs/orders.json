@@ -4,18 +4,18 @@
   {
    "id": "arena",
    "title": "Arena 1: post-trial clean-up",
-   "objective": "Work order: clean up Arena 1 (Sub-level B: the freight lift by your closet)",
+   "objective": "Work order: mop Arena 1 (freight lift, Sub-level B)",
    "floor": "B",
    "mail": {
     "from": "Ms. Hatch (Facilities)",
     "subject": "WORK ORDER #2207: ARENA 1",
-    "body": "Head of Custodial,\n\nArena 1 requires attention following this evening's trial. Goo, stuffing, a scorch mark or two. The usual.\n\nTake the freight lift (your keys) down to Sub-level B. Walk through decontamination. Do not tap the glass. Do not speak to the specimen.\n\nThe next trial is at 3:40. Be finished by then.\n\n- G. Hatch\nFacilities Manager\nHappy Acres Meat Co.\n\nP.S. The little light on the ring is for the stairs. Not for poking around."
+    "body": "Arena 1 needs mopping after tonight's trial. Take the freight lift (your keys) down to Sub-level B.\n\nDon't tap the glass.\n\n- G. Hatch"
    },
    "done_toast": "Arena 1: spotless. ...and the PA crackles on.",
    "done_mail": {
     "from": "Ms. Hatch (Facilities)",
     "subject": "RE: WORK ORDER #2207",
-    "body": "Arena 1 signed off. Efficient. Gus was never this efficient.\n\nAnother order will follow.\n\n- G.H."
+    "body": "Arena 1 signed off. Another order will follow.\n\n- G.H."
    },
    "next": "corridor",
    "next_delay": 40
@@ -28,13 +28,13 @@
    "mail": {
     "from": "Ms. Hatch (Facilities)",
     "subject": "WORK ORDER #2208: LEVEL 2",
-    "body": "The water cooler is leaking again, and somebody has dropped a coffee outside Personnel. Mop both.\n\nLevel 2 is administration. Be quiet. Be quick. Be invisible.\n\nDo NOT go into Signal & Imaging. The badge door is there for a reason.\n\n- G.H."
+    "body": "The water cooler on Level 2 is leaking again. Mop it up.\n\nStay out of Signal & Imaging.\n\n- G.H."
    },
    "done_toast": "The corridor's dry. Nobody even looked up.",
    "done_mail": {
     "from": "Ms. Hatch (Facilities)",
     "subject": "RE: WORK ORDER #2208",
-    "body": "Noted.\n\nYou are doing very well, Head of Custodial. Keep it up until Friday.\n\n- G.H."
+    "body": "Noted. Keep it up until Friday.\n\n- G.H."
    }
   }
  ]

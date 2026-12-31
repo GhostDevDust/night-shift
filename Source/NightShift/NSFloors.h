@@ -145,7 +145,7 @@ public:
 	UPROPERTY(EditAnywhere) TObjectPtr<ANSLift> Lift;
 	UPROPERTY(EditAnywhere) FString Convo = TEXT("promotion");
 	/** The line (index into the conversation) she hands the keys over on. */
-	UPROPERTY(EditAnywhere) int32 KeysAtLine = 3;
+	UPROPERTY(EditAnywhere) int32 KeysAtLine = 1;
 	UPROPERTY(EditAnywhere) FString Order = TEXT("arena");
 	/** Seconds after the messes are done before she comes ("a little later"). */
 	UPROPERTY(EditAnywhere) float Delay = 6.f;
@@ -157,6 +157,7 @@ public:
 	EStep Step = EStep::Idle;
 	/** Start now (testing: ns.Promote). */
 	void Begin();
+	void Replay();
 	/** Skip to the end: keys given, order out, her back in her office. */
 	void Finish();
 private:

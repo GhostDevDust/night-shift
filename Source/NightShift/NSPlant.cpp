@@ -1,4 +1,6 @@
 #include "NSPlant.h"
+#include "NSVoice.h"
+#include "Components/AudioComponent.h"
 #include "NSAssets.h"
 #include "NSStory.h"
 #include "NSInteract.h"
@@ -1389,9 +1391,25 @@ void ANSSupervisor::StandAt(const FVector& P, const FVector& LookAtPoint)
 	Speed = 0.f;
 }
 
+FString ANSSupervisor::VoiceId() const
+{
+	return NSVoice::VoiceFor(DisplayName, Body);
+}
+
 void ANSSupervisor::Say(const FString& Line, float Secs)
 {
-	Bark->SetText(FText::FromString(Line));
+	// (Dec 31) out loud, in their own voice from where their head is; no words floating over it any more (the subtitle
+	// at the bottom stays). Only heard from your own floor.
+	if (UAudioComponent* Old = VoiceComp.Get()) Old->Stop();
+	const APawn* Jv = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (Jv && FMath::Abs(Jv->GetActorLocation().Z - 92.f - GetActorLocation().Z) < 450.f)
+	{
+		UAudioComponent* A = nullptr;
+		const float Len = NSVoice::Speak(this, VoiceId(), Line, Bark, 1.f, 2200.f, &A);
+		VoiceComp = A;
+		if (Len > 0.f) Secs = FMath::Max(Secs, Len + 0.3f);
+	}
+	Bark->SetText(FText::GetEmpty());
 	BarkT = Secs;
 	// someone close by already talking: stack this line above theirs rather than over it
 	bool bBusy = false;
@@ -1688,7 +1706,18 @@ void ANSSupervisor::Tick(float Dt)
 			FVector To = Want - GetActorLocation();
 			To.Z = 0.f;
 			bSwept = true;
-			if (To.Size() > 45.f)
+			// couldn't get to the spot beside the leader (a chair's in it): wait here until the leader moves on
+			if (bFollowParked && FVector::Dist2D(Want, FollowParkedAt) > 150.f) { bFollowParked = false; FollowNavT = 8.f; }
+			FollowNavT = FMath::Max(0.f, FollowNavT - Dt);
+			if (bFollowParked) WantYaw = (FollowLeader->GetActorLocation() - GetActorLocation()).Rotation().Yaw;
+			else if (FollowNavT > 0.f && To.Size() > 45.f)
+			{
+				// round whatever stopped them, along the navmesh (the goal snapped to a 50 cm grid so it isn't re-planned every frame)
+				bSwept = false;
+				const FVector Snap(FMath::GridSnap(Want.X, 50.f), FMath::GridSnap(Want.Y, 50.f), GetActorLocation().Z);
+				Steer(Snap, WalkSpeed * 1.15f, false, true, Dt, WantYaw, WantSpeed);
+			}
+			else if (To.Size() > 45.f)
 			{
 				WantYaw = To.Rotation().Yaw;
 				const float Facing = FVector::DotProduct(GetActorForwardVector(), To.GetSafeNormal());
@@ -1732,8 +1761,14 @@ void ANSSupervisor::Tick(float Dt)
 		Speed = FMath::FInterpTo(Speed, WantSpeed, Dt, WantSpeed > Speed ? (bChasing ? 3.2f : 2.5f) : 4.f);
 		const float TurnRate = bChasing ? 7.f : Speed > 40.f ? 2.6f : 4.5f;
 		SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0, WantYaw, 0), Dt, TurnRate));
+		const FVector Was = GetActorLocation();
 		if (bSwept) MoveSwept(GetActorForwardVector() * Speed * Dt);
 		else SetActorLocation(GetActorLocation() + GetActorForwardVector() * Speed * Dt);
+		const float Moved = Dt > 0.f ? FMath::Min(FVector::Dist2D(Was, GetActorLocation()) / Dt, Speed * 1.2f + 10.f) : 0.f;
+		ActualSpeed = FMath::FInterpTo(ActualSpeed, Moved, Dt, 10.f);
+		if (Speed > 50.f && Moved < Speed * 0.3f && !bChasing) StuckT += Dt;
+		else StuckT = FMath::Max(0.f, StuckT - Dt * 2.f);
+		if (StuckT > 1.f) Unstick();
 
 		// where the eyes go: whatever they're holding to watch, the janitor if close and in front, else a look-around
 		float WantLook = 0.f;
@@ -1758,7 +1793,7 @@ void ANSSupervisor::Tick(float Dt)
 		LookP = FMath::FInterpTo(LookP, HoldT > 0.f ? -8.f : 0.f, Dt, 3.f);
 		if (Anim)
 		{
-			Anim->Speed = Speed / FMath::Max(0.5f, Scale);
+			Anim->Speed = FMath::Min(Speed, ActualSpeed + 15.f) / FMath::Max(0.5f, Scale);    // (legs go as fast as they really move)
 			Anim->LookYaw = Look;
 			// talking: a little nod in time with the words
 			Anim->LookPitch = LookP + (BarkT > 0.f ? FMath::Sin(T * 13.f) * 3.f : 0.f);
@@ -1778,6 +1813,36 @@ void ANSSupervisor::Tick(float Dt)
 		const float Zoom = FMath::Clamp(Cam->GetFOVAngle() / 88.f, 0.15f, 1.f);
 		Bark->SetWorldSize(FMath::Clamp(To.Size() / 50.f * Zoom, 6.f, 48.f));
 	}
+}
+
+void ANSSupervisor::Unstick()
+{
+	// walking into something and getting nowhere for a second: give that goal up
+	StuckT = 0.f;
+	Speed = 0.f;
+	if (FollowLeader && !bScripted && FollowNavT <= 0.f)
+	{
+		// first try going round by the navmesh; stuck even then, wait for the leader to move on
+		FollowNavT = 8.f;
+	}
+	else if (FollowLeader && !bScripted)
+	{
+		FollowNavT = 0.f;
+		bFollowParked = true;
+		FollowParkedAt = FollowLeader->GetActorTransform().TransformPosition(FollowOffset);
+	}
+	else if (bScripted)
+	{
+		if (++ScriptIdx >= ScriptPath.Num()) bScripted = false;
+		ForgetRoute();
+	}
+	else if (Waypoints.Num() > 0)
+	{
+		Next = (Next + 1) % Waypoints.Num();
+		Pause = FMath::FRandRange(PauseMin, PauseMax);
+		ForgetRoute();
+	}
+	UE_LOG(LogNightShift, Log, TEXT("%s: stuck at %s, gave up on that spot"), *DisplayName, *GetActorLocation().ToCompactString());
 }
 
 // ============================================================================================ guarding
@@ -1915,48 +1980,69 @@ void ANSSupervisor::TickGuard(float Dt)
 	Suspicion = FMath::Clamp(Suspicion, 0.f, 1.f);
 	if (bCover) Suspicion = FMath::Min(Suspicion, FMath::Max(SusBefore, 0.45f));
 
+	// (Dec 31) seen close up: no meter, you're caught. Further off the meter fills (above).
+	if (Vis > 0.f && !bCover && J && FVector::Dist2D(J->GetActorLocation(), GetActorLocation()) < (J->bIsCrouched ? 230.f : 330.f)) Suspicion = 1.f;
 	if (Suspicion >= 1.f) { M->Caught(this); return; }
 	PathT -= Dt;
-	if (Suspicion > 0.6f && Wary < 2)
+	// seen at all (not just the cleaner going about his business), or heard enough: a beat to react, then they come to
+	// where they last saw you and look round a while before going back to their rounds
+	if ((Vis > 0.f && !bCover) || Suspicion > 0.22f)
+	{
+		if (Wary == 0)
+		{
+			Wary = 1;
+			static const TCHAR* Lines[] = { TEXT("Hm?"), TEXT("...?"), TEXT("Huh?") };
+			Say(Lines[FMath::RandRange(0, 2)], 2.f);
+			Hold(0.9f, LastSeen);
+		}
+		else if (Wary == 2 && SearchT > 0.f) SearchT = 0.f;      // seen again while looking: start the look-round over
+	}
+	if (Wary == 1 && HoldT <= 0.f)
 	{
 		Wary = 2;
-		static const TCHAR* Lines[] = { TEXT("Who's there?!"), TEXT("Hey! Somebody back there?"), TEXT("I see you...") };
-		Say(Lines[FMath::RandRange(0, 2)], 2.5f);
-		NS::Play(this, TEXT("S_Boop"), EyePoint(), 0.5f, 1.4f, 2000.f);
+		SearchT = 0.f;
 		PathT = 0.f;
-	}
-	else if (Suspicion > 0.22f && Wary < 1)
-	{
-		Wary = 1;
-		static const TCHAR* Lines[] = { TEXT("Hm?"), TEXT("...?"), TEXT("Huh?") };
-		Say(Lines[FMath::RandRange(0, 2)], 2.f);
-		Hold(2.2f, LastSeen);
+		UE_LOG(LogNightShift, Log, TEXT("guard %s: coming to look at %s (suspicion %.2f)"), *DisplayName, *LastSeen.ToCompactString(), Suspicion);
+		if (Suspicion > 0.45f)
+		{
+			static const TCHAR* Lines[] = { TEXT("Who's there?!"), TEXT("Hey! Somebody back there?"), TEXT("I see you...") };
+			Say(Lines[FMath::RandRange(0, 2)], 2.5f);
+			NS::Play(this, TEXT("S_Boop"), EyePoint(), 0.5f, 1.4f, 2000.f);
+		}
 	}
 	if (Wary == 2)
 	{
 		// come and look: walk to where they last saw you (stopping short), then stand and stare a while
-		if (PathT <= 0.f && SinceSeen < 0.5f)
+		const bool bFresh = SinceSeen < 0.5f;
+		if (PathT <= 0.f && (bFresh || (ScriptDone() && SearchT <= 0.f && FVector::Dist2D(GetActorLocation(), LastSeen) > 140.f)))
 		{
 			PathT = 0.6f;
-			FVector Stand = LastSeen + (GetActorLocation() - LastSeen).GetSafeNormal2D() * 90.f;
+			FVector Stand = LastSeen + (GetActorLocation() - LastSeen).GetSafeNormal2D() * 60.f;
 			Stand.Z = GetActorLocation().Z;
 			HoldT = 0.f;
 			ScriptGo({ Stand }, WalkSpeed * 1.45f);
 		}
-		else if (ScriptDone() && HoldT <= 0.f && SinceSeen > 0.5f)
+		else if (ScriptDone() && !bFresh)
 		{
-			Hold(3.f, LastSeen + FVector(FMath::FRandRange(-150.f, 150.f), FMath::FRandRange(-150.f, 150.f), 0));
+			// there: look this way and that for a while
+			SearchT += Dt;
+			if (HoldT <= 0.f && SearchT < 6.5f)
+			{
+				const float A = FMath::FRandRange(0.f, 2.f * PI);
+				Hold(1.9f, GetActorLocation() + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * 400.f);
+			}
+			if (SearchT >= 6.5f)
+			{
+				static const TCHAR* Lines[] = { TEXT("...must've been the pipes."), TEXT("Hm. Rats, probably."), TEXT("Nobody. Back to it.") };
+				Say(Lines[FMath::RandRange(0, 2)], 2.5f);
+				UE_LOG(LogNightShift, Log, TEXT("guard %s: looked round at %s, back to the rounds"), *DisplayName, *GetActorLocation().ToCompactString());
+				Wary = 0;
+				SearchT = 0.f;
+				HoldT = 0.f;
+				Suspicion = FMath::Min(Suspicion, 0.1f);
+				ScriptStop();
+			}
 		}
-	}
-	if (Suspicion < 0.08f && Wary > 0)
-	{
-		if (Wary == 2)
-		{
-			static const TCHAR* Lines[] = { TEXT("...must've been the pipes."), TEXT("Hm. Rats, probably."), TEXT("Nobody. Back to it.") };
-			Say(Lines[FMath::RandRange(0, 2)], 2.5f);
-		}
-		Wary = 0;
-		ScriptStop();
 	}
 }
 

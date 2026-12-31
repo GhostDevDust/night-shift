@@ -227,6 +227,8 @@ void ANSCharacter::SetupPlayerInputComponent(UInputComponent* PIC)
 
 void ANSCharacter::PausePressed()
 {
+	// the map's up: Esc puts it away first
+	if (UNSStory* S = UNSStory::Get(this); S && S->bBigMap) { S->bBigMap = false; return; }
 	if (ANSPlayerController* PC = Cast<ANSPlayerController>(Controller)) PC->OpenPause();
 }
 
@@ -247,7 +249,8 @@ void ANSCharacter::Look(const FInputActionValue& V)
 	// through the lens the view turns slower (the same sweep on screen)
 	const float K = 0.5f * FMath::Lerp(1.f, PhotoFov() / 70.f, ZoomAmt) ;
 	AddControllerYawInput(In.X * K);
-	AddControllerPitchInput(-In.Y * K);
+	// inverted (Dustin, Dec 31): push forward / mouse up looks down, pull back looks up
+	AddControllerPitchInput(In.Y * K);
 	LookSway += In * 0.05f;
 }
 
@@ -452,6 +455,37 @@ void ANSCharacter::BuildViewModel()
 	Hide(CL);
 }
 
+float ANSCharacter::MopCrowd(const FVector& RelLoc, const FRotator& RelRot) const
+{
+	// where the mop's head would be (the handle runs down the mop's local -Z, ~1.8 m from the grip) and the middle of
+	// the handle; sweep from the eye to each. Floors don't count (the head's meant to be on the floor).
+	const FTransform Mop = FTransform(RelRot, RelLoc) * ViewRoot->GetComponentTransform();
+	const FVector Eye = Camera->GetComponentLocation();
+	FCollisionObjectQueryParams Objs;
+	Objs.AddObjectTypesToQuery(ECC_WorldStatic);
+	Objs.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Objs.AddObjectTypesToQuery(ECC_Pawn);
+	Objs.AddObjectTypesToQuery(ECC_PhysicsBody);
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(MopCrowd), false, this);
+	float Crowd = 0.f;
+	for (const float Along : { 95.f, 175.f })
+	{
+		FVector To = Mop.TransformPosition(FVector(0, 0, -Along));
+		To.Z = FMath::Max(To.Z, GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 30.f);
+		TArray<FHitResult> Hits;
+		GetWorld()->SweepMultiByObjectType(Hits, Eye, To, FQuat::Identity, Objs, FCollisionShape::MakeSphere(6.f), Q);
+		for (const FHitResult& H : Hits)
+		{
+			if (H.ImpactNormal.Z > 0.7f || H.bStartPenetrating) continue;
+			const AActor* A = H.GetActor();
+			if (!A || A == this || A->IsA<ANSPickup>()) continue;
+			Crowd = FMath::Max(Crowd, FMath::Clamp((1.f - H.Time) * 1.6f, 0.f, 1.f));
+			break;
+		}
+	}
+	return Crowd;
+}
+
 void ANSCharacter::UpdateViewModel(float Dt)
 {
 	const UNSStory* S = UNSStory::Get(this);
@@ -503,8 +537,12 @@ void ANSCharacter::UpdateViewModel(float Dt)
 	ReachAmt = FMath::FInterpTo(ReachAmt, ReachVent && ShownTool == ENSTool::MopDriver ? 1.f : 0.f, Dt, 6.f);
 	TwistT += Dt * (bUnscrewing ? 9.f : 0.f);
 	const float Twist = bUnscrewing ? FMath::Sin(TwistT) * 35.f : 0.f;
-	MopRoot->SetRelativeLocation(FMath::Lerp(FVector(42.f + 8.f * ScrubAmt, 24.f + Sx * 6.f, -16.f), FVector(30.f, 18.f, -34.f), ReachAmt));
-	MopRoot->SetRelativeRotation(FMath::Lerp(FRotator(79.f - ScrubAmt * 2.f, -8.f + Sx * 12.f, Sx * 8.f), FRotator(122.f, -6.f, Twist), ReachAmt));
+	const FVector MopLoc = FMath::Lerp(FVector(42.f + 8.f * ScrubAmt, 24.f + Sx * 6.f, -16.f), FVector(30.f, 18.f, -34.f), ReachAmt);
+	const FRotator MopRot = FMath::Lerp(FRotator(79.f - ScrubAmt * 2.f, -8.f + Sx * 12.f, Sx * 8.f), FRotator(122.f, -6.f, Twist), ReachAmt);
+	// (Dec 31) a wall, a person, a machine in the way: draw the mop in and stand it up instead of poking through
+	CrowdAmt = FMath::FInterpTo(CrowdAmt, bMopShown && bUp ? MopCrowd(MopLoc, MopRot) : 0.f, Dt, 12.f);
+	MopRoot->SetRelativeLocation(FMath::Lerp(MopLoc, FVector(14.f, 26.f, -26.f), CrowdAmt));
+	MopRoot->SetRelativeRotation(FMath::Lerp(MopRot, FRotator(12.f, -14.f, 4.f), CrowdAmt));
 	// tape light: held out front right, beam along the view
 	LightRoot->SetRelativeLocation(FVector(40.f, 20.f, -22.f));
 	LightRoot->SetRelativeRotation(FRotator(2.f, -4.f, 0));
@@ -532,6 +570,22 @@ void ANSCharacter::UpdateFocus()
 		{
 			INSInteractable* I = Cast<INSInteractable>(A);
 			if (I && I->CanInteract(this)) { Focus = A; FocusPrompt = I->GetPrompt(this); }
+		}
+	}
+	// vents: their blocker lets eyes (the Visibility channel) through so you can see past a grille, so look for one
+	// with a body-blocking trace too (Dec 31: the bank's vents couldn't be opened)
+	if (!Focus)
+	{
+		FHitResult VH;
+		if (GetWorld()->SweepSingleByChannel(VH, From, From + Dir * 260.f, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(6.f), Q)
+			&& (!Hit.bBlockingHit || VH.Distance <= Hit.Distance + 5.f))
+		{
+			if (ANSDuctVent* DV = Cast<ANSDuctVent>(VH.GetActor()); DV && DV->CanInteract(this))
+			{
+				Focus = DV;
+				FocusComp = VH.GetComponent();
+				FocusPrompt = DV->GetPrompt(this);
+			}
 		}
 	}
 	// things you use by standing at them (a phone booth, a bench, a ladder): the nearest one you're facing

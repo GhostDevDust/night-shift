@@ -1,0 +1,37 @@
+{
+  "_about": "Ms. Hatch's promotion speech (ANSPromotion plays it; the keys go over on line KeysAtLine = 1). Its own file so it plays on night one, where the side questlines are off (Dec 31).",
+  "id": "hatch",
+  "title": "Ms. Hatch",
+  "conversations": [
+    {
+      "id": "promotion",
+      "speakers": [
+        "Hatch"
+      ],
+      "names": [
+        "Ms. Hatch"
+      ],
+      "direct": true,
+      "manual": true,
+      "hear": 900,
+      "lines": [
+        {
+          "who": 0,
+          "say": "Congratulations, custodian. You've been promoted."
+        },
+        {
+          "who": 0,
+          "say": "These were Gus's keys. He won't be needing them."
+        },
+        {
+          "who": 0,
+          "say": "Your first work order is on your laptop."
+        },
+        {
+          "who": 0,
+          "say": "Don't make me come looking for you."
+        }
+      ]
+    }
+  ]
+}

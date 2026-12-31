@@ -151,6 +151,9 @@ private:
 	void BuildViewModel();
 	void UpdateFocus();
 	void UpdateViewModel(float Dt);
+	/** 0..1: how far something in front (a wall, a person) is pushing the mop back toward you. */
+	float MopCrowd(const FVector& RelLoc, const FRotator& RelRot) const;
+	float CrowdAmt = 0.f;
 
 	bool bUseHeld = false;
 	TWeakObjectPtr<AActor> CineTarget;

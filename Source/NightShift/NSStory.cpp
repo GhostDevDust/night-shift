@@ -49,10 +49,7 @@ void UNSStory::OnWorldBeginPlay(UWorld& World)
 	}
 	CountOrders();
 	Mail(TEXT("Mr. Plimpton (Floor Supervisor)"), TEXT("URGENT: mess on Line 3"),
-		TEXT("Custodians,\n\nOne of the product got loose on the kill floor and made a mess by the Grinder. "
-			 "One of you clean it up. The other, walk the product back to its pen. "
-			 "The executives are touring the floor tonight. Smile.\n\nThe product is happy. You are happy. We are all happy here.\n\n"
-			 "- Mr. Plimpton\nHappy Acres Meat Co."));
+		TEXT("A cow got loose and made a mess by the Grinder. One of you mop it up. The other, walk the cow back to its pen.\n\n- Mr. Plimpton"));
 }
 
 void UNSStory::Tick(float Dt)
@@ -119,7 +116,7 @@ void UNSStory::SetStage(ENSStage S)
 	case ENSStage::CleanMess: Toast(TEXT("Find the mess by the Grinder"), FLinearColor(1.f, .85f, .3f)); break;
 	// Promoted: Ms. Hatch says it herself (ANSPromotion); ArenaJob: the work order's mail does
 	// BackToCloset: the Underground's call says it (UNSQuests), no toast
-	case ENSStage::FindCamera: Toast(TEXT("Signal & Imaging, Level 2: find the camera they threw out"), FLinearColor(1.f, .85f, .3f)); break;
+	case ENSStage::FindCamera: Toast(TEXT("A tag on Gus's key ring: 'S&I reject bin. The camera sees what they are.'"), FLinearColor(1.f, .85f, .3f), 7.f); break;
 	case ENSStage::CraftCamera: Toast(TEXT("Tape it back together (laptop: Craft)"), FLinearColor(1.f, .85f, .3f)); break;
 	case ENSStage::EquipCamera: Toast(TEXT("Equip the Polaroid on your laptop (Gear)"), FLinearColor(1.f, .85f, .3f)); break;
 	case ENSStage::PhotoBoss: Toast(TEXT("Get a picture of Mr. Plimpton"), FLinearColor(1.f, .85f, .3f)); break;
@@ -170,12 +167,12 @@ FText UNSStory::ObjectiveTextOld() const
 		if (MessCleaned >= MessTotal && !bGusGone) return FText::FromString(TEXT("All clean. Go see what's keeping Gus"));
 		return FText::FromString(FString::Printf(TEXT("Clean up the mess by the Grinder  (%d/%d)"), MessCleaned, MessTotal));
 	case ENSStage::BackToCloset: return FText::FromString(TEXT("Head back to your closet"));
-	case ENSStage::FindCamera: return FText::FromString(TEXT("Sneak into Signal & Imaging (Level 2) and find the camera they threw out"));
+	case ENSStage::FindCamera: return FText::FromString(TEXT("Find the camera in Signal & Imaging (Level 2)"));
 	case ENSStage::CraftCamera: return FText::FromString(TEXT("Fix the Polaroid (laptop: Craft)"));
 	case ENSStage::EquipCamera: return FText::FromString(TEXT("Equip the Polaroid (laptop: Gear)"));
 	case ENSStage::PhotoBoss: return FText::FromString(TEXT("Photograph Mr. Plimpton"));
 	case ENSStage::PostIt: return FText::FromString(TEXT("Post the photo (laptop: Post)"));
-	default: return FText::FromString(TEXT("The Underground is growing..."));
+	default: return FText::FromString(TEXT("People are seeing it..."));
 	}
 }
 
@@ -435,7 +432,7 @@ void UNSStory::Post(int32 Photo, const FString& Caption)
 		UNSCarry::AddHeat(this, 1, this); // (the truth gets out, and they notice who's putting it there)
 		if (Stage == ENSStage::PostIt) SetStage(ENSStage::Done);
 	}
-	Toast(TEXT("Posted to The Underground"), FLinearColor(.6f, 1.f, .6f));
+	Toast(TEXT("Posted"), FLinearColor(.6f, 1.f, .6f));
 	NS::Play2D(this, TEXT("S_Sparkle"), 0.6f, 1.2f);
 }
 

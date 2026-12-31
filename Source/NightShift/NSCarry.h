@@ -34,9 +34,11 @@ public:
 	void Go(UWorld* From, const FString& Map, const FString& ArriveId = FString());
 	FString ArriveAt;          // put the player by this grate when the next level starts
 	bool bArriving = false;    // ...and fade in from black
-	/** The pause menu's Travel (Dec 31): forget everything carried (like starting the game there) and load Map; once
-	 *  it's up the player controller runs WarpCmds (console commands; "+secs cmd" waits) behind a fade. */
-	void Warp(UWorld* From, const FString& Map, const FString& Name, const TArray<FString>& Cmds);
+	/** The pause menu's Travel (Dec 31): keep everything (like the tunnels: quests, items, what's done) and load Map;
+	 *  once it's up the player controller runs WarpCmds (console commands; "+secs cmd" waits) behind a fade.
+	 *  bFresh: forget it all instead (a new game from there). */
+	void Warp(UWorld* From, const FString& Map, const FString& Name, const TArray<FString>& Cmds, bool bFresh = false);
+	void Forget();
 	TArray<FString> WarpCmds;
 	FString WarpName;
 	bool bWarping = false;

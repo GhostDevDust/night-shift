@@ -1,6 +1,9 @@
 {
   "id": "underground",
   "title": "Eyes in the Grate",
+  "off_in": [
+    "Lvl_Plant"
+  ],
   "solved": "The Underground has cow 221's photo. She's not listening. She's broadcasting.",
   "objectives": [
     {

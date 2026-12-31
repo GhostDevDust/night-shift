@@ -1,5 +1,6 @@
 #include "NSFloors.h"
 #include "NightShift.h"
+#include "NSVoice.h"
 #include "NSAssets.h"
 #include "NSCarry.h"
 #include "NSCharacter.h"
@@ -606,6 +607,14 @@ void ANSPromotion::BeginPlay()
 	if (S && (S->Items.FindRef(TEXT("KeyRing")) > 0 || S->Stage > ENSStage::Promoted)) { Step = EStep::Done; S->Flags.Add(TEXT("hatch_office")); }
 }
 
+void ANSPromotion::Replay()
+{
+	// the pause menu's "The promotion" when it's already happened: play the scene again (nothing given twice)
+	if (Step != EStep::Done && Step != EStep::Idle) return;
+	bKeys = false;
+	Go(EStep::Summon);
+}
+
 void ANSPromotion::Begin()
 {
 	if (Step == EStep::Done) return;
@@ -996,7 +1005,15 @@ void ANSSpecimen::Tick(float Dt)
 			Mode = EMode::Lunge;
 			ModeT = 0.f;
 			bSlammed = false;
-			Goal = FVector(GateIn.X, GateIn.Y, P.Z);
+			// (Dec 31) stop where the snout meets the bars, not where the body would: the gate's 150 cm out from GateIn
+			// toward GateOut; the head and jaw reach this far in front of the body (plus the lean when it slams)
+			const FVector Out = (GateOut - GateIn).GetSafeNormal2D();
+			float Reach = 0.f;
+			for (const UStaticMeshComponent* C : { Head.Get(), Jaw.Get() })
+				if (C) Reach = FMath::Max(Reach, (C->Bounds.Origin - P).Size2D() + C->Bounds.SphereRadius * 0.75f);   // (whichever way it faces now)
+			const FVector Bars = GateIn + Out * 150.f;
+			const FVector Stop = Bars - Out * (Reach + 30.f);
+			Goal = FVector(Stop.X, Stop.Y, P.Z);
 			Roar();
 		}
 		GrowlT -= Dt;
@@ -1171,7 +1188,17 @@ void ANSArena::PA(const FString& Line, float Secs, bool bChime)
 	const ANSCharacter* J = Janitor(this);
 	if (!J || NSFloors::Of(J->GetActorLocation().Z) != 0) return;
 	if (bChime) NS::Play2D(this, TEXT("S_PAChime"), 0.45f);
-	if (UNSQuests* Q = UNSQuests::Get(this)) Q->Subtitle(TEXT("PA"), Line, Secs);
+	// the announcer's voice over the speakers (Dec 31), after the chime
+	const FString Voice = NSVoice::VoiceFor(TEXT("PA"));
+	const FString Said = Line;
+	if (bChime)
+	{
+		FTimerHandle H;
+		GetWorldTimerManager().SetTimer(H, FTimerDelegate::CreateWeakLambda(this, [this, Voice, Said] { NSVoice::Speak(this, Voice, Said, nullptr, 0.8f); }), 0.55f, false);
+	}
+	else NSVoice::Speak(this, Voice, Said, nullptr, 0.8f);
+	const float Len = NSVoice::Length(Voice, Line);
+	if (UNSQuests* Q = UNSQuests::Get(this)) Q->Subtitle(TEXT("PA"), Line, Len > 0.f ? FMath::Max(Secs, Len + (bChime ? 1.f : 0.4f)) : Secs);
 }
 
 void ANSArena::StartCountdown(float Secs)
@@ -1310,8 +1337,10 @@ void ANSArena::TickTrial(float Dt, ANSCharacter* J)
 				{
 					S->Flags.Add(TEXT("trial"));
 					S->SceneText.Empty();
+					// (Dec 31: night one keeps it simple, no Underground) Gus's tag on the key ring sends you up to Level 2
+					if (S->Stage == ENSStage::ArenaJob) S->SetStage(ENSStage::FindCamera);
 				}
-				PA(TEXT("Trial over. Custodian: Arena one could use another mop. Thank you."), 4.f);
+				PA(TEXT("Trial over. Thank you, custodian."), 3.f);
 			}
 		}
 		break;

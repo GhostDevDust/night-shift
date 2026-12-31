@@ -132,6 +132,7 @@ private:
 	FOnClose OnClose;
 	TArray<FNSContact::FLine> Queue;
 	int32 At = -1;
+	TWeakObjectPtr<class UAudioComponent> VoiceComp;
 	bool bIntro = false, bMenu = false, bTunnels = false;
 	TArray<int32> Menu;
 	TArray<FString> TunnelStops;     // stop ids listed (the tunnels page)

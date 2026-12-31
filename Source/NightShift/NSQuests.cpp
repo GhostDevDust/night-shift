@@ -2,6 +2,7 @@
 #include "NightShift.h"
 #include "NSStory.h"
 #include "NSPlant.h"
+#include "NSVoice.h"
 #include "NSAssets.h"
 #include "NSCarry.h"
 #include "Engine/World.h"
@@ -43,19 +44,19 @@ void UNSQuests::LoadAll()
 	UE_LOG(LogNightShift, Log, TEXT("quests: %d questlines, %d cards, %d conversations from %s"), Quests.Num(), Cards.Num(), Convos.Num(), *Dir);
 }
 
-static FString Str(const TSharedPtr<FJsonObject>& O, const TCHAR* Key, const FString& Default = FString())
+static FString QStr(const TSharedPtr<FJsonObject>& O, const TCHAR* Key, const FString& Default = FString())
 {
 	FString S;
 	return O.IsValid() && O->TryGetStringField(Key, S) ? S : Default;
 }
 
-static double Num(const TSharedPtr<FJsonObject>& O, const TCHAR* Key, double Default)
+static double QNum(const TSharedPtr<FJsonObject>& O, const TCHAR* Key, double Default)
 {
 	double D = Default;
 	return O.IsValid() && O->TryGetNumberField(Key, D) ? D : Default;
 }
 
-static TArray<FString> Strs(const TSharedPtr<FJsonObject>& O, const TCHAR* Key)
+static TArray<FString> QStrs(const TSharedPtr<FJsonObject>& O, const TCHAR* Key)
 {
 	TArray<FString> Out;
 	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
@@ -66,7 +67,7 @@ static TArray<FString> Strs(const TSharedPtr<FJsonObject>& O, const TCHAR* Key)
 	return Out;
 }
 
-static TArray<TSharedPtr<FJsonObject>> Objs(const TSharedPtr<FJsonObject>& O, const TCHAR* Key)
+static TArray<TSharedPtr<FJsonObject>> QObjs(const TSharedPtr<FJsonObject>& O, const TCHAR* Key)
 {
 	TArray<TSharedPtr<FJsonObject>> Out;
 	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
@@ -86,25 +87,28 @@ void UNSQuests::LoadFile(const FString& Path)
 		UE_LOG(LogNightShift, Warning, TEXT("quests: can't read %s (bad JSON?)"), *Path);
 		return;
 	}
+	// (Dec 31) "off_in": ["Lvl_Plant"]: not in these levels (night one keeps the story to the bare bones)
+	for (const FString& Off : QStrs(Root, TEXT("off_in")))
+		if (GetWorld() && GetWorld()->GetMapName().EndsWith(Off)) { UE_LOG(LogNightShift, Log, TEXT("quests: %s is off in %s"), *Path, *Off); return; }
 	FNSQuestLine Q;
-	Q.Id = Str(Root, TEXT("id"), FPaths::GetBaseFilename(Path));
-	Q.Title = Str(Root, TEXT("title"), Q.Id);
-	Q.Solved = Str(Root, TEXT("solved"));
-	for (const TSharedPtr<FJsonObject>& S : Objs(Root, TEXT("objectives"))) Q.Steps.Add({ Str(S, TEXT("until")), Str(S, TEXT("text")) });
+	Q.Id = QStr(Root, TEXT("id"), FPaths::GetBaseFilename(Path));
+	Q.Title = QStr(Root, TEXT("title"), Q.Id);
+	Q.Solved = QStr(Root, TEXT("solved"));
+	for (const TSharedPtr<FJsonObject>& S : QObjs(Root, TEXT("objectives"))) Q.Steps.Add({ QStr(S, TEXT("until")), QStr(S, TEXT("text")) });
 
-	for (const TSharedPtr<FJsonObject>& O : Objs(Root, TEXT("cards")))
+	for (const TSharedPtr<FJsonObject>& O : QObjs(Root, TEXT("cards")))
 	{
 		FNSCard C;
-		C.Id = Str(O, TEXT("id"));
+		C.Id = QStr(O, TEXT("id"));
 		C.Quest = Q.Id;
-		C.bPhoto = Str(O, TEXT("kind"), TEXT("note")) == TEXT("photo");
-		C.Text = Str(O, TEXT("text"));
-		C.Detail = Str(O, TEXT("detail"));
-		C.Found = Str(O, TEXT("found"));
-		C.Paper = Str(O, TEXT("paper"), C.Paper);
-		C.Ink = Str(O, TEXT("ink"), C.Ink);
-		C.Tilt = (float)Num(O, TEXT("tilt"), 0.0);
-		C.Links = Strs(O, TEXT("links"));
+		C.bPhoto = QStr(O, TEXT("kind"), TEXT("note")) == TEXT("photo");
+		C.Text = QStr(O, TEXT("text"));
+		C.Detail = QStr(O, TEXT("detail"));
+		C.Found = QStr(O, TEXT("found"));
+		C.Paper = QStr(O, TEXT("paper"), C.Paper);
+		C.Ink = QStr(O, TEXT("ink"), C.Ink);
+		C.Tilt = (float)QNum(O, TEXT("tilt"), 0.0);
+		C.Links = QStrs(O, TEXT("links"));
 		const TArray<TSharedPtr<FJsonValue>>* At = nullptr;
 		if (O->TryGetArrayField(TEXT("at"), At) && At->Num() >= 2)
 		{
@@ -114,64 +118,64 @@ void UNSQuests::LoadFile(const FString& Path)
 		const TSharedPtr<FJsonObject>* Learn = nullptr;
 		if (O->TryGetObjectField(TEXT("learn"), Learn))
 		{
-			C.Heard = Str(*Learn, TEXT("heard"));
-			C.PhotoOf = Str(*Learn, TEXT("photo"));
-			C.PhotoRange = (float)Num(*Learn, TEXT("range"), C.PhotoRange);
-			C.After = Str(*Learn, TEXT("after"));
-			C.Seen = Str(*Learn, TEXT("seen"));
-			C.Talked = Str(*Learn, TEXT("talked"));
-			C.PassedOf = Str(*Learn, TEXT("passed"));
-			C.Read = Str(*Learn, TEXT("read"));
+			C.Heard = QStr(*Learn, TEXT("heard"));
+			C.PhotoOf = QStr(*Learn, TEXT("photo"));
+			C.PhotoRange = (float)QNum(*Learn, TEXT("range"), C.PhotoRange);
+			C.After = QStr(*Learn, TEXT("after"));
+			C.Seen = QStr(*Learn, TEXT("seen"));
+			C.Talked = QStr(*Learn, TEXT("talked"));
+			C.PassedOf = QStr(*Learn, TEXT("passed"));
+			C.Read = QStr(*Learn, TEXT("read"));
 		}
 		if (C.Id.IsEmpty()) { UE_LOG(LogNightShift, Warning, TEXT("quests: a card in %s has no id"), *Path); continue; }
 		Cards.Add(C);
 	}
 
-	for (const TSharedPtr<FJsonObject>& O : Objs(Root, TEXT("conversations")))
+	for (const TSharedPtr<FJsonObject>& O : QObjs(Root, TEXT("conversations")))
 	{
 		FNSConvo C;
-		C.Id = Str(O, TEXT("id"));
+		C.Id = QStr(O, TEXT("id"));
 		C.Quest = Q.Id;
-		C.Speakers = Strs(O, TEXT("speakers"));
-		C.Names = Strs(O, TEXT("names"));
-		C.Requires = Strs(O, TEXT("requires"));
-		C.Hear = (float)Num(O, TEXT("hear"), C.Hear);
-		C.Spread = (float)Num(O, TEXT("spread"), C.Spread);
-		C.TooClose = Str(O, TEXT("too_close"), C.TooClose);
+		C.Speakers = QStrs(O, TEXT("speakers"));
+		C.Names = QStrs(O, TEXT("names"));
+		C.Requires = QStrs(O, TEXT("requires"));
+		C.Hear = (float)QNum(O, TEXT("hear"), C.Hear);
+		C.Spread = (float)QNum(O, TEXT("spread"), C.Spread);
+		C.TooClose = QStr(O, TEXT("too_close"), C.TooClose);
 		bool bFlag = false;
 		if (O->TryGetBoolField(TEXT("direct"), bFlag)) C.bDirect = bFlag;
 		if (O->TryGetBoolField(TEXT("manual"), bFlag)) C.bManual = bFlag;
-		for (const TSharedPtr<FJsonObject>& L : Objs(O, TEXT("lines"))) C.Lines.Add({ (int32)Num(L, TEXT("who"), 0), Str(L, TEXT("say")) });
+		for (const TSharedPtr<FJsonObject>& L : QObjs(O, TEXT("lines"))) C.Lines.Add({ (int32)QNum(L, TEXT("who"), 0), QStr(L, TEXT("say")) });
 		Convos.Add(C);
 	}
 
 	auto Lines = [](const TSharedPtr<FJsonObject>& O, const TCHAR* Key) {
 		TArray<FNSContact::FLine> Out;
-		for (const TSharedPtr<FJsonObject>& L : Objs(O, Key)) Out.Add({ (int32)Num(L, TEXT("who"), 0), Str(L, TEXT("say")) });
+		for (const TSharedPtr<FJsonObject>& L : QObjs(O, Key)) Out.Add({ (int32)QNum(L, TEXT("who"), 0), QStr(L, TEXT("say")) });
 		return Out;
 	};
-	for (const TSharedPtr<FJsonObject>& O : Objs(Root, TEXT("contacts")))
+	for (const TSharedPtr<FJsonObject>& O : QObjs(Root, TEXT("contacts")))
 	{
 		FNSContact K;
-		K.Id = Str(O, TEXT("id"));
+		K.Id = QStr(O, TEXT("id"));
 		K.Quest = Q.Id;
-		K.Names = Strs(O, TEXT("names"));
-		K.Requires = Strs(O, TEXT("requires"));
+		K.Names = QStrs(O, TEXT("names"));
+		K.Requires = QStrs(O, TEXT("requires"));
 		K.Call = Lines(O, TEXT("call"));
 		const TSharedPtr<FJsonObject>* Story = nullptr;
 		if (O->TryGetObjectField(TEXT("story"), Story))
 		{
-			K.StoryCalled = Str(*Story, TEXT("called"));
-			K.StoryMet = Str(*Story, TEXT("met"));
+			K.StoryCalled = QStr(*Story, TEXT("called"));
+			K.StoryMet = QStr(*Story, TEXT("met"));
 		}
 		K.Spotted = Lines(O, TEXT("spotted"));
 		K.Intro = Lines(O, TEXT("intro"));
 		K.Company = Lines(O, TEXT("company"));
-		K.Psst = Strs(O, TEXT("psst"));
-		K.Hello = Strs(O, TEXT("hello"));
-		K.Shrug = Strs(O, TEXT("shrug"));
-		K.Empty = Strs(O, TEXT("empty"));
-		for (const TSharedPtr<FJsonObject>& T : Objs(O, TEXT("takes"))) K.Takes.Add({ Str(T, TEXT("card")), Lines(T, TEXT("lines")) });
+		K.Psst = QStrs(O, TEXT("psst"));
+		K.Hello = QStrs(O, TEXT("hello"));
+		K.Shrug = QStrs(O, TEXT("shrug"));
+		K.Empty = QStrs(O, TEXT("empty"));
+		for (const TSharedPtr<FJsonObject>& T : QObjs(O, TEXT("takes"))) K.Takes.Add({ QStr(T, TEXT("card")), Lines(T, TEXT("lines")) });
 		if (K.Names.Num() == 0) K.Names.Add(TEXT("???"));
 		Contacts.Add(K);
 	}
@@ -519,7 +523,9 @@ void UNSQuests::SayLine(FNSConvo& C)
 	if (C.Line >= C.Lines.Num()) { EndConvo(C, true); return; }
 	const FNSConvo::FLine& L = C.Lines[C.Line];
 	ANSSupervisor* Who = C.Who.IsValidIndex(L.Who) ? C.Who[L.Who].Get() : nullptr;
-	const float Secs = FMath::Clamp(1.4f + L.Say.Len() * 0.058f, 2.6f, 6.5f);
+	// paced by the voice when there's a clip (Dec 31), else by how long it takes to read
+	const float Read = FMath::Clamp(1.4f + L.Say.Len() * 0.058f, 2.6f, 6.5f);
+	const float Secs = Who ? NSVoice::Hold(Who->VoiceId(), L.Say, Read) : Read;
 	if (Who) Who->Say(L.Say, Secs - 0.15f);
 	SubWho = C.Names.IsValidIndex(L.Who) ? C.Names[L.Who] : (Who ? Who->DisplayName : FString());
 	SubLine = L.Say;
@@ -624,9 +630,11 @@ void UNSQuests::TickCalls(float Dt)
 		{
 			const FNSContact::FLine L = CallQ[0];
 			CallQ.RemoveAt(0);
-			const float Secs = FMath::Max(2.5f, 0.055f * L.Say.Len() + 1.2f);
-			Subtitle(SpeakerName(CallFrom, L.Who), L.Say, Secs);
-			NS::Play2D(this, TEXT("S_Psst"), 0.3f, L.Who == 1 ? 1.2f : 0.9f);
+			const FString Name = SpeakerName(CallFrom, L.Who);
+			const FString Voice = NSVoice::VoiceFor(Name);
+			const float Secs = NSVoice::Hold(Voice, L.Say, FMath::Max(2.5f, 0.055f * L.Say.Len() + 1.2f));
+			Subtitle(Name, L.Say, Secs);
+			if (NSVoice::Speak(this, Voice, L.Say, nullptr, 0.7f) < 0.f) NS::Play2D(this, TEXT("S_Psst"), 0.3f, L.Who == 1 ? 1.2f : 0.9f);
 			CallT = Secs;
 		}
 		return;

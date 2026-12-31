@@ -386,6 +386,9 @@ public:
 	void ScriptStop() { bScripted = false; ScriptPath.Reset(); ForgetRoute(); }
 	void Hold(float Secs, const FVector& LookAtPoint) { HoldT = Secs; HoldLook = LookAtPoint; }
 	void Say(const FString& Line, float Secs = 3.5f);
+	/** Their voice (Data/voices.json: by name, else blueprint). */
+	FString VoiceId() const;
+	TWeakObjectPtr<class UAudioComponent> VoiceComp;
 	void ClawGrab();
 	void ClawDrop(ANSGrinder* Into);
 	bool IsGrabbed() const { return bGrabbed || bFalling; }
@@ -409,6 +412,12 @@ private:
 	FVector ChaseGoal = FVector::ZeroVector;
 	float ChaseSpeed = 450.f;
 	float BlockedT = 0.f, ExcuseT = 0.f;      // waiting on the janitor in the way, and when they last said so
+	// (Dec 31) walking into something and getting nowhere: give up rather than march on the spot forever
+	float StuckT = 0.f, ActualSpeed = 0.f;
+	bool bFollowParked = false;
+	float FollowNavT = 0.f;          // stuck following: go round by the navmesh for a while
+	FVector FollowParkedAt = FVector::ZeroVector;
+	void Unstick();
 	FVector InvestigateAt = FVector::ZeroVector;
 	TArray<FVector> ScriptPath;
 	// the way to wherever they're headed: points on the navmesh (or just the goal, walking straight)
@@ -448,6 +457,7 @@ private:
 	FVector LastSeen = FVector::ZeroVector;
 	float SinceSeen = 99.f, PathT = 0.f;
 	int32 Wary = 0;                                       // 0 calm, 1 looking, 2 coming to look
+	float SearchT = 0.f;                                  // (Dec 31) there and looking round: how long so far
 	void TickGuard(float Dt);
 public:
 	/** Where their eyes are, and the way they're looking (body turned by the head). */

@@ -43,6 +43,7 @@ EW0, EW1 = 4000, 5800         # ...and its sidewalks
 EY = 2600                     # Elm's ends (buildings across)
 AX0, AX1 = 7100, 7600         # the alley
 LX0, LX1, LY0, LY1 = 6200, 9200, 3000, 5200   # the lot
+PUSH = 1400                   # (Dec 31) the end buildings stand this far past the gates across the street's ends
 SW = 4.0                      # sidewalk top (people walk at z 0; a real 15 cm curb would float or bury them)
 
 # the sewer
@@ -160,23 +161,61 @@ def shopfront(x0, x1, side, glass=GLASS, door=None, glow_img=None, glow=0.6, lig
               label="ShopSpill", scatter=0.3)
 
 
+def gate(a0, a1, at, along_x, label="Gate"):
+    """(Dec 31, Dustin: "the streets run right into buildings... maybe just gates across the streets") A tall iron gate
+    across a street end: stone posts, rails, thick bars (thick so they don't shimmer at a distance), and an invisible
+    wall so nobody walks through. along_x: the gate runs along X (across Elm) else along Y (across Main)."""
+    def piece(u0, u1, v0, v1, z0, z1, col, lab, **kw):
+        if along_x:
+            span(u0, u1, v0, v1, z0, z1, col, "Gates", lab, **kw)
+        else:
+            span(v0, v1, u0, u1, z0, z1, col, "Gates", lab, **kw)
+    iron, stone = "#1F2228", "#6E6B67"
+    n = max(1, int((a1 - a0) // 400))
+    for i in range(n + 1):
+        u = a0 + (a1 - a0) * i / n
+        piece(u - 22, u + 22, at - 22, at + 22, 0, 330, stone, label + "Post", rough=0.85)
+        piece(u - 28, u + 28, at - 28, at + 28, 330, 350, stone, label + "Cap", rough=0.8)
+    for z0, z1 in ((20, 32), (150, 160), (282, 294)):
+        piece(a0, a1, at - 4, at + 4, z0, z1, iron, label + "Rail", rough=0.45, collide=False)
+    u = a0 + 20
+    while u < a1 - 20:
+        piece(u - 3, u + 3, at - 3, at + 3, 10, 310, iron, label + "Bar", rough=0.45, collide=False, shadow=False)
+        u += 28
+    blk = box(((a0 + a1) / 2, at, 300) if along_x else (at, (a0 + a1) / 2, 300),
+              ((a1 - a0), 30, 600) if along_x else (30, (a1 - a0), 600), "#000000", "Gates", label + "Blocker", shadow=False)
+    blk.set_actor_hidden_in_game(True)
+
+
 def ends():
-    """Buildings across the street's two ends and Elm's, so the block is closed (they're dark and tall)."""
+    """The street's ends and Elm's: an iron gate where the block ends, the road running on past it into the dark, and
+    tall dark buildings further off (Dec 31: they used to stand right across the road)."""
     for (x, face) in ((X0, 1), (X1, -1)):
-        span(x - face * 600, x, -WALK, WALK, 0, 2200, "#3E4452", "Buildings", "EndBuilding", rough=0.9)
-        side_windows(x, -WALK, WALK, face, 450, 2100, 5, lit=0.3)
-        span(x, x + face * 12, -WALK, WALK, 0, 320, INK, "Buildings", "EndBase", rough=0.6)
+        gate(-WALK, WALK, x, False, "MainGate")
+        far = x - face * PUSH
+        span(far - face * 600, far, -WALK - 600, WALK + 600, 0, 2200, "#3E4452", "Buildings", "EndBuilding", rough=0.9)
+        side_windows(far, -WALK, WALK, face, 450, 2100, 5, lit=0.3)
+        span(far, far + face * 12, -WALK, WALK, 0, 320, INK, "Buildings", "EndBase", rough=0.6)
+        # dark buildings either side of the stretch past the gate
+        for side in (1, -1):
+            span(min(far, x), max(far, x), side * WALK, side * (WALK + 600), 0, 1800, "#363B47", "Buildings", "EndFlank", rough=0.9)
+        point(((x + far) / 2, 0, 600), 8, SODIUM, radius=1100, folder="Buildings", label="PastTheGate", scatter=0.2)
     for (y, face) in ((EY, -1), (-EY, 1)):
-        span(EW0, EW1, y, y - face * 600, 0, 2000, "#454B5C", "Buildings", "ElmEnd", rough=0.9)
+        gate(EW0, EW1, y, True, "ElmGate")
+        far = y - face * PUSH
+        span(EW0 - 600, EW1 + 600, far, far - face * 600, 0, 2000, "#454B5C", "Buildings", "ElmEnd", rough=0.9)
+        for side_x in ((EW0 - 600, EW0), (EW1, EW1 + 600)):
+            span(side_x[0], side_x[1], min(far, y), max(far, y), 0, 1600, "#363B47", "Buildings", "ElmFlank", rough=0.9)
         n = 5
         for i in range(n):
             for f in range(4):
                 xc = EW0 + 300 + i * 300
                 zc = 600 + f * 330
                 if rng.random() < 0.3:
-                    img("T_WindowLit%d" % rng.randint(1, 4), (xc, y + face * 3, zc), 90 if face > 0 else -90, 90, 180, glow=0.6, folder="Facades")
+                    img("T_WindowLit%d" % rng.randint(1, 4), (xc, far + face * 3, zc), 90 if face > 0 else -90, 90, 180, glow=0.6, folder="Facades")
                 else:
-                    span(xc - 55, xc + 55, y + face * 1, y + face * 4, zc - 80, zc + 80, GLASS, "Facades", "Window", rough=0.15, collide=False)
+                    span(xc - 55, xc + 55, far + face * 1, far + face * 4, zc - 80, zc + 80, GLASS, "Facades", "Window", rough=0.15, collide=False)
+        point((4900, (y + far) / 2, 600), 8, SODIUM, radius=1100, folder="Buildings", label="PastTheGate", scatter=0.2)
 
 
 def streetlamp(x, side):
@@ -207,9 +246,9 @@ def build():
 
     # =========================================================================================== the ground
     # Main Street and Elm: asphalt, a dashed centre line, crosswalks at the corner
-    span(X0 - 600, X1 + 600, -ROAD, ROAD, -30, 0, ASPHALT, "Street", "Road", rough=0.32)
-    span(EX0, EX1, ROAD, EY, -30, 0, ASPHALT, "Street", "ElmRoad", rough=0.32)
-    span(EX0, EX1, -EY, -ROAD, -30, 0, ASPHALT, "Street", "ElmRoad", rough=0.32)
+    span(X0 - PUSH - 600, X1 + PUSH + 600, -ROAD, ROAD, -30, 0, ASPHALT, "Street", "Road", rough=0.32)
+    span(EX0, EX1, ROAD, EY + PUSH, -30, 0, ASPHALT, "Street", "ElmRoad", rough=0.32)
+    span(EX0, EX1, -EY - PUSH, -ROAD, -30, 0, ASPHALT, "Street", "ElmRoad", rough=0.32)
     for x in range(X0 + 200, X1, 600):
         if EW0 - 200 < x < EW1 + 200:
             continue
@@ -228,7 +267,7 @@ def build():
     # sidewalks: slabs with joints, a curb along the road, a gutter
     for side in (1, -1):
         y0, y1 = sorted((side * ROAD, side * WALK))
-        for (a, b) in ((X0 - 600, EW0), (EW1, X1 + 600)):
+        for (a, b) in ((X0 - PUSH - 600, EW0), (EW1, X1 + PUSH + 600)):
             if side < 0 and a < SX1 + 50 and b > SX0:
                 # (over the sewer the sidewalk's solid too: the sewer is far below)
                 pass
@@ -237,7 +276,7 @@ def build():
             span(a, b, cy - 12, cy + 12, 0, SW + 2, CURB, "Street", "Curb", rough=0.7)
         # the corner: Elm's sidewalks
     for (a, b) in ((EW0, EX0), (EX1, EW1)):
-        for (y0, y1) in ((ROAD, EY), (-EY, -ROAD)):
+        for (y0, y1) in ((ROAD, EY + PUSH), (-EY - PUSH, -ROAD)):
             span(a, b, y0, y1, -30, SW, CONCRETE, "Street", "ElmSidewalk", rough=0.8, grid=150, grout=CONCRETE_L, line=1.5)
         for cx in (a, b):
             pass
@@ -260,7 +299,7 @@ def build():
     windows(600, 3200, 1, 450, 1500, 4, lit=0.45, glow=0.55)
     # the lobby: lit glass doors, the sign over them, posters
     shopfront(1450, 2350, 1, glow_img=None, door=None, light=(10, (0.7, 0.85, 1.0), 700))
-    span(1500, 2300, WALK - 4, WALK - 1, 40, 300, "#BFD9FF", "Shops", "LobbyGlow", rough=0.3, glow=0.5, collide=False)
+    span(1500, 2300, WALK - 9, WALK - 7, 40, 300, "#BFD9FF", "Shops", "LobbyGlow", rough=0.3, glow=0.5, collide=False)
     for x in (1700, 1900, 2100):
         span(x - 4, x + 4, WALK - 10, WALK - 4, 40, 300, INK, "Shops", "LobbyMullion", rough=0.5, collide=False)
     img("T_SignChannel6", (1900, WALK - 14, 400), -90, 760, 190, glow=1.1, folder="Signs", label="Channel6Sign")
@@ -278,7 +317,7 @@ def build():
     block(3200, EW0, WALK, EY, 1000, "#C9AE5E", "Laundromat")
     windows(3200, EW0, 1, 450, 950, 2, lit=0.3)
     shopfront(3260, 3900, 1, door=(3780, 3880), light=(10, (0.8, 0.95, 1.0)))
-    span(3270, 3770, WALK - 5, WALK - 2, 45, 290, "#DDF3FF", "Shops", "LaundroGlow", rough=0.3, glow=0.35, collide=False)
+    span(3270, 3770, WALK - 9, WALK - 7, 45, 290, "#DDF3FF", "Shops", "LaundroGlow", rough=0.3, glow=0.35, collide=False)
     for x in range(3330, 3770, 110):
         box((x, WALK - 40, 70), (80, 60, 80), "#F4F4F0", "Shops", "Washer", rough=0.4)
         cyl((x, WALK - 72, 75), 46, 4, "#2E3A48", "Shops", "WasherDoor", rot=(0, 0, 90), rough=0.2, collide=False)
@@ -314,7 +353,7 @@ def build():
     block(2800, EW0, -EY, -WALK, 1000, "#4A3B4F", "Bar")
     windows(2800, EW0, -1, 450, 950, 2, lit=0.3)
     shopfront(2900, 3900, -1, glass="#3A1820", door=(3700, 3840), light=(14, (1.0, 0.35, 0.45)))
-    span(2950, 3650, -WALK + 2, -WALK + 5, 45, 290, "#7A2232", "Shops", "BarGlow", rough=0.3, glow=0.6, collide=False)
+    span(2950, 3650, -WALK + 7, -WALK + 9, 45, 290, "#7A2232", "Shops", "BarGlow", rough=0.3, glow=0.6, collide=False)
     img("T_SignBar", (3400, -WALK + 14, 370), 90, 320, 160, glow=1.2, folder="Signs")
     side_windows(EW0, -EY, -WALK, 1, 450, 950, 2, lit=0.15)
 

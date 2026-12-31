@@ -1,5 +1,6 @@
 #include "NSTail.h"
 #include "NSChase.h"
+#include "NSVoice.h"
 #include "NSAssets.h"
 #include "NSCharacter.h"
 #include "NSPlant.h"
@@ -421,7 +422,8 @@ void ANSTailJob::StartBeat(int32 B)
 void ANSTailJob::SayLine(const FNSTailBeat::FLine& L)
 {
 	ANSSupervisor* P = Person(L.Who);
-	const float Secs = FMath::Clamp(1.4f + L.Say.Len() * 0.058f, 2.6f, 6.5f);
+	const float Read = FMath::Clamp(1.4f + L.Say.Len() * 0.058f, 2.6f, 6.5f);
+	const float Secs = P ? NSVoice::Hold(P->VoiceId(), L.Say, Read) : Read;
 	LineT = Secs;
 	if (!P) return;
 	P->Say(L.Say, Secs - 0.15f);
@@ -858,13 +860,14 @@ void ANSTailJob::UpdateHud(ANSCharacter* J)
 	}
 	if (bOnStreet && Step <= ENSMissionStep::Escape && Step >= ENSMissionStep::GetIn)
 	{
+		// (Dec 31) no checklist of what to look for: your notes, written as you see him do things (the tail's cards,
+		// in the order you found them out)
 		const UNSQuests* Q = UNSQuests::Get(this);
-		for (int32 i = 0; i < Evidence.Num(); ++i)
-		{
-			const int32 C = Q ? Q->FindCard(Evidence[i]) : INDEX_NONE;
-			const bool bGot = Q && Q->Cards.IsValidIndex(C) && Q->Cards[C].State != ENSCardState::Hidden;
-			S->CaseFile.Add(FString::Printf(TEXT("%s  %s"), bGot ? TEXT("[x]") : TEXT("[  ]"), *EvidenceText[i]));
-		}
+		TArray<const FNSCard*> Seen;
+		if (Q) for (const FNSCard& C : Q->Cards) if (C.Id.StartsWith(TEXT("tail_")) && C.State != ENSCardState::Hidden) Seen.Add(&C);
+		Seen.StableSort([](const FNSCard& A, const FNSCard& B) { return A.KnownAt < B.KnownAt; });
+		for (const FNSCard* C : Seen) S->CaseFile.Add(TEXT("- ") + C->Text);
+		if (S->CaseFile.Num() == 0) S->CaseFile.Add(TEXT("..."));
 	}
 	if (Step == ENSMissionStep::GetIn) S->Detect = FMath::Max(S->Detect, Suspicion);
 }

@@ -227,17 +227,17 @@ def chases():
     def vecs(pts):
         return [V(*(p + (0,) * (3 - len(p)))) for p in pts]
     c = spawn("NSChase", (3650, 1950, 0), 0, "ChaseCounting", "Gameplay", {
-        "id": "counting", "kind": unreal.NSChaseKind.HIDE, "chasers": ["Hale"], "countdown": 7.0,
+        "id": "counting", "kind": unreal.NSChaseKind.HIDE, "chasers": ["Dobbs"], "countdown": 7.0,
         "sweep_speed": 175.0, "sweep_look": 2.4, "sweep_sight": 1100.0,
         "trigger_at": V(3650, 1950, 0), "trigger_extent": V(400, 400, 250), "trigger_step": 1,
-        "start_who": "Hale", "start_line": "(whistling) ...night count, night count...",
+        "start_who": "Dobbs", "start_line": "(whistling) ...night count, night count...",
         "start_toast": "Footsteps in the corridor, coming this way... HIDE!",
         "sweep_lines": "Four hundred thousand and one... four hundred thousand and two...|Count's off again. Somebody's been in here.|Who left the press running?|Smells like mop water in here.",
-        "done_toast": "...he's gone back to his coffee. Close one.",
+        "done_toast": "...he's gone back to his rounds. Close one.",
         "objective": "He saw you! RUN: break his line of sight, then hide"})
     c.set_editor_property("sweep", vecs([(3550, 1800), (3880, 2080), (3350, 2100), (3600, 1650)]))
     h = spawn("NSChase", (2410, 1950, 0), 0, "ChaseLockdown", "Gameplay", {
-        "id": "lockdown", "kind": unreal.NSChaseKind.HUNT, "chasers": ["Dobbs", "Pruitt", "Moss", "Hale"],
+        "id": "lockdown", "kind": unreal.NSChaseKind.HUNT, "chasers": ["Dobbs"],
         "run_speed": 450.0, "sweep_speed": 215.0, "sweep_look": 1.8, "sweep_sight": 1300.0, "search_secs": 5.0,
         "safe_hold": 1.0, "safe_label": "Mole and Pip lift the grate...", "safe_radius": 130.0,
         "alarm": True, "start_who": "the Chairman", "start_line": "Someone is in my WALLS. Lock. It. DOWN.",
@@ -463,17 +463,10 @@ def build():
         p = spawn("NSSupervisor", loc, yaw, label, "People", props)
         p.set_editor_property("waypoints", [V(*w) for w in path])
         return p
-    # Dobbs walks the corridor end to end
-    person("GuardDobbs", (820, 1300, 0), 0, "GuardA", "Dobbs", [(820, 1300, 0), (3080, 1300, 0)], 105.0, 2.5, 4.5, torch=True)
-    # Pruitt minds the monitors, and now and then steps out to look down the corridor
-    person("GuardPruitt", (1020, 2140, 0), 90, "GuardB", "Pruitt", [(1020, 2140, 0), (1020, 1650, 0), (1020, 1330, 0), (1020, 1650, 0)],
-           100.0, 3.0, 7.0, torch=True)
-    # a third guard (same uniform) loops the supply room and the Chairman's door
-    person("GuardMoss", (2170, 1300, 0), 0, "GuardA", "Moss", [(2170, 1300, 0), (2170, 1900, 0), (2170, 1300, 0), (2790, 1330, 0)],
-           95.0, 3.0, 5.0, torch=True, body_scale=0.96)
-    # Hale, on his break: the table, the coffee, the couch (he does the night count in the counting room)
-    person("GuardHale", (4380, 1680, 0), 90, "GuardB", "Hale", [(4380, 1680, 0), (4330, 2160, 0), (4600, 1760, 0)],
-           90.0, 6.0, 12.0, torch=False, sight_range=950.0, body_scale=1.04)
+    # (Dec 31, Dustin: "just one guy pacing the hallways") Dobbs walks the whole corridor, west end to the east end and
+    # back, with a look down the side of the lobby door. See you at all and he comes to where he saw you and looks round.
+    person("GuardDobbs", (820, 1300, 0), 0, "GuardA", "Dobbs", [(820, 1300, 0), (2170, 1300, 0), (3080, 1300, 0), (4450, 1300, 0),
+           (3080, 1300, 0), (2170, 1300, 0)], 105.0, 2.0, 3.5, torch=True)
     # the Chairman: desk, the window, past the grilles, the shelves
     person("Chairman", (2860, 2170, 0), -90, "Chairman", "the Chairman", [(2860, 2170, 0), (2650, 2240, 0), (2620, 1900, 0), (3020, 1850, 0), (3050, 2180, 0)],
            85.0, 5.0, 9.0, boss=True, sight_range=950.0, sight_angle=46.0)

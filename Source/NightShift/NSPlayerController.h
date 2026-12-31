@@ -12,6 +12,7 @@ struct FNSWarpSpot
 {
 	FString Group, Name, Blurb, Map;
 	TArray<FString> Cmds;    // run once the level's up; "+secs cmd" runs it that much later
+	bool bFresh = false;      // a new game from here (everything else keeps your progress)
 };
 
 UCLASS()

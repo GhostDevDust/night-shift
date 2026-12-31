@@ -341,26 +341,27 @@ const TArray<FNSWarpSpot>& ANSPlayerController::WarpSpots()
 	static const FString N1 = TEXT("NIGHT ONE: THE MEAT PLANT"), N2 = TEXT("NIGHT TWO: THE BANK"), N3 = TEXT("NIGHT THREE: MAIN STREET");
 	// after Gus: he's gone, the mop's yours
 	static const TArray<FNSWarpSpot> Spots = {
-		{ N1, TEXT("The broom closet"), TEXT("The start: the laptop, Gus, rock-paper-scissors"), Plant, {} },
+		{ N1, TEXT("Start night one over"), TEXT("A new game: everything you've done is forgotten"), Plant, {}, true },
+		{ N1, TEXT("The broom closet"), TEXT("Your closet: the laptop and the quest board"), Plant, {} },
 		{ N1, TEXT("The plant floor"), TEXT("After Gus: mop in hand, three messes by the grinder"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess"), TEXT("ns.Equip 1"), TEXT("ns.Tp 2200 600 0"), TEXT("ns.Look 2600 -800 200") } },
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess min"), TEXT("ns.Equip 1"), TEXT("ns.Tp 2200 600 0"), TEXT("ns.Look 2600 -800 200") } },
 		{ N1, TEXT("The seed oil refinery"), TEXT("Seed to bottle, through the hall's west wall"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess"), TEXT("ns.Equip 1"), TEXT("ns.Tp -250 240 0"), TEXT("ns.Look -1600 240 250") } },
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess min"), TEXT("ns.Equip 1"), TEXT("ns.Tp -250 240 0"), TEXT("ns.Look -1600 240 250") } },
 		{ N1, TEXT("The Natural Flavors lab"), TEXT("The spray dryer, the still and Natural Flavor #9"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess"), TEXT("ns.Equip 1"), TEXT("ns.Tp 3010 1470 0"), TEXT("ns.Look 3700 2350 160") } },
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage CleanMess min"), TEXT("ns.Equip 1"), TEXT("ns.Tp 3010 1470 0"), TEXT("ns.Look 3700 2350 160") } },
 		{ N1, TEXT("The promotion"), TEXT("Ms. Hatch rides the lift down with Gus's keys"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Equip 1"), TEXT("ns.Tp 1200 650 0"), TEXT("ns.Look 1200 1400 140"), TEXT("ns.Promote") } },
+			{ TEXT("ns.GusGone"), TEXT("ns.Equip 1"), TEXT("ns.Tp 1200 650 0"), TEXT("ns.Look 1200 1400 140"), TEXT("ns.Promote replay") } },
 		{ N1, TEXT("Sub-level B: Arena 1"), TEXT("Work order: mop the arena while H-7 watches"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Stage ArenaJob"), TEXT("ns.Equip 1"), TEXT("ns.Floor B") } },
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage ArenaJob min"), TEXT("ns.Equip 1"), TEXT("ns.Floor B") } },
 		{ N1, TEXT("Sub-level B: a trial"), TEXT("Watch H-7 from the gallery window"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Stage ArenaJob"), TEXT("ns.Equip 0"), TEXT("ns.Tp 1700 150 -1500"), TEXT("ns.Look 1600 -700 -1800"),
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage ArenaJob min"), TEXT("ns.Equip 0"), TEXT("ns.Tp 1700 150 -1500"), TEXT("ns.Look 1600 -700 -1800"),
 			  TEXT("ns.Order arena clean"), TEXT("+0.5 ns.Trial 9") } },
 		{ N1, TEXT("Level 2: the offices"), TEXT("Work order #2208, Hatch's office, Personnel"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Stage FindCamera"), TEXT("ns.Met underground"), TEXT("ns.Order corridor give"), TEXT("ns.Equip 1"), TEXT("ns.Floor 2") } },
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage FindCamera min"), TEXT("ns.Met underground"), TEXT("ns.Order corridor give"), TEXT("ns.Equip 1"), TEXT("ns.Floor 2") } },
 		{ N1, TEXT("Level 2: Signal & Imaging"), TEXT("From the custodial closet: crawl the duct (C) or try the badge door; the camera's in the reject bin"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Stage FindCamera"), TEXT("ns.Met underground"), TEXT("ns.Equip 0"), TEXT("ns.Tp 300 2650 1080"), TEXT("ns.Look 300 2910 1110") } },
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage FindCamera min"), TEXT("ns.Met underground"), TEXT("ns.Equip 0"), TEXT("ns.Tp 300 2650 1080"), TEXT("ns.Look 300 2910 1110") } },
 		{ N1, TEXT("Photograph Mr. Plimpton"), TEXT("The camera's fixed: the end of night one"), Plant,
-			{ TEXT("ns.GusGone"), TEXT("ns.Stage EquipCamera"), TEXT("ns.Met underground"), TEXT("ns.Equip 2"), TEXT("ns.Boss 450") } },
+			{ TEXT("ns.GusGone"), TEXT("ns.Stage EquipCamera min"), TEXT("ns.Met underground"), TEXT("ns.Equip 2"), TEXT("ns.Boss 450") } },
 		{ N2, TEXT("Unity Savings & Loan"), TEXT("The bank job, from the start"), Bank, {} },
 		{ N3, TEXT("Main Street, 3 AM"), TEXT("Tail Chet Sterling, from the start"), Street, {} },
 	};
@@ -405,7 +406,7 @@ void ANSPlayerController::WarpTo(int32 Index)
 	ClosePause();
 	const FNSWarpSpot& S = Spots[Index];
 	UE_LOG(LogNightShift, Display, TEXT("warp: to %s (%s)"), *S.Name, *S.Map);
-	C->Warp(GetWorld(), S.Map, S.Name, S.Cmds);
+	C->Warp(GetWorld(), S.Map, S.Name, S.Cmds, S.bFresh);
 }
 
 void ANSPlayerController::PauseTravelPage()
@@ -449,6 +450,8 @@ static FAutoConsoleCommandWithWorldAndArgs GNsStage(TEXT("ns.Stage"), TEXT("ns.S
 		const int64 ByName = Args[0].IsNumeric() ? INDEX_NONE : StaticEnum<ENSStage>()->GetValueByNameString(Args[0]);
 		if (!Args[0].IsNumeric() && ByName == INDEX_NONE) { UE_LOG(LogNightShift, Warning, TEXT("ns.Stage: no stage called %s"), *Args[0]); return; }
 		const int32 N = ByName != INDEX_NONE ? (int32)ByName : FCString::Atoi(*Args[0]);
+		// "min": only forward (the pause menu's Travel never takes the story back)
+		if (Args.Num() > 1 && Args[1] == TEXT("min") && (int32)S->Stage >= N) return;
 		if (N >= (int32)ENSStage::CleanMess) { S->OwnedTools.Add(ENSTool::Mop); }
 		if (N >= (int32)ENSStage::Promoted) { S->bGusGone = true; S->MessCleaned = S->MessTotal; }
 		// past the promotion: Gus's keys, the first work order (and past that, the arena's done with)
@@ -480,6 +483,7 @@ static FAutoConsoleCommandWithWorldAndArgs GNsPromote(TEXT("ns.Promote"), TEXT("
 		for (TActorIterator<ANSPromotion> It(W); It; ++It)
 		{
 			if (Args.Num() > 0 && Args[0] == TEXT("done")) It->Finish();
+			else if (Args.Num() > 0 && Args[0] == TEXT("replay")) { if (It->Step == ANSPromotion::EStep::Done) It->Replay(); else It->Begin(); }
 			else It->Begin();
 			return;
 		}

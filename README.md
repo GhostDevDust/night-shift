@@ -16,7 +16,7 @@ http://localhost:8093. See `web/README.md`.
 |---|---|
 | WASD / mouse | walk / look (Space jumps) |
 | Shift (hold) | sprint: about six seconds of stamina, then you're winded (controller: click L3) |
-| M | the map: a hand-drawn page, red X = where to go, yellow circle = you (tap: hold it up, tap again to put it away) |
+| M (or Esc > Map) | the map: a hand-drawn page, red X = where to go, yellow circle = you (tap: hold it up, tap again to put it away; it's no longer always in the corner) |
 | E | interact (laptop, pick things up, the painting = quest board, a lift button, something to read) |
 | F | the keychain flashlight on Gus's key ring (once you're promoted; controller: Y) |
 | Left mouse | hold to mop a mess · snap a photo with the Polaroid |
@@ -50,13 +50,21 @@ Test commands: `ns.Pause [travel]`, `ns.Warp <n>`, `ns.GusGone`, `ns.Met <contac
 6. **Work order: Arena 1.** Down on Sub-level B, past decontamination and the observation gallery, mop up the arena
    after tonight's bioweapon trial while Specimen H-7 watches from its pen. Then get out: thirty seconds to the next
    trial. Watch it from the gallery window.
-7. The Underground reach out ("we saw what they gave you: his keys"). At the grate in your closet floor Mole and Pip send
-   you up to Level 2: Signal & Imaging threw out a camera that shows staff as they really are. Sneak in (past Officer
-   Kemp's flashlight, or through the duct from the custodial closet your keys open) and take it from the reject bin.
+7. After the trial, a tag on Gus's key ring: "S&I reject bin. The camera sees what they are." Up to Level 2: sneak into
+   Signal & Imaging (past Officer Kemp's flashlight, or through the duct from the custodial closet your keys open) and
+   take it from the reject bin.
 8. It's cracked. Craft it (Busted Polaroid + Duct Tape) and equip it. Photograph Mr. Plimpton. The lens shows what he
-   really is. Post the photo to The Underground. End of night one.
-   Along the way: Ms. Hatch's phone call, your personnel file ("Transfer date: FRIDAY"), the arena's trial log, the
-   uplink screen. **`docs/FLOORS.md`** has all of it.
+   really is. Post the photo. End of night one.
+
+**Dec 31: night one kept simple.** The Underground (Mole and Pip) don't appear until night two, and the side questlines
+(cow 221, Natural Flavor #9, the promotion, the arena, Signal & Imaging) are off in `Lvl_Plant` (`"off_in"` in their
+`Data/quests/*.json`); readable things are still there to read. Hatch's speech is `Data/quests/hatch.json`.
+
+**Voices (Dec 31).** Everyone speaks out loud in their own voice (no words over heads; the subtitle stays). The clips are
+Kokoro speech made on this PC: `node Tools/voices.mjs` finds every line (quests, jobs, the C++ `Say`/`PA` calls, the
+level builders' chase lines, and `Saved/voice-missing.txt`, which the game writes for any line without a clip) and makes
+what's missing into `Data/voices/<voice>/<hash>.wav` (using Ghost HQ's `tools/tts-batch.mjs`). Who sounds like whom:
+`Data/voices.json`. Played by `Source/NightShift/NSVoice.cpp`. Change a line? Run the tool again.
 
 ## The quest board
 The painting over your desk (a heroic janitor: CLEANLINESS IS GODLINESS) revolves into a cork board when you press E.
@@ -76,6 +84,11 @@ STAFF ONLY wing, photograph the Chairman, get back to the janitor's closet with 
 lockers, crawl the air ducts (one has grilles that look into his office), crouch to stay low. **`docs/BANK.md`**
 has the layout, the rules of being seen, and the building blocks for the next mission.
 
+**Dec 31:** one guard, Dobbs, walks both corridors on a loop (he also does the night count and the lockdown). Close up
+(about 3 m, 2.3 m crouched) he catches you on sight; further off the meter fills. Any glimpse and he comes to where he
+saw you, looks round for about six seconds, then goes back to his rounds (`ANSSupervisor::TickGuard`). The vents open
+again (their blocker lets eyes through, so focus now also finds them with a body trace).
+
 ## Night three: the tail
 `Play-Street.cmd` (or finish the bank). Come up a manhole onto Main Street at 3 AM and tail Chet Sterling, Channel 6's
 anchor, without him making you: hang back, and when he looks round (or checks the street in a shop window's
@@ -85,6 +98,12 @@ dropped in a crater at four. Get the three photos in the case file through the l
 manhole. **`docs/STREET.md`** has the rules, the case file and the building blocks (the route is data:
 `Data/jobs/tail.json`).
 
+
+**Dec 31:** no checklist of what to find: the notepad under the objective starts blank and fills in your handwriting
+as you see him do things (the tail's cards, in the order you learn them). The street's ends have iron gates across
+them with the road running on past into the dark (`gate()` in `Tools/build_street.py`, end buildings `PUSH` further
+off). The shop glows (Channel 6's lobby, the laundromat, the bar) no longer sit in the same plane as the glass (they
+flickered against it as you moved).
 ## The plant's new wings: the refinery and the flavour lab (Dec 26)
 Two rooms off the plant floor, full of working machinery, each a process you can walk from start to finish
 (**`docs/MACHINES.md`** has the tour and how they're made):

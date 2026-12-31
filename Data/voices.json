@@ -1,0 +1,65 @@
+{
+ "_about": "Who sounds like whom (Dec 31). Kokoro voices; the clips are made by Tools/voices.mjs into Data/voices/<voice>/<hash>.wav and played by NSVoice.cpp. A speaker's voice: their display name in 'names', else the first 'prefixes' entry their name starts with, else their blueprint in 'bodies', else 'default'.",
+ "names": {
+  "Gus": "am_puck",
+  "Mr. Plimpton": "bm_george",
+  "Ms. Hatch": "bf_isabella",
+  "Dr. Voss": "bm_daniel",
+  "Brick": "am_onyx",
+  "Officer Kemp": "am_fenrir",
+  "Wes": "am_echo",
+  "Doreen": "af_sarah",
+  "Dr. Feld": "bm_fable",
+  "PA": "af_nova",
+  "Mole": "am_santa",
+  "Pip": "af_sky",
+  "Hale": "am_liam",
+  "Pruitt": "am_liam",
+  "Mack": "am_liam",
+  "Dobbs": "am_adam",
+  "Moss": "am_adam",
+  "the Chairman": "bm_george",
+  "Chet Sterling": "am_michael",
+  "the Director": "bm_daniel",
+  "Sal": "am_eric",
+  "Earl": "am_onyx"
+ },
+ "prefixes": {
+  "Exec": "bm_lewis",
+  "a man": "am_echo",
+  "a night owl": "am_eric",
+  "Refinery": "am_eric",
+  "Line worker": "am_eric"
+ },
+ "bodies": {
+  "GuardA": "am_adam",
+  "GuardB": "am_liam",
+  "SecGuard": "am_fenrir",
+  "SignalTech": "am_echo",
+  "Handler": "am_onyx",
+  "ArenaDoc": "bm_daniel",
+  "Hatch": "bf_isabella",
+  "ExecA": "bm_lewis",
+  "ExecB": "bm_lewis",
+  "Anchor": "am_michael",
+  "Director": "bm_daniel",
+  "Vendor": "am_eric",
+  "WitnessA": "af_sarah",
+  "WitnessB": "am_onyx",
+  "Chairman": "bm_george"
+ },
+ "default": "am_eric",
+ "speed": {
+  "am_puck": 1.05,
+  "bm_george": 0.95,
+  "bf_isabella": 0.95,
+  "af_nova": 0.92,
+  "am_onyx": 0.95
+ },
+ "extra": [
+  {
+   "who": "PA",
+   "say": "Trial fifteen begins in 25 seconds. Clear the arena."
+  }
+ ]
+}

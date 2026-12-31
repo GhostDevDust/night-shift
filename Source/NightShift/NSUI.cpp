@@ -6,6 +6,8 @@
 #include "NSGrate.h"
 #include "NSCarry.h"
 #include "NSPlayerController.h"
+#include "NSVoice.h"
+#include "Components/AudioComponent.h"
 #include "NSAssets.h"
 #include "Widgets/Layout/SWrapBox.h"
 #include "NSCharacter.h"
@@ -288,14 +290,14 @@ void SNSHud::Construct(const FArguments& Args)
 			]
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(6, 10, 0, 0)
 			[
-				// a PI's case file: the photos the job wants
+				// a PI's notepad: what you've seen him do, in your own writing (Dec 31: no checklist)
 				SNew(SBorder)
 				.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && S->CaseFile.Num() > 0 && !Ending(S)); })
 				.BorderImage(Round(FLinearColor::FromSRGBColor(FColor(222, 196, 140, 235)), 3.f)).Padding(FMargin(14, 8, 18, 10))
 				.RenderTransform(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(1.f))))
 				[
 					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()[ Text(Str(TEXT("CASE FILE  ·  EVIDENCE")), 9, true, FLinearColor(0.25f, 0.16f, 0.08f, 0.75f)) ]
+					+ SVerticalBox::Slot().AutoHeight()[ Text(Str(TEXT("NOTES  ·  CHET STERLING")), 9, true, FLinearColor(0.25f, 0.16f, 0.08f, 0.75f)) ]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0, 3, 0, 0)
 					[
 						SNew(STextBlock).Font(HandFont(18)).ColorAndOpacity(FSlateColor(FLinearColor::FromSRGBColor(FColor(40, 30, 24))))
@@ -636,11 +638,11 @@ void SNSHud::Construct(const FArguments& Args)
 			]
 		]
 
-		// the map: a scrap of paper in the corner (M holds it up big)
+		// the map: no longer always on screen (Dec 31: the pause menu's Map, or M, holds it up big)
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Bottom).Padding(FMargin(26, 0, 0, 26))
 		[
 			SNew(SVerticalBox)
-			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(S && !S->bBigMap && !Ending(S) && NSMap::HasPage(PC.Get()) && FMath::Max(S->Blackout, S->TravelBlack) < 0.5f); })
+			.Visibility_Lambda([this, Vis] { UNSStory* S = Story(); return Vis(false && S && !S->bBigMap && !Ending(S) && NSMap::HasPage(PC.Get()) && FMath::Max(S->Blackout, S->TravelBlack) < 0.5f); })
 			.RenderTransform(FSlateRenderTransform(FQuat2D(FMath::DegreesToRadians(-1.6f))))
 			.RenderTransformPivot(FVector2D(0.5f, 0.5f))
 			+ SVerticalBox::Slot().AutoHeight()
@@ -698,7 +700,7 @@ void SNSHud::Construct(const FArguments& Args)
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 				[
 					SNew(STextBlock).Font(Font(16, true)).ColorAndOpacity(FSlateColor(FLinearColor(1, 1, 1, .8f)))
-					.Text_Lambda([this] { UNSStory* S = Story(); return FText::FromString(FString::Printf(TEXT("The Underground: %d followers"), S ? S->Followers : 0)); })
+					.Text_Lambda([this] { UNSStory* S = Story(); return FText::FromString(FString::Printf(TEXT("%d people have seen it"), S ? S->Followers : 0)); })
 				]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 10)[ Text(Str(TEXT("They're watching. So are we.   -   Night Shift demo")), 15, false, FLinearColor(1, 1, 1, .7f)) ]
 			]
@@ -719,7 +721,7 @@ void SNSHud::Construct(const FArguments& Args)
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 14)
 				[
 					SNew(STextBlock).Font(Font(22, true)).ColorAndOpacity(FSlateColor(Mint))
-					.Text_Lambda([this] { UNSStory* S = Story(); return FText::FromString(FString::Printf(TEXT("The Underground: %d followers"), S ? S->Followers : 0)); })
+					.Text_Lambda([this] { UNSStory* S = Story(); return FText::FromString(FString::Printf(TEXT("%d people have seen it"), S ? S->Followers : 0)); })
 				]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[ Text(Str(TEXT("They're watching. So are we.   —   Night Shift demo")), 15, false, FLinearColor(1, 1, 1, .7f)) ]
 				+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0, 22, 0, 0)
@@ -1132,7 +1134,7 @@ void SNSPause::ShowTravel()
 
 int32 SNSPause::Count() const
 {
-	return Page == 0 ? 3 : ANSPlayerController::WarpSpots().Num() + 1;     // (+ Back)
+	return Page == 0 ? 4 : ANSPlayerController::WarpSpots().Num() + 1;     // (+ Back)
 }
 
 TSharedRef<SWidget> SNSPause::Row(int32 I, const FString& Name, const FString& Blurb, bool bBig)
@@ -1171,15 +1173,16 @@ void SNSPause::Rebuild()
 		Box->AddSlot().AutoHeight().HAlign(HAlign_Center)[ Text(Str(TEXT("PAUSED")), 36, true, Pink) ];
 		Box->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 18)[ Text(Str(TEXT("Night Shift")), 14, false, Ink) ];
 		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(0, TEXT("Resume"), FString(), true) ];
-		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(1, TEXT("Travel..."), TEXT("any night, any floor"), true) ];
-		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(2, TEXT("Quit the game"), FString(), true) ];
+		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(1, TEXT("Map"), TEXT("where you are, where to go"), true) ];
+		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(2, TEXT("Travel..."), TEXT("any night, any floor"), true) ];
+		Box->AddSlot().AutoHeight().Padding(0, 4)[ Row(3, TEXT("Quit the game"), FString(), true) ];
 	}
 	else
 	{
 		Box->AddSlot().AutoHeight().HAlign(HAlign_Center)[ Text(Str(TEXT("TRAVEL")), 30, true, Pink) ];
 		Box->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0, 2, 0, 8)
 		[
-			Text(Str(TEXT("Starts that spot fresh, set up and ready to show (what you've done so far doesn't come along)")), 13, false, Ink)
+			Text(Str(TEXT("Everything you've done comes with you (quests, items, what's cleaned)")), 13, false, Ink)
 		];
 		const TArray<FNSWarpSpot>& Spots = ANSPlayerController::WarpSpots();
 		FString Group;
@@ -1214,7 +1217,8 @@ void SNSPause::Activate(int32 I)
 	if (Page == 0)
 	{
 		if (I == 0) P->ClosePause();
-		else if (I == 1) ShowTravel();
+		else if (I == 1) { P->ClosePause(); if (UNSStory* S = UNSStory::Get(P)) S->bBigMap = true; }
+		else if (I == 2) ShowTravel();
 		else P->ConsoleCommand(TEXT("quit"));
 		return;
 	}
@@ -1224,7 +1228,7 @@ void SNSPause::Activate(int32 I)
 
 void SNSPause::Back()
 {
-	if (Page == 1) { Page = 0; Sel = 1; Rebuild(); return; }
+	if (Page == 1) { Page = 0; Sel = 2; Rebuild(); return; }
 	if (ANSPlayerController* P = PausePC(PC)) P->ClosePause();
 }
 
@@ -1642,10 +1646,16 @@ void SNSGrate::Next()
 		return;
 	}
 	const FNSContact::FLine& L = Queue[At];
+	if (UAudioComponent* Old = VoiceComp.Get()) Old->Stop();
 	if (ANSGrate* G = Grate.Get())
 	{
 		G->SetSpeaker(L.Who);
-		NS::Play(G, TEXT("S_Psst"), G->GetActorLocation(), 0.5f, L.Who == 1 ? FMath::FRandRange(1.15f, 1.3f) : FMath::FRandRange(0.85f, 1.f), 1400.f);
+		// their voice, up out of the drain (Dec 31); just the psst if there's no clip yet
+		UNSQuests* Q = Quests();
+		UAudioComponent* A = nullptr;
+		if (!Q || NSVoice::Speak(G, NSVoice::VoiceFor(Q->SpeakerName(Contact(), L.Who)), L.Say, G->GetRootComponent(), 0.9f, 1400.f, &A) < 0.f)
+			NS::Play(G, TEXT("S_Psst"), G->GetActorLocation(), 0.5f, L.Who == 1 ? FMath::FRandRange(1.15f, 1.3f) : FMath::FRandRange(0.85f, 1.f), 1400.f);
+		VoiceComp = A;
 	}
 	Rebuild();
 }

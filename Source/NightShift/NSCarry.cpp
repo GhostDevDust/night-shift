@@ -50,9 +50,8 @@ void UNSCarry::Go(UWorld* From, const FString& Map, const FString& ArriveId)
 	UGameplayStatics::OpenLevel(From, FName(*Map));
 }
 
-void UNSCarry::Warp(UWorld* From, const FString& Map, const FString& Name, const TArray<FString>& Cmds)
+void UNSCarry::Forget()
 {
-	if (!From) return;
 	// a clean start: nothing carried over, no grates visited, no heat
 	bHave = false;
 	Stops.Reset();
@@ -62,6 +61,13 @@ void UNSCarry::Warp(UWorld* From, const FString& Map, const FString& Name, const
 	Heat = 0;
 	ArriveAt.Reset();
 	bArriving = false;
+}
+
+void UNSCarry::Warp(UWorld* From, const FString& Map, const FString& Name, const TArray<FString>& Cmds, bool bFresh)
+{
+	if (!From) return;
+	if (bFresh) Forget();
+	else { Save(From); ArriveAt.Reset(); bArriving = false; }
 	WarpCmds = Cmds;
 	WarpName = Name;
 	bWarping = true;

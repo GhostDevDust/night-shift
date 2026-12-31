@@ -331,7 +331,7 @@ def make(H):
     run, drop = 700.0, ZB - PIT_Z
     ang = math.degrees(math.atan2(drop, run))
     L = math.hypot(run, drop)
-    H.box((550, -140 - run / 2, (ZB + PIT_Z) / 2 - 8), (160, L, 16), "#5F676E", F, "StairRamp", rot=(0, 0, ang), rough=0.5)
+    H.box((550, -140 - run / 2, (ZB + PIT_Z) / 2 - 8), (160, L, 16), "#5F676E", F, "StairRamp", rot=(0, 0, -ang), rough=0.5)   # (Dec 31: was +ang, which tilted it up toward the pit: you fell off it and couldn't climb back)
     for i in range(14):
         t = (i + 0.5) / 14.0
         y = -140 - run * t
